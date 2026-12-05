@@ -2,6 +2,12 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.80.5](https://github.com/Starosdev/scrutiny/compare/v1.80.4...v1.80.5) (2026-12-05)
+
+### Bug Fixes
+
+* **ci:** resolve the release-commit conflicts when syncing master into beta ([#1181](https://github.com/Starosdev/scrutiny/issues/1181)) ([3b444e2](https://github.com/Starosdev/scrutiny/commit/3b444e2db77d3562589b6efc5066a511d9b50b0c)), closes [#1119](https://github.com/Starosdev/scrutiny/issues/1119) [#1179](https://github.com/Starosdev/scrutiny/issues/1179) [#1178](https://github.com/Starosdev/scrutiny/issues/1178) [#1180](https://github.com/Starosdev/scrutiny/issues/1180) [#1180](https://github.com/Starosdev/scrutiny/issues/1180) [#1180](https://github.com/Starosdev/scrutiny/issues/1180)
+
 ## [1.80.4](https://github.com/Starosdev/scrutiny/compare/v1.80.3...v1.80.4) (2026-12-05)
 
 ### Bug Fixes
