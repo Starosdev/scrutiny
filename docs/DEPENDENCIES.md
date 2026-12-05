@@ -133,6 +133,51 @@ removed. GitHub withdrew that advisory on October 23, 2026, and neither audit
 reports the package, so the exception covered nothing and the shared expiry had
 been carrying it forward. `UNPATCHED_ADVISORIES` is now empty.
 
+### Release-tooling audit gate: December 2026 advisories (2026-12-04)
+
+The `npm audit` job failed on every `develop` push and on the daily `master` run
+while no source change had touched dependencies. New advisories were published
+after the allowlist was last reviewed. Because the root audit step fails first,
+the frontend audit had not run, and it was also failing.
+
+Fixed by dependency update, with no allowlist entry:
+
+- cross-spawn 7.0.6 in both lockfiles
+  ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+  [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh),
+  [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f)). All
+  three are Windows-only; patched in 7.1.1, lockfile now resolves 7.1.2.
+- Frontend `engine.io` override 6.6.11 to 6.6.13
+  ([GHSA-v775-f652-7rv6](https://github.com/advisories/GHSA-v775-f652-7rv6)) and
+  `ws` override 8.21.3 to 8.23.1
+  ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). Both
+  reach the repository only through karma's `socket.io`.
+
+Added to the bundled-npm allowlist, on the existing terms (every path under
+`node_modules/npm/node_modules/`, bundled npm never executes):
+
+- 20 node-tar advisories in tar 7.5.22. They are patched in tar 8.x. The latest
+  npm, 12.2.3 on this date, still declares `tar ^7.5.22`, so no released npm
+  fixes them.
+- glob [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c)
+  and minimatch [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4),
+  outside the ranges npm declares.
+- glob [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g),
+  published after the entries above. It is patched in glob 14.0.6, outside the
+  `glob ^13.0.6` range npm declares.
+
+The frontend audit reports the same glob advisory in glob 7.2.0, reached only
+through karma and rimraf 3 (dev-only). Only 14.0.6 fixes it, a different API
+that those packages cannot load, so it is a `DEV_ONLY_ADVISORIES` entry on the
+same expiry. The frontend `minimatch` 11.0.9 copy under
+`@typescript-eslint/typescript-estree` moved to 11.0.10 by lockfile update
+([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).
+
+The expiry moves from December 15, 2026 to January 15, 2027. Before that date,
+check whether an npm release bumps `tar`, `glob`, `minimatch`, `undici` and
+`ip-address`; if so, raise the `npm` override in the root `package.json` and
+remove the entries.
+
 ### glob and minimatch advisories (2026-10-30)
 
 GitHub published two advisories on 2026-10-30 that broke the audit gate on every
