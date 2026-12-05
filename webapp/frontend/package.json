@@ -106,9 +106,9 @@
     "postcss": "^8.5.23",
     "postcss-selector-parser": "^7.1.6",
     "qs": "^6.16.1",
-    "engine.io": "6.6.11",
+    "engine.io": "6.6.13",
     "socket.io-parser": "^4.2.7",
-    "ws": "8.21.3",
+    "ws": "8.23.1",
     "vite@8": "^8.3.3",
     "source-map-js": "^1.2.2"
   }
