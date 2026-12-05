@@ -29,6 +29,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # The resolver ships on master and may not exist on beta yet, so copy it
+          # out before the checkout below switches the working tree to beta.
+          cp .github/scripts/resolve-release-sync-conflicts.sh "$RUNNER_TEMP/resolve-release-sync-conflicts.sh"
           if git ls-remote --exit-code --heads origin "$TARGET" >/dev/null 2>&1; then
             git checkout "$TARGET"
           else
@@ -41,6 +44,10 @@ jobs:
           if git merge origin/master --no-edit; then
             git push origin "$TARGET"
             echo "Auto-merged master into $TARGET."
+          elif bash "$RUNNER_TEMP/resolve-release-sync-conflicts.sh"; then
+            # Only CHANGELOG.md and version.go conflicted, as on every master release.
+            git push origin "$TARGET"
+            echo "Auto-merged master into $TARGET after resolving the release-commit conflicts."
           else
             git merge --abort
             echo "::warning::Merge conflict syncing master into $TARGET; opening a sync PR instead."
