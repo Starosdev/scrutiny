@@ -118,6 +118,12 @@ allow_listed_devices, or exclude_virtual_disks is set to false.
 
 * **collector:** document skip causes, exclude semantics and per-worker wait ([0a452cd](https://github.com/Starosdev/scrutiny/commit/0a452cd91a00f81233212234f563076d2e52de4f))
 
+## [1.80.6](https://github.com/Starosdev/scrutiny/compare/v1.80.5...v1.80.6) (2026-12-05)
+
+### Bug Fixes
+
+* **release:** list the range's changes when no PR has product changes ([#1183](https://github.com/Starosdev/scrutiny/issues/1183)) ([e43bee7](https://github.com/Starosdev/scrutiny/commit/e43bee7666b37f83a66b93fa7c2ead4fd25f6e94)), closes [#1176](https://github.com/Starosdev/scrutiny/issues/1176) [#1175](https://github.com/Starosdev/scrutiny/issues/1175) [#1174](https://github.com/Starosdev/scrutiny/issues/1174)
+
 ## [1.80.5](https://github.com/Starosdev/scrutiny/compare/v1.80.4...v1.80.5) (2026-12-05)
 
 ### Bug Fixes
