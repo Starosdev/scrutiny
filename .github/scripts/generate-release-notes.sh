@@ -7,6 +7,7 @@
 # - PR ## Summary blocks provide normal note content
 # - user-facing PRs opt in through a ## Product changes section
 # - linked issues come from PR bodies
+# - when every PR opts out, the range's commits are listed so the notes are never empty
 # - completeness is validated before notes are emitted
 
 set -euo pipefail
