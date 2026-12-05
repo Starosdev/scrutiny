@@ -2,6 +2,13 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.80.4](https://github.com/Starosdev/scrutiny/compare/v1.80.3...v1.80.4) (2026-12-05)
+
+### Bug Fixes
+
+* **deps:** allowlist tar GHSA-9239-v992-p74f in the bundled npm ([#1174](https://github.com/Starosdev/scrutiny/issues/1174)) ([ca74b1e](https://github.com/Starosdev/scrutiny/commit/ca74b1e462ef673a7786dd97146140e6f5289acf)), closes [#1173](https://github.com/Starosdev/scrutiny/issues/1173)
+* **release:** skip a Summary that starts with None. in generated release notes ([#1175](https://github.com/Starosdev/scrutiny/issues/1175)) ([54c4b63](https://github.com/Starosdev/scrutiny/commit/54c4b63a8e653d8e6ef2faab92854e449ad2bb29)), closes [#1170](https://github.com/Starosdev/scrutiny/issues/1170)
+
 ## [1.80.3](https://github.com/Starosdev/scrutiny/compare/v1.80.2...v1.80.3) (2026-12-05)
 
 ### Bug Fixes
