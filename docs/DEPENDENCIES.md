@@ -166,6 +166,13 @@ Added to the bundled-npm allowlist, on the existing terms (every path under
   published after the entries above. It is patched in glob 14.0.6, outside the
   `glob ^13.0.6` range npm declares.
 
+The frontend audit reports the same glob advisory in glob 7.2.0, reached only
+through karma and rimraf 3 (dev-only). Only 14.0.6 fixes it, a different API
+that those packages cannot load, so it is a `DEV_ONLY_ADVISORIES` entry on the
+same expiry. The frontend `minimatch` 11.0.9 copy under
+`@typescript-eslint/typescript-estree` moved to 11.0.10 by lockfile update
+([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).
+
 The expiry moves from December 15, 2026 to January 15, 2027. Before that date,
 check whether an npm release bumps `tar`, `glob`, `minimatch`, `undici` and
 `ip-address`; if so, raise the `npm` override in the root `package.json` and
