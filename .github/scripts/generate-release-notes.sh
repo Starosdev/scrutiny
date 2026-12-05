@@ -160,7 +160,7 @@ extract_closes() {
 
 clean_title() {
     local title="$1"
-    title=$(echo "$title" | sed -E 's/^(feat|fix|refactor|docs|ci|build|perf|chore)(\(.+\))?!?:[[:space:]]*//')
+    title=$(echo "$title" | sed -E 's/^(feat|fix|refactor|docs|ci|build|perf|chore|test|style)(\(.+\))?!?:[[:space:]]*//')
     title=$(echo "$title" | sed -E 's/[[:space:]]*\((#[0-9]+|SCR-[0-9]+)\)[[:space:]]*$//')
     echo "$(echo "${title:0:1}" | tr '[:lower:]' '[:upper:]')${title:1}"
 }
@@ -302,11 +302,36 @@ if [ ${#OTHER[@]} -gt 0 ]; then
     print_section "Other Changes" "${OTHER[@]}"
 fi
 
+# Every PR in the range opted out with "None.", so no entry above says what
+# shipped. List the range's commits instead, so a reader never has to follow a
+# link to learn what changed. Release commits and merge commits carry no change.
+list_range_changes() {
+    local subject pr_num
+    git log --no-merges --format='%s' "$PREV_TAG..$NEW_TAG" \
+        | grep -Ev '^chore\(release\):' \
+        | while IFS= read -r subject; do
+            [ -z "$subject" ] && continue
+            pr_num=$(echo "$subject" | sed -nE 's/.*\(#([0-9]+)\)[[:space:]]*$/\1/p')
+            if [ -n "$pr_num" ]; then
+                echo "- **$(clean_title "$subject")** ([#$pr_num](https://github.com/$REPO/pull/$pr_num))"
+            else
+                echo "- **$(clean_title "$subject")**"
+            fi
+        done || true
+}
+
 if [ "$HAS_ENTRIES" -eq 0 ]; then
+    RANGE_CHANGES=$(list_range_changes)
     {
         echo "### Changes"
         echo ""
-        echo "See [commit history](https://github.com/$REPO/compare/$PREV_TAG...$NEW_TAG) for details."
+        if [ -n "$RANGE_CHANGES" ]; then
+            echo "No user-facing changes. This release contains maintenance only:"
+            echo ""
+            echo "$RANGE_CHANGES"
+        else
+            echo "No user-facing changes. This release contains no code changes."
+        fi
         echo ""
     } >> "$OUTPUT_FILE"
 fi
