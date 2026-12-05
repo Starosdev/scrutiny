@@ -156,7 +156,8 @@ Fixed by dependency update, with no allowlist entry:
 Added to the bundled-npm allowlist, on the existing terms (every path under
 `node_modules/npm/node_modules/`, bundled npm never executes):
 
-- 20 node-tar advisories in tar 7.5.22. They are patched in tar 8.x. The latest
+- 21 node-tar advisories in tar 7.5.22 (GHSA-9239-v992-p74f was added after
+  the first 20, with the v1.80.3 release). They are patched in tar 8.x. The latest
   npm, 12.2.3 on this date, still declares `tar ^7.5.22`, so no released npm
   fixes them.
 - glob [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c)
