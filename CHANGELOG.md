@@ -2,6 +2,13 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.80.3](https://github.com/Starosdev/scrutiny/compare/v1.80.2...v1.80.3) (2026-12-05)
+
+### Bug Fixes
+
+* **deps:** allowlist glob GHSA-c6wh-w8c3-cv3g in the bundled npm ([#1172](https://github.com/Starosdev/scrutiny/issues/1172)) ([fe409a6](https://github.com/Starosdev/scrutiny/commit/fe409a6a12d9778dffd10a31e0bf95dad04ab6ea)), closes [#1171](https://github.com/Starosdev/scrutiny/issues/1171) [#1171](https://github.com/Starosdev/scrutiny/issues/1171)
+* **deps:** clear the December 2026 npm audit findings ([#1171](https://github.com/Starosdev/scrutiny/issues/1171)) ([2cf7570](https://github.com/Starosdev/scrutiny/commit/2cf757070cc15666343d00535162d1f419dfd2c4))
+
 ## [1.80.2](https://github.com/Starosdev/scrutiny/compare/v1.80.1...v1.80.2) (2026-11-11)
 
 ### Bug Fixes
