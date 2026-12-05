@@ -27,7 +27,7 @@ We use a Gitflow-style workflow:
 4. Update `README.md` when your change affects the top-level product surface, feature set, supported deployment paths, or published image matrix
 5. Submit a PR to `develop`, including for hotfixes
 
-`master` accepts pull requests only from `develop`. The required Promotion Policy check (`.github/workflows/promotion-policy.yaml`) fails any other source branch, and a `develop` to `master` promotion PR needs a `## Product changes` heading followed by `## Summary` content. An urgent fix lands on `develop` first and reaches `master` through a promotion PR.
+`master` accepts pull requests only from `develop`. The required Promotion Policy check (`.github/workflows/promotion-policy.yaml`) fails any other source branch, and a `develop` to `master` promotion PR needs a `## Product changes` heading followed by `## Summary` content. Write `None.` as the summary when the promotion has no user-facing change; if every PR in a release does that, the release notes list its commits as maintenance instead of leaving the notes empty. An urgent fix lands on `develop` first and reaches `master` through a promotion PR.
 
 ### PR Description Automation
 
