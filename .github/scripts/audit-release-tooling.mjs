@@ -38,7 +38,7 @@
 // decision rather than a one-line allowlist entry.
 import { execFileSync } from 'node:child_process';
 
-const ALLOWLIST_EXPIRES = '2026-12-15';
+const ALLOWLIST_EXPIRES = '2027-01-15';
 const BUNDLED_NPM_PREFIX = 'node_modules/npm/node_modules/';
 // Keyed by advisory to the bare package name it is allowed for, as
 // DEV_ONLY_ADVISORIES is. UNPATCHED_ADVISORIES below keys to an object read as
@@ -78,6 +78,38 @@ const ALLOWED_ADVISORIES = new Map([
   // these needs an npm release that bumps those ranges.
   ['GHSA-3g3m-2fjr-6pw4', 'glob'], // AbortSignal cancellation bypass
   ['GHSA-g3hv-75wg-m249', 'minimatch'], // globparts amplification
+  // Advisories published after 2026-11-04 for the same bundled copies. glob
+  // GHSA-qxr8-q827-836c is patched in 14.0.6 and minimatch GHSA-c859-jr93-m5j4
+  // in 11.0.8, both outside the ranges npm declares (glob ^13.0.6, minimatch
+  // ^10.2.5), and bundled files cannot be overridden.
+  ['GHSA-qxr8-q827-836c', 'glob'], // ignore patterns lack the brace expansion limit
+  ['GHSA-c6wh-w8c3-cv3g', 'glob'], // absolute ignore pattern bypassed when root path has braces; patched in 14.0.6
+  ['GHSA-c859-jr93-m5j4', 'minimatch'], // escape() output differs from the literal
+  // npm bundles tar 7.5.22. These advisories are patched in tar 8.x, and the
+  // latest npm, 12.2.3, still declares `tar ^7.5.22`, so no released npm fixes
+  // them. All are archive-extraction flaws in code the release tooling never
+  // runs, because @semantic-release/npm is not loaded.
+  ['GHSA-25mm-r35j-6hgm', 'tar'],
+  ['GHSA-mhqm-9wj8-w7r4', 'tar'],
+  ['GHSA-jmj2-9c5q-vw73', 'tar'],
+  ['GHSA-hqgx-p3r3-2cfg', 'tar'],
+  ['GHSA-gvrf-jx37-rjv5', 'tar'],
+  ['GHSA-6wwr-g865-f46r', 'tar'],
+  ['GHSA-4pf9-5fpx-xmr6', 'tar'],
+  ['GHSA-3wwj-8j6r-q339', 'tar'],
+  ['GHSA-98v3-7xjr-fg83', 'tar'],
+  ['GHSA-wpwg-r92p-fjjh', 'tar'],
+  ['GHSA-rgjp-p5j7-w36x', 'tar'],
+  ['GHSA-qv2w-fc3h-pm27', 'tar'],
+  ['GHSA-p96f-8xj2-g85p', 'tar'],
+  ['GHSA-mpg7-vg3p-wc3m', 'tar'],
+  ['GHSA-ffhw-4r4q-5cwv', 'tar'],
+  ['GHSA-7c32-79xj-j3jp', 'tar'],
+  ['GHSA-72fp-85cc-g945', 'tar'],
+  ['GHSA-ph3c-p786-j4rp', 'tar'],
+  ['GHSA-xm6h-2993-3ch9', 'tar'],
+  ['GHSA-9hmx-4f52-v64x', 'tar'],
+  ['GHSA-9239-v992-p74f', 'tar'], // unbounded memory allocation bypassing maxDecompressionRatio
 ]);
 const DEV_ONLY_SEVERITIES = new Set(['info', 'low', 'moderate']);
 const DEV_ONLY_ADVISORIES = new Map([
@@ -95,6 +127,12 @@ const DEV_ONLY_ADVISORIES = new Map([
   // The advisory is a denial of service through glob-pattern amplification, so
   // the exposure is a CI job processing its own repository's patterns.
   ['GHSA-g3hv-75wg-m249', 'minimatch'], // globparts amplification
+  // glob GHSA-c6wh-w8c3-cv3g is patched only in 14.0.6. The frontend resolves
+  // glob 7.2.0 through karma 6.4.4 and rimraf 3.0.2, which call the v7 API; glob
+  // 14 is a different, ESM-only API, so an override would break the test runner.
+  // The frontend `npm audit --omit=dev` does not report glob, and the advisory
+  // is a missed ignore pattern when the working path contains braces.
+  ['GHSA-c6wh-w8c3-cv3g', 'glob'],
 ]);
 const UNPATCHED_ADVISORIES = new Map([
   // Empty. The braces entry (GHSA-vfj7-8cjw-p6xm) was removed on 2026-10-30:

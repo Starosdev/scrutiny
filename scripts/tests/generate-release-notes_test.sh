@@ -24,6 +24,8 @@ case "$1" in
         echo "stale-commit"
         echo "operational-commit"
         echo "operational-merge"
+        echo "none-prose-commit"
+        echo "none-prose-merge"
         echo "develop-only-commit"
         ;;
 esac
@@ -52,6 +54,11 @@ JSON
 [{"number":44,"title":"fix(release): workflow repair","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"operational-merge","body":"## Product changes\n\n## Summary\n\nNone.\n\n## Test plan\n\n- test","base":{"ref":"master"},"head":{"ref":"develop"}}]
 JSON
         ;;
+    */none-prose-commit/pulls)
+        cat <<'JSON'
+[{"number":46,"title":"Promote develop to master: dependency updates","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"none-prose-merge","body":"## Product changes\n\n## Summary\n\nNone. Dependency updates and CI configuration only.\n\n## Reason\n\nx","base":{"ref":"master"},"head":{"ref":"develop"}}]
+JSON
+        ;;
     */develop-only-commit/pulls)
         cat <<'JSON'
 [{"number":43,"title":"feat: develop-only change","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"develop-only-commit","body":"## Product changes\n\n## Summary\n\n- Develop-only change","base":{"ref":"develop"},"head":{"ref":"feature/develop"}},{"number":44,"title":"chore: release administration","merged_at":"2026-09-05T00:00:00Z","body":"## Summary\n\n- Internal change","base":{"ref":"master"},"head":{"ref":"chore/release"}}]
@@ -64,19 +71,32 @@ chmod +x "$MOCK_BIN/git" "$MOCK_BIN/gh"
 
 NOTES=$(PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/generate-release-notes.sh" v1.0.0 v1.0.1)
 
+# `! cmd` is exempt from `set -e`, so a negated grep can never fail this script.
+# refute fails explicitly when the pattern is found in the notes.
+refute() {
+    if grep "$@" <<< "$NOTES"; then
+        echo "FAIL: unexpected match for: $*" >&2
+        exit 1
+    fi
+}
+
 grep -Fq "[#42](https://github.com/Starosdev/scrutiny/pull/42)" <<< "$NOTES"
 grep -Fq "Visible change" <<< "$NOTES"
-! grep -Fq "#43" <<< "$NOTES"
-! grep -Fq "Develop-only change" <<< "$NOTES"
-! grep -Fq "#44" <<< "$NOTES"
-! grep -Fq "#99" <<< "$NOTES"
-! grep -Fq "Stale change" <<< "$NOTES"
+refute -Fq "#43"
+refute -Fq "Develop-only change"
+refute -Fq "#44"
+refute -Fq "#99"
+# A Summary that starts with `None.` and then explains is still "no product
+# change". It published a bogus highlight in v1.80.3.
+refute -Fq "#46"
+refute -Fq "Dependency updates and CI configuration only"
+refute -Fq "Stale change"
 
 # Wrapped prose must join into one item per paragraph. Emitting one bullet per
 # physical line split sentences mid-way in the published v1.72.0 notes.
 grep -Fq "Ten commits: two features, one documentation change and six fixes. Two of them are the reason to promote now." <<< "$NOTES"
 grep -Fq "A second paragraph that also wraps across lines." <<< "$NOTES"
 # the fragment must not survive as its own item
-! grep -qE '^[[:space:]]*-[[:space:]]+fixes\. Two of them' <<< "$NOTES"
+refute -qE '^[[:space:]]*-[[:space:]]+fixes\. Two of them'
 # bullets alongside prose are still collected
 grep -Fq "A real bullet" <<< "$NOTES"

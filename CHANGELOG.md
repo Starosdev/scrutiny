@@ -117,9 +117,69 @@ allow_listed_devices, or exclude_virtual_disks is set to false.
 ### Documentation
 
 * **collector:** document skip causes, exclude semantics and per-worker wait ([0a452cd](https://github.com/Starosdev/scrutiny/commit/0a452cd91a00f81233212234f563076d2e52de4f))
+
+## [1.80.3](https://github.com/Starosdev/scrutiny/compare/v1.80.2...v1.80.3) (2026-12-05)
+
+### Bug Fixes
+
+* **deps:** allowlist glob GHSA-c6wh-w8c3-cv3g in the bundled npm ([#1172](https://github.com/Starosdev/scrutiny/issues/1172)) ([fe409a6](https://github.com/Starosdev/scrutiny/commit/fe409a6a12d9778dffd10a31e0bf95dad04ab6ea)), closes [#1171](https://github.com/Starosdev/scrutiny/issues/1171) [#1171](https://github.com/Starosdev/scrutiny/issues/1171)
+* **deps:** clear the December 2026 npm audit findings ([#1171](https://github.com/Starosdev/scrutiny/issues/1171)) ([2cf7570](https://github.com/Starosdev/scrutiny/commit/2cf757070cc15666343d00535162d1f419dfd2c4))
+
+## [1.80.2](https://github.com/Starosdev/scrutiny/compare/v1.80.1...v1.80.2) (2026-11-11)
+
+### Bug Fixes
+
+* **notify:** notify once for a when_failed "past" attribute ([#1143](https://github.com/Starosdev/scrutiny/issues/1143)) ([#1151](https://github.com/Starosdev/scrutiny/issues/1151)) ([bf353ec](https://github.com/Starosdev/scrutiny/commit/bf353ec26e2eacc44cf3c74d6c990baf4771026c)), closes [#1126](https://github.com/Starosdev/scrutiny/issues/1126) [#1108](https://github.com/Starosdev/scrutiny/issues/1108) [#1144](https://github.com/Starosdev/scrutiny/issues/1144) [#1129](https://github.com/Starosdev/scrutiny/issues/1129)
+
+## [1.80.1](https://github.com/Starosdev/scrutiny/compare/v1.80.0...v1.80.1) (2026-11-07)
+
+### Bug Fixes
+
+* **btrfs,zfs:** read scrub times in local time and count finished Btrfs scrubs ([#1139](https://github.com/Starosdev/scrutiny/issues/1139)) ([25c7151](https://github.com/Starosdev/scrutiny/commit/25c7151ebc33c140a6f6a002a2161682f9475da1)), closes [#1138](https://github.com/Starosdev/scrutiny/issues/1138)
+* **dashboard:** reload after the collector run finishes, not after 15s ([#1141](https://github.com/Starosdev/scrutiny/issues/1141)) ([5dbb8ed](https://github.com/Starosdev/scrutiny/commit/5dbb8ed70bf0d95547a5f6917b2604702bd85942)), closes [#1140](https://github.com/Starosdev/scrutiny/issues/1140) [#1123](https://github.com/Starosdev/scrutiny/issues/1123)
+* manual release trigger ([7174703](https://github.com/Starosdev/scrutiny/commit/71747034b9ce3c05a52afb492d05f687bcf96bfd))
+
+## [1.80.0](https://github.com/Starosdev/scrutiny/compare/v1.79.3...v1.80.0) (2026-11-05)
+
+### Features
+
+* **btrfs:** notify on degraded filesystems, device errors and scrub errors ([#1127](https://github.com/Starosdev/scrutiny/issues/1127)) ([36e1e23](https://github.com/Starosdev/scrutiny/commit/36e1e23b556788629d5fe486bdc515e0e62785a8)), closes [#1110](https://github.com/Starosdev/scrutiny/issues/1110)
+* manual release trigger ([44f3e44](https://github.com/Starosdev/scrutiny/commit/44f3e442e83c3dd5e6280e136a8b85aba561ee3a))
+* **notify:** alert when Btrfs or ZFS usage reaches a configurable threshold ([#1133](https://github.com/Starosdev/scrutiny/issues/1133)) ([6e79118](https://github.com/Starosdev/scrutiny/commit/6e791189c81b601ffc62f7015bfe4c173946e270)), closes [#1127](https://github.com/Starosdev/scrutiny/issues/1127) [#1132](https://github.com/Starosdev/scrutiny/issues/1132) [#1127](https://github.com/Starosdev/scrutiny/issues/1127)
+* **zfs:** notify on unhealthy pools, error totals and scrub errors ([#1131](https://github.com/Starosdev/scrutiny/issues/1131)) ([9c6544c](https://github.com/Starosdev/scrutiny/commit/9c6544c0b57ef28010c2d7df1ef908c8e19292af)), closes [#1127](https://github.com/Starosdev/scrutiny/issues/1127) [#1130](https://github.com/Starosdev/scrutiny/issues/1130) [#1127](https://github.com/Starosdev/scrutiny/issues/1127)
+
+### Bug Fixes
+
+* **database:** inline validated ids in Btrfs and ZFS history queries for InfluxDB OSS ([#1111](https://github.com/Starosdev/scrutiny/issues/1111)) ([#1124](https://github.com/Starosdev/scrutiny/issues/1124)) ([b0a1c69](https://github.com/Starosdev/scrutiny/commit/b0a1c69581321470ffd48068b4d2884c07667cb3)), closes [#157](https://github.com/Starosdev/scrutiny/issues/157) [#155](https://github.com/Starosdev/scrutiny/issues/155) [#157](https://github.com/Starosdev/scrutiny/issues/157) [#157](https://github.com/Starosdev/scrutiny/issues/157)
+* **mdadm:** honor repeat notifications and retry failed degraded alerts ([#1128](https://github.com/Starosdev/scrutiny/issues/1128)) ([62f9cef](https://github.com/Starosdev/scrutiny/commit/62f9cefd423f9b190e0c5e5c1f724efa791ef710)), closes [#1109](https://github.com/Starosdev/scrutiny/issues/1109)
+* **notify:** notify on manufacturer SMART failures at every notify level ([#1126](https://github.com/Starosdev/scrutiny/issues/1126)) ([5cb3622](https://github.com/Starosdev/scrutiny/commit/5cb3622eab47806e44af38cf3f392b67b6e896f5))
+
+## [1.79.3](https://github.com/Starosdev/scrutiny/compare/v1.79.2...v1.79.3) (2026-11-05)
+
+### Bug Fixes
+
+* **release:** restore changelog bodies and add a release dry run ([#1113](https://github.com/Starosdev/scrutiny/issues/1113)) ([ee517f2](https://github.com/Starosdev/scrutiny/commit/ee517f2e3cd611b4a3535121b984bccc1cdacdfe)), closes [#1112](https://github.com/Starosdev/scrutiny/issues/1112)
+* **reports:** count warning devices from active failures in report generator ([#1107](https://github.com/Starosdev/scrutiny/issues/1107)) ([1c80d1a](https://github.com/Starosdev/scrutiny/commit/1c80d1a90402e36ae0310c030c7798b5a2c51a99)), closes [#1105](https://github.com/Starosdev/scrutiny/issues/1105)
+
+### Refactoring
+
+* **reports:** use AttributeEvaluatedValue for ATA alert values ([#1104](https://github.com/Starosdev/scrutiny/issues/1104)) ([aa4e266](https://github.com/Starosdev/scrutiny/commit/aa4e26615cd467b4772f3495b590393a44127944)), closes [#1085](https://github.com/Starosdev/scrutiny/issues/1085) [#1086](https://github.com/Starosdev/scrutiny/issues/1086) [#1086](https://github.com/Starosdev/scrutiny/issues/1086) [#1085](https://github.com/Starosdev/scrutiny/issues/1085) [#1103](https://github.com/Starosdev/scrutiny/issues/1103)
+
 ## [1.79.2](https://github.com/Starosdev/scrutiny/compare/v1.79.1...v1.79.2) (2026-11-04)
 
 ## [1.79.1](https://github.com/Starosdev/scrutiny/compare/v1.79.0...v1.79.1) (2026-11-04)
+
+### Bug Fixes
+
+* manual release trigger ([d92bb7f](https://github.com/Starosdev/scrutiny/commit/d92bb7fd9c41dfdc5cfd436eedcfb0438401cec1))
+* **dashboard:** draw every temperature series as a continuous line in the day view ([#1087](https://github.com/Starosdev/scrutiny/issues/1087)) ([e276646](https://github.com/Starosdev/scrutiny/commit/e2766466b2818ea7cc228e60a9265336ef4ddf77))
+* **notify:** compare evaluated value for repeat-only-on-change notifications ([#1086](https://github.com/Starosdev/scrutiny/issues/1086)) ([7f0413d](https://github.com/Starosdev/scrutiny/commit/7f0413d9783d3ec81e861d01455bcae935f74062))
+* **reports:** show attribute name, value and threshold in alert lines ([#1085](https://github.com/Starosdev/scrutiny/issues/1085)) ([73dd8d6](https://github.com/Starosdev/scrutiny/commit/73dd8d65acbeb4ac1c75f8dcf79e2eff3d9034d3))
+* **risk:** correct replacement risk trend, value and critical attribute coverage ([#1089](https://github.com/Starosdev/scrutiny/issues/1089)) ([e143f79](https://github.com/Starosdev/scrutiny/commit/e143f79eccfb43dd659191595094276b8faf37f3))
+* **risk:** weight every critical ATA attribute again after #1088 ([#1092](https://github.com/Starosdev/scrutiny/issues/1092)) ([5063930](https://github.com/Starosdev/scrutiny/commit/50639305353a7324c72d90726555bae7d1464009))
+* **risk:** weight non-critical attributes that can warn ([#1096](https://github.com/Starosdev/scrutiny/issues/1096)) ([7929815](https://github.com/Starosdev/scrutiny/commit/79298155361937281499998e10507722a12d3731))
+* **smart:** drop observed-threshold buckets from usage counters 4 and 192 ([#1094](https://github.com/Starosdev/scrutiny/issues/1094)) ([fe1c823](https://github.com/Starosdev/scrutiny/commit/fe1c823ab801989aea7021ecaf8aa0b3bebdac40))
+* **smart:** score ATA observed thresholds by worsening direction ([#1088](https://github.com/Starosdev/scrutiny/issues/1088)) ([2dadf5d](https://github.com/Starosdev/scrutiny/commit/2dadf5deb159f66114fb5ca1a6f8252c4ebda31c))
 
 ## [1.79.0](https://github.com/Starosdev/scrutiny/compare/v1.78.0...v1.79.0) (2026-10-31)
 
