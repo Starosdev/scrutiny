@@ -24,6 +24,8 @@ case "$1" in
         echo "stale-commit"
         echo "operational-commit"
         echo "operational-merge"
+        echo "none-prose-commit"
+        echo "none-prose-merge"
         echo "develop-only-commit"
         ;;
 esac
@@ -52,6 +54,11 @@ JSON
 [{"number":44,"title":"fix(release): workflow repair","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"operational-merge","body":"## Product changes\n\n## Summary\n\nNone.\n\n## Test plan\n\n- test","base":{"ref":"master"},"head":{"ref":"develop"}}]
 JSON
         ;;
+    */none-prose-commit/pulls)
+        cat <<'JSON'
+[{"number":46,"title":"Promote develop to master: dependency updates","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"none-prose-merge","body":"## Product changes\n\n## Summary\n\nNone. Dependency updates and CI configuration only.\n\n## Reason\n\nx","base":{"ref":"master"},"head":{"ref":"develop"}}]
+JSON
+        ;;
     */develop-only-commit/pulls)
         cat <<'JSON'
 [{"number":43,"title":"feat: develop-only change","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"develop-only-commit","body":"## Product changes\n\n## Summary\n\n- Develop-only change","base":{"ref":"develop"},"head":{"ref":"feature/develop"}},{"number":44,"title":"chore: release administration","merged_at":"2026-09-05T00:00:00Z","body":"## Summary\n\n- Internal change","base":{"ref":"master"},"head":{"ref":"chore/release"}}]
@@ -70,6 +77,13 @@ grep -Fq "Visible change" <<< "$NOTES"
 ! grep -Fq "Develop-only change" <<< "$NOTES"
 ! grep -Fq "#44" <<< "$NOTES"
 ! grep -Fq "#99" <<< "$NOTES"
+# A Summary that starts with `None.` and then explains is still "no product
+# change". It published a bogus highlight in v1.80.3.
+# `! cmd` is exempt from `set -e`, so use explicit failures for these.
+if grep -Fq "#46" <<< "$NOTES" || grep -Fq "Dependency updates and CI configuration only" <<< "$NOTES"; then
+    echo "FAIL: a None.-prefixed Summary was published as a release note" >&2
+    exit 1
+fi
 ! grep -Fq "Stale change" <<< "$NOTES"
 
 # Wrapped prose must join into one item per paragraph. Emitting one bullet per

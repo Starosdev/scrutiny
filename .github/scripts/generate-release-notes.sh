@@ -75,7 +75,21 @@ has_product_changes() {
     local summary
     summary=$(get_summary_block "$body")
 
-    [ -n "$summary" ] && ! printf '%s\n' "$summary" | tr -d '\r' | sed '/^[[:space:]]*$/d' | grep -qx 'None\.'
+    [ -n "$summary" ] || return 1
+
+    # A Summary is "no product change" when any line is exactly `None.`, or when
+    # its first non-blank line starts with `None.` followed by an explanation.
+    # The second form published a no-change promotion as a highlight in v1.80.3.
+    local lines first
+    lines=$(printf '%s\n' "$summary" | tr -d '\r' | sed '/^[[:space:]]*$/d')
+    if printf '%s\n' "$lines" | grep -qx 'None\.'; then
+        return 1
+    fi
+    first=$(printf '%s\n' "$lines" | awk 'NR==1{print; exit}')
+    if [[ "$first" =~ ^[[:space:]]*None\.([[:space:]]|$) ]]; then
+        return 1
+    fi
+    return 0
 }
 
 clean_text() {
