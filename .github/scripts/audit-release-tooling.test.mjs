@@ -15,6 +15,7 @@ const advisories = [
   ['glob', 'GHSA-3g3m-2fjr-6pw4'],
   ['minimatch', 'GHSA-g3hv-75wg-m249'],
   ['glob', 'GHSA-qxr8-q827-836c'],
+  ['glob', 'GHSA-c6wh-w8c3-cv3g'],
   ['minimatch', 'GHSA-c859-jr93-m5j4'],
   ['tar', 'GHSA-25mm-r35j-6hgm'],
   ['tar', 'GHSA-mhqm-9wj8-w7r4'],

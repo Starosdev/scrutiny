@@ -162,6 +162,9 @@ Added to the bundled-npm allowlist, on the existing terms (every path under
 - glob [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c)
   and minimatch [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4),
   outside the ranges npm declares.
+- glob [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g),
+  published after the entries above. It is patched in glob 14.0.6, outside the
+  `glob ^13.0.6` range npm declares.
 
 The expiry moves from December 15, 2026 to January 15, 2027. Before that date,
 check whether an npm release bumps `tar`, `glob`, `minimatch`, `undici` and
