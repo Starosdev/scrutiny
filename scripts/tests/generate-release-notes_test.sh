@@ -10,23 +10,35 @@ cat > "$MOCK_BIN/git" <<'EOF'
 #!/bin/bash
 case "$1" in
     log)
-        if [[ "$*" == *"--format=%as"* ]]; then
+        if [[ "$*" == *"--no-merges"* ]]; then
+            echo "chore(release): 9.9.9"
+            if [ -z "${MOCK_RANGE_EMPTY:-}" ]; then
+                echo "fix(ci): repair the release workflow (#47)"
+                echo "test(release): add a case (#48)"
+                echo "tweak without a pr number"
+            fi
+        elif [[ "$*" == *"--format=%as"* ]]; then
             echo "2026-09-05"
         else
             echo "2026-09-05T00:00:00Z"
         fi
         ;;
     rev-list)
-        echo "released-commit"
-        echo "wrapped-commit"
-        echo "wrapped-merge"
-        echo "released-merge"
-        echo "stale-commit"
-        echo "operational-commit"
-        echo "operational-merge"
-        echo "none-prose-commit"
-        echo "none-prose-merge"
-        echo "develop-only-commit"
+        if [ -n "${MOCK_OPERATIONAL_ONLY:-}" ]; then
+            echo "operational-commit"
+            echo "operational-merge"
+        else
+            echo "released-commit"
+            echo "wrapped-commit"
+            echo "wrapped-merge"
+            echo "released-merge"
+            echo "stale-commit"
+            echo "operational-commit"
+            echo "operational-merge"
+            echo "none-prose-commit"
+            echo "none-prose-merge"
+            echo "develop-only-commit"
+        fi
         ;;
 esac
 EOF
@@ -100,3 +112,21 @@ grep -Fq "A second paragraph that also wraps across lines." <<< "$NOTES"
 refute -qE '^[[:space:]]*-[[:space:]]+fixes\. Two of them'
 # bullets alongside prose are still collected
 grep -Fq "A real bullet" <<< "$NOTES"
+
+# A release whose every PR opted out with "None." must still say what shipped.
+# v1.80.4 and v1.80.5 published only a "See commit history" link.
+refute -Fq "No user-facing changes"
+NOTES=$(MOCK_OPERATIONAL_ONLY=1 PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/generate-release-notes.sh" v1.0.0 v1.0.1)
+grep -Fq "No user-facing changes. This release contains maintenance only:" <<< "$NOTES"
+grep -Fq -- "- **Repair the release workflow** ([#47](https://github.com/Starosdev/scrutiny/pull/47))" <<< "$NOTES"
+# a type prefix is stripped from every commit subject, not only feat and fix
+grep -Fq -- "- **Add a case** ([#48](https://github.com/Starosdev/scrutiny/pull/48))" <<< "$NOTES"
+# a direct commit has no PR number and gets no link
+grep -Fq -- "- **Tweak without a pr number**" <<< "$NOTES"
+refute -Fq "9.9.9"
+refute -Fq "commit history"
+
+# A range with nothing but the release commit says so rather than printing an empty list.
+NOTES=$(MOCK_OPERATIONAL_ONLY=1 MOCK_RANGE_EMPTY=1 PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/generate-release-notes.sh" v1.0.0 v1.0.1)
+grep -Fq "No user-facing changes. This release contains no code changes." <<< "$NOTES"
+refute -Fq "maintenance only"
