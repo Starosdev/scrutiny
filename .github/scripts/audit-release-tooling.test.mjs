@@ -15,6 +15,7 @@ const advisories = [
   ['glob', 'GHSA-3g3m-2fjr-6pw4'],
   ['minimatch', 'GHSA-g3hv-75wg-m249'],
   ['glob', 'GHSA-qxr8-q827-836c'],
+  ['glob', 'GHSA-c6wh-w8c3-cv3g'],
   ['minimatch', 'GHSA-c859-jr93-m5j4'],
   ['tar', 'GHSA-25mm-r35j-6hgm'],
   ['tar', 'GHSA-mhqm-9wj8-w7r4'],
@@ -39,6 +40,7 @@ const advisories = [
 ];
 const devOnly = [
   ['minimatch', 'GHSA-g3hv-75wg-m249'],
+  ['glob', 'GHSA-c6wh-w8c3-cv3g'],
 ];
 
 // production: whether the package is also reachable without devDependencies.
@@ -134,8 +136,8 @@ for (const [name, id] of devOnly) {
 
 // The bundled-npm exception is evidence about paths inside npm's own tree. The
 // dev-only branch must not become a second way in for those advisories: the two
-// buckets are independent, and only minimatch is in both.
-for (const [name, id] of advisories.filter(([pkg]) => pkg !== 'minimatch')) {
+// buckets are independent, and only advisories listed in both are exempt here.
+for (const [name, id] of advisories.filter(([, id]) => !devOnly.some(([, devId]) => devId === id))) {
   test(`${id}: the bundled exception does not leak through the dev-only branch`, () => {
     const blocked = audit(name, id, [`node_modules/${name}`], '2026-10-24', false, 'moderate');
     assert.equal(blocked.status, 1, blocked.stderr);

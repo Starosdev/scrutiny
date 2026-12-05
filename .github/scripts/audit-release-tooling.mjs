@@ -83,6 +83,7 @@ const ALLOWED_ADVISORIES = new Map([
   // in 11.0.8, both outside the ranges npm declares (glob ^13.0.6, minimatch
   // ^10.2.5), and bundled files cannot be overridden.
   ['GHSA-qxr8-q827-836c', 'glob'], // ignore patterns lack the brace expansion limit
+  ['GHSA-c6wh-w8c3-cv3g', 'glob'], // absolute ignore pattern bypassed when root path has braces; patched in 14.0.6
   ['GHSA-c859-jr93-m5j4', 'minimatch'], // escape() output differs from the literal
   // npm bundles tar 7.5.22. These advisories are patched in tar 8.x, and the
   // latest npm, 12.2.3, still declares `tar ^7.5.22`, so no released npm fixes
@@ -125,6 +126,12 @@ const DEV_ONLY_ADVISORIES = new Map([
   // The advisory is a denial of service through glob-pattern amplification, so
   // the exposure is a CI job processing its own repository's patterns.
   ['GHSA-g3hv-75wg-m249', 'minimatch'], // globparts amplification
+  // glob GHSA-c6wh-w8c3-cv3g is patched only in 14.0.6. The frontend resolves
+  // glob 7.2.0 through karma 6.4.4 and rimraf 3.0.2, which call the v7 API; glob
+  // 14 is a different, ESM-only API, so an override would break the test runner.
+  // The frontend `npm audit --omit=dev` does not report glob, and the advisory
+  // is a missed ignore pattern when the working path contains braces.
+  ['GHSA-c6wh-w8c3-cv3g', 'glob'],
 ]);
 const UNPATCHED_ADVISORIES = new Map([
   // Empty. The braces entry (GHSA-vfj7-8cjw-p6xm) was removed on 2026-10-30:
