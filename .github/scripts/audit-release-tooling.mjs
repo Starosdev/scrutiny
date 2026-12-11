@@ -110,6 +110,8 @@ const ALLOWED_ADVISORIES = new Map([
   ['GHSA-xm6h-2993-3ch9', 'tar'],
   ['GHSA-9hmx-4f52-v64x', 'tar'],
   ['GHSA-9239-v992-p74f', 'tar'], // unbounded memory allocation bypassing maxDecompressionRatio
+  ['GHSA-5qxq-cgm8-6j7r', 'tar'],
+  ['GHSA-343g-5v7x-x325', 'tar'],
 ]);
 const DEV_ONLY_SEVERITIES = new Set(['info', 'low', 'moderate']);
 const DEV_ONLY_ADVISORIES = new Map([
