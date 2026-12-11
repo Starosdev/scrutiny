@@ -173,25 +173,39 @@ func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithMultipleCritical
 	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
-func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithNoCriticalAttrs(t *testing.T) {
+func TestShouldNotify_ATAManufacturerFailureRespectsAttributeFilter(t *testing.T) {
 	t.Parallel()
-	//setup
-	device := models.Device{
-		DeviceStatus: pkg.DeviceStatusFailedSmart,
+	for _, tc := range []struct {
+		id            int
+		overallPassed bool
+		wantCritical  bool
+	}{
+		{1, true, false}, // Read Error Rate is non-critical.
+		{5, true, true},  // Reallocated Sectors Count is critical.
+		{1, false, true}, // Overall failure qualifies regardless of attribute metadata.
+	} {
+		var info collector.SmartInfo
+		info.Device.Protocol = pkg.DeviceProtocolAta
+		info.SmartStatus.Passed = tc.overallPassed
+		info.AtaSmartAttributes.Table = []collector.AtaSmartAttributesTableItem{{ID: tc.id, WhenFailed: "now"}}
+		var smart measurements.Smart
+		require.NoError(t, smart.FromCollectorSmartInfoWithOverrides(nil, "test", info, nil))
+		// Model the combined status that beta derives from the failing ATA attribute (#1129).
+		smart.Status = pkg.DeviceStatusSet(smart.Status, pkg.DeviceStatusFailedSmart)
+		device := models.Device{DeviceStatus: smart.Status, DeviceProtocol: pkg.DeviceProtocolAta}
+		repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+		repo.EXPECT().GetPreviousSmartSubmission(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+		for _, level := range []pkg.MetricsNotifyLevel{pkg.MetricsNotifyLevelWarn, pkg.MetricsNotifyLevelFail} {
+			for _, repeat := range []bool{true, false} {
+				notify := func(filter pkg.MetricsStatusFilterAttributes) bool {
+					return ShouldNotify(logrus.StandardLogger(), &device, &smart, level, pkg.MetricsStatusThresholdSmart, filter, repeat, "", &gin.Context{}, repo, nil, pkg.DeviceStatusPassed)
+				}
+				require.True(t, notify(pkg.MetricsStatusFilterAttributesAll))
+				require.Equal(t, tc.wantCritical, notify(pkg.MetricsStatusFilterAttributesCritical),
+					"id=%d overallPassed=%t level=%d repeat=%t", tc.id, tc.overallPassed, level, repeat)
+			}
+		}
 	}
-	smartAttrs := measurements.Smart{Attributes: map[string]measurements.SmartAttribute{
-		"1": &measurements.SmartAtaAttribute{
-			Status: pkg.AttributeStatusFailedSmart,
-		},
-	}}
-	statusThreshold := pkg.MetricsStatusThresholdBoth
-	notifyFilterAttributes := pkg.MetricsStatusFilterAttributesCritical
-	mockCtrl := gomock.NewController(t)
-	defer mockCtrl.Finish()
-	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
-
-	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithNoFailingCriticalAttrs(t *testing.T) {
@@ -549,7 +563,8 @@ func shouldNotifyOverallHealthFailed(t *testing.T, notifyLevel pkg.MetricsNotify
 	t.Helper()
 	device := models.Device{DeviceStatus: pkg.DeviceStatusFailedSmart}
 	smartAttrs := measurements.Smart{
-		Status: pkg.DeviceStatusFailedSmart,
+		Status:              pkg.DeviceStatusFailedSmart,
+		OverallHealthFailed: true,
 		Attributes: map[string]measurements.SmartAttribute{
 			"22": &measurements.SmartAtaAttribute{AttributeId: 22, Status: pkg.AttributeStatusPassed, Value: 20, Threshold: 25},
 		},
@@ -592,7 +607,7 @@ func TestShouldNotify_OverallHealthFailed_NoRepeatNotifiesOnlyOnTransition(t *te
 func TestShouldNotify_OverallHealthFailed_MutedDeviceStaysSilent(t *testing.T) {
 	t.Parallel()
 	device := models.Device{DeviceStatus: pkg.DeviceStatusFailedSmart, Muted: true}
-	smartAttrs := measurements.Smart{Status: pkg.DeviceStatusFailedSmart, Attributes: map[string]measurements.SmartAttribute{}}
+	smartAttrs := measurements.Smart{Status: pkg.DeviceStatusFailedSmart, OverallHealthFailed: true, Attributes: map[string]measurements.SmartAttribute{}}
 	mockCtrl := gomock.NewController(t)
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
