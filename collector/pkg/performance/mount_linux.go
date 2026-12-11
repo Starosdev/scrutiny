@@ -3,7 +3,6 @@ package performance
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"syscall"
 
 	"github.com/analogj/scrutiny/collector/pkg/mounts"
@@ -86,88 +85,6 @@ func isMountEntrySuitable(entry mounts.Entry) (bool, string) {
 	return true, ""
 }
 
-// deviceMountCandidates returns the mount points backed by devicePath, best
-// first, read from /proc/mounts. A whole-disk device such as /dev/sdb is rarely
-// mounted itself -- its partitions are -- so partitions of the device are
-// matched too. Reading the mount table also works where the device node is
-// absent from a container's /dev, which df requires.
-//
-// Every candidate is returned, not just the best one, because suitability is
-// decided later: a device can back both a filesystem that is too full and one
-// the benchmark can use.
 func deviceMountCandidates(devicePath string) ([]string, error) {
-	entries, err := mounts.Load()
-	if err != nil {
-		return nil, err
-	}
-	return rankDeviceMountCandidates(entries, devicePath), nil
-}
-
-// rankDeviceMountCandidates orders the mounts backed by devicePath, device
-// before partition, preserving mount table order within each group.
-//
-// Every match is returned, including mounts that will be rejected later. The
-// caller checks each one and logs why it was skipped, which is the difference
-// between telling a user that their disk's only mount is read-only and telling
-// them no mount was found at all.
-func rankDeviceMountCandidates(entries []mounts.Entry, devicePath string) []string {
-	// Resolve aliases on both sides, but retain lexical matching when a container
-	// does not expose the host device node.
-	if resolved, err := filepath.EvalSymlinks(devicePath); err == nil {
-		devicePath = resolved
-	}
-	exactMounts := make([]string, 0)
-	partitionMounts := make([]string, 0)
-
-	for _, entry := range entries {
-		source := entry.Source
-		if filepath.IsAbs(source) {
-			if resolved, err := filepath.EvalSymlinks(source); err == nil {
-				source = resolved
-			}
-		}
-		switch {
-		case source == devicePath:
-			exactMounts = append(exactMounts, entry.MountPoint)
-		case isPartitionOf(source, devicePath):
-			partitionMounts = append(partitionMounts, entry.MountPoint)
-		}
-	}
-
-	return append(exactMounts, partitionMounts...)
-}
-
-// isPartitionOf reports whether source names a partition of devicePath.
-// The kernel separates the partition number with "p" when the device name already
-// ends in a digit (/dev/nvme0n1 -> /dev/nvme0n1p1, /dev/md1 -> /dev/md1p1) and
-// appends it directly otherwise (/dev/sdb -> /dev/sdb1). Requiring that separator
-// keeps namespace siblings such as /dev/nvme0n11 from matching /dev/nvme0n1.
-func isPartitionOf(source string, devicePath string) bool {
-	if devicePath == "" || len(source) <= len(devicePath) || source[:len(devicePath)] != devicePath {
-		return false
-	}
-	suffix := source[len(devicePath):]
-	if endsWithDigit(devicePath) {
-		if suffix[0] != 'p' {
-			return false
-		}
-		suffix = suffix[1:]
-	}
-	return isAllDigits(suffix)
-}
-
-func endsWithDigit(s string) bool {
-	return s != "" && s[len(s)-1] >= '0' && s[len(s)-1] <= '9'
-}
-
-func isAllDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
+	return mounts.DeviceMounts(devicePath)
 }
