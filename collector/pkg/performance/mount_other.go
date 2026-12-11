@@ -26,7 +26,7 @@ func isMountPointSuitable(mountPoint string, requiredBytes uint64) (bool, string
 }
 
 // deviceMountCandidates resolves the mount point for a device using df, which
-// reports the filesystem of a mounted device node. Linux reads /proc/mounts
+// reports the filesystem of a mounted device node. Linux reads /proc/self/mountinfo
 // instead, so it can also resolve a whole-disk device through its partitions.
 func deviceMountCandidates(devicePath string) ([]string, error) {
 	output, err := exec.Command("df", devicePath).Output()

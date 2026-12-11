@@ -94,12 +94,18 @@ cannot be created)`, and the collector falls back to read-only raw device I/O.
 
 ## Setting a mount point explicitly
 
-Automatic lookup matches a device against the mount table, including its
-partitions, so `/dev/sdb` resolves through `/dev/sdb1`. It cannot resolve a
-device whose filesystem is reached through another layer. Configure these
-explicitly:
+On Linux, automatic lookup matches the device number (`major:minor`) in
+`/proc/self/mountinfo`. A mount through `/dev/disk/by-uuid/` or `/dev/root`
+works even if the source name differs from the device name. The collector
+reads partition numbers from `/sys/dev/block`. Keep sysfs visible in the
+container so that `/dev/sdb` can resolve a mounted partition without a
+`/dev/sdb1` node.
 
-- LVM logical volumes, where the mount source is `/dev/mapper/...`
+The collector checks the device and its partitions only. For a filesystem
+on another storage layer, set `performance.mount_points` explicitly.
+
+- LVM physical volumes. The logical volume itself, such as `/dev/mapper/vg-lv`,
+  resolves automatically.
 - mdadm and hardware RAID members, where the array is mounted, not the member
 - ZFS, where the mount source is the pool name rather than a device. A dataset
   is a valid benchmark target once it is named here, on OpenZFS 2.3 or newer.
@@ -108,9 +114,9 @@ explicitly:
   Check with `zfs version`, and prefer `allow_direct_device_io` below 2.3.
 - A device whose mount point is not visible inside the container
 
-Multi-device btrfs needs care rather than configuration. The mount table lists
-the pool with whichever member device was passed at mount time, so that one
-member resolves to the pool mount and the others do not. Benchmark writes then
+Btrfs can report an anonymous device number such as `0:25`. The collector
+uses the device number of the source that Btrfs reports. For a multi-device
+pool, only that member resolves to the pool mount. Benchmark writes then
 land on every disk in the pool while the results are recorded against the one
 device, which is misleading on RAID1 and worse on RAID10. Point such a device at
 a single-device filesystem, or set `performance.allow_direct_device_io: true` to
