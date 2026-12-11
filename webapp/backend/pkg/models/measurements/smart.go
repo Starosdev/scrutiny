@@ -150,8 +150,9 @@ type Smart struct {
 	Attributes map[string]SmartAttribute `json:"attrs"`
 
 	//status
-	Status           pkg.DeviceStatus
-	HasForcedFailure bool // True when an override with action=force_status, status=failed was applied
+	Status              pkg.DeviceStatus
+	OverallHealthFailed bool `json:"-"` // Current submission only. Status also includes attribute failures.
+	HasForcedFailure    bool // True when an override with action=force_status, status=failed was applied
 }
 
 func (sm *Smart) Flatten() (tags map[string]string, fields map[string]interface{}) {
@@ -331,7 +332,8 @@ func (sm *Smart) FromCollectorSmartInfoWithOverrides(cfg config.Interface, wwn s
 		// Default to 512 bytes if not specified (standard for most HDDs)
 		sm.LogicalBlockSize = int64(512)
 	}
-	if !info.SmartStatus.Passed {
+	sm.OverallHealthFailed = !info.SmartStatus.Passed
+	if sm.OverallHealthFailed {
 		sm.Status = pkg.DeviceStatusSet(sm.Status, pkg.DeviceStatusFailedSmart)
 	}
 
