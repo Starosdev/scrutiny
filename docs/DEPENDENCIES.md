@@ -133,6 +133,16 @@ removed. GitHub withdrew that advisory on October 23, 2026, and neither audit
 reports the package, so the exception covered nothing and the shared expiry had
 been carrying it forward. `UNPATCHED_ADVISORIES` is now empty.
 
+### Bundled tar exceptions (2026-12-11)
+
+The release audit reported [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r)
+and [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325).
+Both affect archive extraction in tar before 8.0.0. The published npm 11.21.3
+and 12.2.3 archives both contain tar 7.5.22. Scrutiny does not load
+@semantic-release/npm in its release configuration. The exceptions apply
+only to tar bundled inside npm and expire on January 15, 2027. Remove them
+when the release tooling installs npm with a patched copy of tar.
+
 ### Release-tooling audit gate: December 2026 advisories (2026-12-04)
 
 The `npm audit` job failed on every `develop` push and on the daily `master` run
