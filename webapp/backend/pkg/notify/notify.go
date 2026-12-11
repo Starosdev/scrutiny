@@ -177,14 +177,10 @@ func ShouldNotify(logger logrus.FieldLogger, device *models.Device, smartAttrs *
 	// setup constants for comparison
 	requiredDeviceStatus, requiredAttrStatus := requiredNotifyStatuses(statusThreshold, notifyLevel)
 
-	// A failed smartctl overall health check (smart_status.passed=false) is the drive's own verdict,
-	// not an attribute, so the attribute path below misses it when no single attribute is flagged:
-	// a vendor attribute without Scrutiny thresholds, or one an override ignores. It qualifies at
-	// every notify level and attribute filter; the status threshold still applies. Only this
-	// submission's status counts, because the stored device status keeps failure bits until a fully
-	// passing submission resets it.
-	if smartFailure := smartAttrs.Status & requiredDeviceStatus & pkg.DeviceStatusFailedSmart; smartFailure != 0 {
-		if repeatNotifications || !pkg.DeviceStatusHas(previousDeviceStatus, smartFailure) {
+	// Only a failed overall health check bypasses attribute filtering. The device's
+	// FailedSmart bit can also include manufacturer failures on non-critical attributes.
+	if smartAttrs.OverallHealthFailed && pkg.DeviceStatusHas(requiredDeviceStatus, pkg.DeviceStatusFailedSmart) {
+		if repeatNotifications || !pkg.DeviceStatusHas(previousDeviceStatus, pkg.DeviceStatusFailedSmart) {
 			return true
 		}
 		logger.Debugf("ShouldNotify: device %s manufacturer SMART failure is unchanged since the previous submission", device.WWN)
