@@ -32,13 +32,14 @@ def strip_comments(line, in_comment, inline_fence):
     return visible, in_comment, inline_fence
 
 
-def changes(body, required=False):
+def section(body, title, required=False, after_product=False):
     body = body.replace("\r\n", "\n")
     sections = []
     current = None
     fence = None
     in_comment = False
     inline_fence = 0
+    product_seen = False
     for raw in body.splitlines():
         if fence is not None:
             if current is not None:
@@ -61,8 +62,9 @@ def changes(body, required=False):
 
         # A setext heading's text precedes its underline. Remove the text from
         # the section before stopping, since it belongs to the next heading.
-        if current and current[-1].strip() and not re.match(r"^ {0,3}[-*+]\s", current[-1]) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
-            current.pop()
+        if current and current[-1].strip() and not re.match(r"^ {0,3}(?:[-*+]\s|`{3,}|~{3,}|>|<|#{1,6}\s)", current[-1]) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
+            while current and current[-1].strip() and not re.match(r"^ {0,3}(?:[-*+]\s|`{3,}|~{3,}|>|<|#{1,6}\s)", current[-1]):
+                current.pop()
             current = None
             continue
         if re.match(r"^ {0,3}<h[12](?:[ \t>])", line, re.I):
@@ -70,8 +72,10 @@ def changes(body, required=False):
             continue
         heading = re.match(r"^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$", line)
         if heading and len(heading.group(1)) <= 2:
-            title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
-            if len(heading.group(1)) == 2 and title == "Changes Made":
+            heading_title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
+            if len(heading.group(1)) == 2 and heading_title == "Product changes":
+                product_seen = True
+            if len(heading.group(1)) == 2 and heading_title == title and (not after_product or product_seen):
                 current = []
                 sections.append(current)
             else:
@@ -81,24 +85,32 @@ def changes(body, required=False):
             current.append(line)
     if not sections:
         if required:
-            raise ValueError("Add a ## Changes Made section with release-ready details.")
+            if after_product:
+                raise ValueError("Add ## Product changes followed by a nonempty ## Summary.")
+            raise ValueError(f"Add a ## {title} section with release-ready details.")
         return ""
     if len(sections) != 1:
-        raise ValueError("Use exactly one ## Changes Made section.")
+        raise ValueError(f"Use exactly one ## {title} section.")
     if current is not None and fence is not None:
-        raise ValueError("Close the code fence in ## Changes Made.")
+        raise ValueError(f"Close the code fence in ## {title}.")
     section = "\n".join(sections[0]).strip()
     content = re.sub(r"(?m)^\s*[-*]\s*", "", section).strip()
-    if not content or content.lower() in {"none", "none.", "n/a", "tbd"} or not re.search(r"[A-Za-z0-9]", content):
+    placeholders = {"none", "none.", "n/a", "tbd"} if title == "Changes Made" else set()
+    if not content or content.lower() in placeholders or not re.search(r"[A-Za-z0-9]", content):
         if required:
-            raise ValueError("Add release-ready details under ## Changes Made.")
+            raise ValueError(f"Add release-ready details under ## {title}.")
         return ""
     return section
 
 
+def changes(body, required=False):
+    return section(body, "Changes Made", required)
+
+
 if __name__ == "__main__":
     try:
-        print(changes(sys.stdin.read(), required="--required" in sys.argv[1:]))
+        summary = "--summary" in sys.argv[1:]
+        print(section(sys.stdin.read(), "Summary" if summary else "Changes Made", required="--required" in sys.argv[1:], after_product=summary))
     except ValueError as error:
         print(error, file=sys.stderr)
         sys.exit(1)

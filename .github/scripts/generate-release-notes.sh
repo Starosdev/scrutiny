@@ -65,18 +65,11 @@ get_summary_block() {
     local body="$1"
     [ -z "$body" ] && return
 
-    echo "$body" | awk '
-        /^## Product changes$/ { product_changes=1; next }
-        product_changes && /^## Summary$/ { in_summary=1; next }
-        in_summary && /^## / { exit }
-        in_summary { print }
-    '
+    printf '%s' "$body" | python3 "$SCRIPT_DIR/promotion-changes.py" --summary
 }
 
 has_product_changes() {
-    local body="$1"
-    local summary
-    summary=$(get_summary_block "$body")
+    local summary="$1"
 
     [ -n "$summary" ] || return 1
 
@@ -100,9 +93,7 @@ clean_text() {
 }
 
 extract_summary_items() {
-    local body="$1"
-    local summary_block
-    summary_block=$(get_summary_block "$body")
+    local summary_block="$1"
     [ -z "$summary_block" ] && return
 
     local prose_lines bullet_lines
@@ -182,12 +173,13 @@ format_entry() {
     local pr_num="$1"
     local pr_title="$2"
     local pr_body="$3"
+    local summary="$4"
     local link="https://github.com/$REPO/pull/$pr_num"
 
     local title closes closes_inline summary_items
     title=$(clean_title "$pr_title")
     closes=$(extract_closes "$pr_body")
-    summary_items=$(extract_summary_items "$pr_body")
+    summary_items=$(extract_summary_items "$summary")
 
     append_expected_items "$pr_num" "$summary_items"
 
@@ -234,11 +226,12 @@ for ((i = 0; i < PR_COUNT; i++)); do
         fi
     fi
 
-    if ! has_product_changes "$pr_body"; then
+    summary=$(get_summary_block "$pr_body")
+    if ! has_product_changes "$summary"; then
         continue
     fi
 
-    format_entry "$pr_num" "$pr_title" "$pr_body"
+    format_entry "$pr_num" "$pr_title" "$pr_body" "$summary"
 
     if [ "$pr_head" = "develop" ]; then
         HIGHLIGHTS+=("$ENTRY")

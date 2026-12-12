@@ -36,10 +36,23 @@ class PromotionChangesTests(unittest.TestCase):
         self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
     def test_setext_and_html_headings_end_section(self):
-        for boundary in ("Testing\n=======", "Testing\n-------", "<h2>Testing</h2>"):
+        for boundary in ("Testing\n=======", "Testing\n-------", "Testing with\ntwo lines\n-------", "<h2>Testing</h2>"):
             with self.subTest(boundary=boundary):
                 body = "## Changes Made\n- Published\n" + boundary + "\nreview-only text"
                 self.assertEqual(module.changes(body, required=True), "- Published")
+
+    def test_fence_followed_by_horizontal_rule_is_not_a_setext_heading(self):
+        details = "- Published\n```text\nexample\n```\n---\n- Still published"
+        self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
+
+    def test_product_summary_uses_same_boundaries_and_allows_none(self):
+        for boundary in ("# Testing", "  ## Testing", "Testing\n-------", "<h2>Testing</h2>"):
+            body = "## Product changes\n## Summary\nVisible\n\n" + boundary + "\nreview-only text"
+            with self.subTest(boundary=boundary):
+                self.assertEqual(module.section(body, "Summary", required=True, after_product=True), "Visible")
+        self.assertEqual(module.section("## Product changes\n## Summary\nNone.\n", "Summary", required=True, after_product=True), "None.")
+        with self.assertRaises(ValueError):
+            module.section("## Summary\nVisible", "Summary", required=True, after_product=True)
 
 
 if __name__ == "__main__":

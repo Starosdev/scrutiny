@@ -47,8 +47,14 @@ cat > "$MOCK_BIN/gh" <<'EOF'
 #!/bin/bash
 case "${!#}" in
     */wrapped-commit/pulls)
+        if [ -n "${MOCK_DUPLICATE_SUMMARY:-}" ]; then
+            cat <<'JSON'
+[{"number":45,"title":"duplicate summary","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"wrapped-merge","body":"## Product changes\n## Summary\nFirst\n## Summary\nSecond","base":{"ref":"master"},"head":{"ref":"develop"}}]
+JSON
+            exit 0
+        fi
         cat <<'JSON'
-[{"number":45,"title":"fix: wrapped prose summary","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"wrapped-merge","body":"## Product changes\n\n## Summary\n\nTen commits: two features, one documentation change and six\nfixes. Two of them are the reason to promote now.\n\nA second paragraph that also\nwraps across lines.\n\n- A real bullet\n\n## Changes Made\n- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n- Last detail\n# Testing\nReview-only detail","base":{"ref":"master"},"head":{"ref":"develop"}}]
+[{"number":45,"title":"fix: wrapped prose summary","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"wrapped-merge","body":"## Product changes\n\n## Summary\n\nTen commits: two features, one documentation change and six\nfixes. Two of them are the reason to promote now.\n\nA second paragraph that also\nwraps across lines.\n\n- A real bullet\n\n# Internal review\nSummary review-only detail\n\n## Changes Made\n- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n- Last detail\n# Testing\nReview-only detail","base":{"ref":"master"},"head":{"ref":"develop"}}]
 JSON
         ;;
     */released-commit/pulls)
@@ -100,6 +106,7 @@ grep -Fq "Maintenance detail" <<< "$NOTES"
 grep -Fq "Dependency update" <<< "$NOTES"
 grep -Fq "Change 10" <<< "$NOTES"
 refute -Fq "Review-only detail"
+refute -Fq "Summary review-only detail"
 # The backticks are literal Markdown fence characters in the expected output.
 # shellcheck disable=SC2016
 printf '%s' "$NOTES" | python3 -c 'import sys; s=sys.stdin.read(); marker="**[Promotion #45](https://github.com/Starosdev/scrutiny/pull/45)**\n\n"; expected="- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n- Last detail"; assert s.split(marker, 1)[1].strip() == expected'
@@ -137,3 +144,10 @@ refute -Fq "commit history"
 NOTES=$(MOCK_OPERATIONAL_ONLY=1 MOCK_RANGE_EMPTY=1 PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/generate-release-notes.sh" v1.0.0 v1.0.1)
 grep -Fq "No user-facing changes. This release contains no code changes." <<< "$NOTES"
 refute -Fq "maintenance only"
+
+# An invalid summary must fail generation rather than silently suppressing a PR.
+if MOCK_DUPLICATE_SUMMARY=1 PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/generate-release-notes.sh" v1.0.0 v1.0.1 > "$MOCK_BIN/invalid-output" 2> "$MOCK_BIN/invalid-error"; then
+    echo "FAIL: duplicate summary did not fail generation" >&2
+    exit 1
+fi
+grep -Fq "Use exactly one ## Summary section." "$MOCK_BIN/invalid-error"
