@@ -59,9 +59,10 @@ An empty host ID or a zero capacity means that the value is unknown.
 
 - If a collector found a hardware WWN, both rows must report the same non-empty model.
   The comparison ignores case and surrounding whitespace. The collector row survives.
-- If both WWNs were cleared, or the collector already uses the serial as its WWN,
-  one blank model also identifies a duplicate. The row with the model must survive
-  so that the next collector report matches it.
+- If both WWNs were cleared or use the serial as a fallback, one blank model alone is insufficient.
+  Both rows must name the same host and device path. The device types must match.
+  Conflicting filesystem UUIDs or device serial IDs prevent the merge.
+  The row with the model survives so that the next collector report matches it.
 - If more than two rows share a serial and one has a cleared WWN, the migration
   does not merge any of them. It can restore independent fallbacks for different
   models on separate hosts when all WWNs are empty.

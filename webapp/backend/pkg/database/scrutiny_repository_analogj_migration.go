@@ -287,6 +287,14 @@ func analogJDuplicatePair(devices []models.Device, indexes []int) (legacyIndex, 
 			return 0, 0, "the collector identity does not match the cleared row"
 		}
 	}
+	// A serial-derived WWN adds no independent evidence. For a blank-model
+	// pair, require the same collector location, including the controller
+	// selector (several drives can share one device file, #850).
+	if rightWWN == "" || strings.EqualFold(rightWWN, strings.TrimSpace(devices[right].SerialNumber)) {
+		if reason := analogJFallbackConflict(&devices[left], &devices[right]); reason != "" {
+			return 0, 0, reason
+		}
+	}
 	switch {
 	case leftModel == "" && rightModel == "":
 		return 0, 0, "neither row reports a model name"
@@ -297,6 +305,23 @@ func analogJDuplicatePair(devices []models.Device, indexes []int) (legacyIndex, 
 	default:
 		return 0, 0, "both rows report a model name"
 	}
+}
+
+func analogJFallbackConflict(left, right *models.Device) string {
+	host := strings.TrimSpace(left.HostId)
+	path := strings.TrimSpace(left.DeviceName)
+	if host == "" || host != strings.TrimSpace(right.HostId) ||
+		path == "" || path != strings.TrimSpace(right.DeviceName) ||
+		strings.TrimSpace(left.DeviceType) != strings.TrimSpace(right.DeviceType) {
+		return "the rows lack a matching host, device name and device type"
+	}
+	if left.DeviceUUID != "" && right.DeviceUUID != "" && left.DeviceUUID != right.DeviceUUID {
+		return "they report different filesystem UUIDs"
+	}
+	if left.DeviceSerialID != "" && right.DeviceSerialID != "" && left.DeviceSerialID != right.DeviceSerialID {
+		return "they report different device serial IDs"
+	}
+	return ""
 }
 
 // Missing host or capacity is unknown. Conflicting known values veto any merge.

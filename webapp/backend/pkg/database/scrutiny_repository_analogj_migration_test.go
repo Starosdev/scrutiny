@@ -381,6 +381,48 @@ func TestPrepareAnalogJDeviceRepairUsesCollectorDiscoveredWWN(t *testing.T) {
 	require.Equal(t, "Cache", devices[0].Label)
 }
 
+// A shared serial can also produce the same fallback WWN on separate drives.
+// The host and capacity match in every case where both are known.
+func TestAnalogJBlankModelFallbackRequiresSameCollectorLocation(t *testing.T) {
+	const serial = "SHARED"
+	for _, tc := range []struct {
+		name, host, path, kind, uuid, byID, wwn string
+	}{
+		{"different paths", "nas", "sdb", "sat", "fs1", "usb-1", ""},
+		{"unknown path", "nas", "", "sat", "fs1", "usb-1", ""},
+		{"unknown host", "", "sda", "sat", "fs1", "usb-1", ""},
+		{"different selector", "nas", "sda", "megaraid,1", "fs1", "usb-1", ""},
+		{"different filesystem", "nas", "sda", "sat", "fs2", "usb-1", ""},
+		{"different by-id", "nas", "sda", "sat", "fs1", "usb-2", ""},
+		{"existing serial fallback", "nas", "sdb", "sat", "fs1", "usb-1", "shared"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, db := newWWNDuplicateTestRepository(t)
+			legacy := models.Device{
+				DeviceID: deviceid.Generate("", serial, ""), SerialNumber: serial, Capacity: 4000787030016,
+				HostId: "nas", DeviceName: "sda", DeviceType: "sat", DeviceUUID: "fs1", DeviceSerialID: "usb-1",
+			}
+			other := models.Device{
+				DeviceID: deviceid.Generate("Disk", serial, tc.wwn), ModelName: "Disk", WWN: tc.wwn,
+				SerialNumber: serial, Capacity: legacy.Capacity, HostId: tc.host, DeviceName: tc.path,
+				DeviceType: tc.kind, DeviceUUID: tc.uuid, DeviceSerialID: tc.byID,
+			}
+			require.NoError(t, db.Create(&legacy).Error)
+			require.NoError(t, db.Create(&other).Error)
+			mapping, err := repo.prepareAnalogJDeviceRepair(context.Background(), db)
+			require.NoError(t, err)
+			require.NoError(t, repo.mergeAnalogJWWNDuplicates(context.Background(), db, mapping))
+			require.NotContains(t, mapping, legacyScrutinyUUID("", serial, ""))
+			if tc.wwn == "" {
+				require.Empty(t, mapping)
+			}
+			var rows []models.Device
+			require.NoError(t, db.Unscoped().Find(&rows).Error)
+			require.Len(t, rows, 2)
+		})
+	}
+}
+
 func TestPrepareAnalogJDeviceRepairRejectsUnsafeMatches(t *testing.T) {
 	const serial = "0123456789"
 	const eui = "eui.0025385b11aa2233"
