@@ -57,6 +57,14 @@ class PromotionChangesTests(unittest.TestCase):
             with self.subTest(block=block):
                 self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
+    def test_indented_code_preserves_comments_and_leading_whitespace(self):
+        details = "    <!-- literal\n- Final change"
+        self.assertEqual(module.changes("## Changes Made\n\n" + details + "\n## Testing\nignored", required=True), details)
+
+    def test_unicode_only_content_is_valid(self):
+        self.assertEqual(module.changes("## Changes Made\n- 修復\n", required=True), "- 修復")
+        self.assertEqual(module.section("## Product changes\n## Summary\n修復\n", "Summary", required=True, after_product=True), "修復")
+
     def test_product_summary_uses_same_boundaries_and_allows_none(self):
         for boundary in ("# Testing", "  ## Testing", "Testing\n-------", "<h2>Testing</h2>"):
             body = "## Product changes\n## Summary\nVisible\n\n" + boundary + "\nreview-only text"

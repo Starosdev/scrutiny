@@ -54,7 +54,7 @@ JSON
             exit 0
         fi
         cat <<'JSON'
-[{"number":45,"title":"fix: wrapped prose summary","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"wrapped-merge","body":"## Product changes\n\n## Summary\n\nTen commits: two features, one documentation change and six\nfixes. Two of them are the reason to promote now.\n\nA second paragraph that also\nwraps across lines.\n\n- A real bullet\n\n# Internal review\nSummary review-only detail\n\n## Changes Made\n- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n1. Ordered detail\n2. Second detail\n---\n- Last detail\n# Testing\nReview-only detail","base":{"ref":"master"},"head":{"ref":"develop"}}]
+[{"number":45,"title":"fix: wrapped prose summary","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"wrapped-merge","body":"## Product changes\n\n## Summary\n\nTen commits: two features, one documentation change and six\nfixes. Two of them are the reason to promote now.\n\nA second paragraph that also\nwraps across lines.\n\n- A real bullet\n\n# Internal review\nSummary review-only detail\n\n## Changes Made\n- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n    <!-- literal indented\n1. Ordered detail\n2. Second detail\n---\n- Last detail\n# Testing\nReview-only detail","base":{"ref":"master"},"head":{"ref":"develop"}}]
 JSON
         ;;
     */released-commit/pulls)
@@ -109,7 +109,7 @@ refute -Fq "Review-only detail"
 refute -Fq "Summary review-only detail"
 # The backticks are literal Markdown fence characters in the expected output.
 # shellcheck disable=SC2016
-printf '%s' "$NOTES" | python3 -c 'import sys; s=sys.stdin.read(); marker="**[Promotion #45](https://github.com/Starosdev/scrutiny/pull/45)**\n\n"; expected="- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n1. Ordered detail\n2. Second detail\n---\n- Last detail"; assert s.split(marker, 1)[1].strip() == expected'
+printf '%s' "$NOTES" | python3 -c 'import sys; s=sys.stdin.read(); marker="**[Promotion #45](https://github.com/Starosdev/scrutiny/pull/45)**\n\n"; expected="- First detail\n```html\n<!-- literal -->\n``` trailing text\n## Still code\n```\n    <!-- literal indented\n1. Ordered detail\n2. Second detail\n---\n- Last detail"; assert s.split(marker, 1)[1].strip() == expected'
 refute -Fq "#99"
 # A Summary that starts with `None.` and then explains is still "no product
 # change". It published a bogus highlight in v1.80.3.

@@ -59,6 +59,13 @@ def section(body, title, required=False, after_product=False):
                 fence = None
             continue
 
+        # Indented code is literal Markdown, including HTML comment markers.
+        if not in_comment and (raw.startswith("    ") or raw.startswith("\t")):
+            if current is not None:
+                current.append(raw)
+            inline_fence = 0
+            continue
+
         if not in_comment and (not raw.strip() or re.match(r"^ {0,3}(?:#{1,6}(?:[ \t]+|$)|`{3,}|~{3,})", raw)):
             inline_fence = 0
         line, in_comment, inline_fence = strip_comments(raw, in_comment, inline_fence)
@@ -103,10 +110,15 @@ def section(body, title, required=False, after_product=False):
         raise ValueError(f"Use exactly one ## {title} section.")
     if current is not None and fence is not None:
         raise ValueError(f"Close the code fence in ## {title}.")
-    section = "\n".join(sections[0]).strip()
+    lines = sections[0]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    section = "\n".join(lines)
     content = re.sub(r"(?m)^\s*[-*]\s*", "", section).strip()
     placeholders = {"none", "none.", "n/a", "tbd"} if title == "Changes Made" else set()
-    if not content or content.lower() in placeholders or not re.search(r"[A-Za-z0-9]", content):
+    if not content or content.lower() in placeholders or not any(char.isalnum() for char in content):
         if required:
             raise ValueError(f"Add release-ready details under ## {title}.")
         return ""
