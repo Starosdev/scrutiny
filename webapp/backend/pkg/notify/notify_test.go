@@ -178,8 +178,9 @@ func TestShouldNotify_ATAManufacturerFailureRespectsAttributeFilter(t *testing.T
 		info.AtaSmartAttributes.Table = []collector.AtaSmartAttributesTableItem{{ID: tc.id, WhenFailed: "now"}}
 		var smart measurements.Smart
 		require.NoError(t, smart.FromCollectorSmartInfoWithOverrides(nil, "test", info, nil))
-		// Model the combined status that beta derives from the failing ATA attribute (#1129).
-		smart.Status = pkg.DeviceStatusSet(smart.Status, pkg.DeviceStatusFailedSmart)
+		require.Equal(t, pkg.DeviceStatusFailedSmart, smart.Status)
+		require.Equal(t, !tc.overallPassed, smart.OverallHealthFailed)
+		require.Equal(t, NotifyFailureTypeSmartFailure, (&Payload{}).GenerateFailureType(smart.Status))
 		device := models.Device{DeviceStatus: smart.Status, DeviceProtocol: pkg.DeviceProtocolAta}
 		repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
 		repo.EXPECT().GetPreviousSmartSubmission(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
