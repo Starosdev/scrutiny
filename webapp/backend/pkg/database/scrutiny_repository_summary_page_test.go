@@ -173,6 +173,30 @@ func TestBuildSummaryPageFiltersHostsBeforePagination(t *testing.T) {
 	require.NotContains(t, page.Summary, "beta-1")
 }
 
+func TestBuildSummaryPageCountsHostsInViewBeforeSearch(t *testing.T) {
+	summaries := map[string]*models.DeviceSummary{
+		"a": {Device: models.Device{DeviceID: "a", HostId: "Alpha"}},
+		"b": {Device: models.Device{DeviceID: "b", HostId: "Alpha"}},
+		"c": {Device: models.Device{DeviceID: "c"}},
+		"d": {Device: models.Device{DeviceID: "d", HostId: "Beta", Archived: true}},
+	}
+	options := models.DeviceSummaryPageOptions{Page: 1, PageSize: 5, GroupByHost: true}
+	page := buildSummaryPage(summaries, options)
+	require.Equal(t, 2, page.Pagination.UnfilteredHostCount)
+	require.Equal(t, 2, page.Pagination.TotalItems)
+
+	options.HostSearch = "alp"
+	page = buildSummaryPage(summaries, options)
+	require.Equal(t, 2, page.Pagination.UnfilteredHostCount)
+	require.Equal(t, 1, page.Pagination.TotalItems)
+
+	options.Archived = true
+	page = buildSummaryPage(summaries, options)
+	require.Equal(t, 1, page.Pagination.UnfilteredHostCount)
+	require.Zero(t, page.Pagination.TotalItems)
+	require.Zero(t, buildSummaryPage(nil, options).Pagination.UnfilteredHostCount)
+}
+
 func TestBuildSummaryPagePaginatesHostsWithoutSplittingDevices(t *testing.T) {
 	summaries := map[string]*models.DeviceSummary{
 		"host-1-a": {Device: models.Device{DeviceID: "host-1-a", HostId: "host-1"}},
@@ -202,5 +226,6 @@ func TestBuildSummaryPagePaginatesHostsWithoutSplittingDevices(t *testing.T) {
 		PageSize:    5,
 		GroupByHost: true,
 	})
+	require.Equal(t, 6, secondPage.Pagination.UnfilteredHostCount)
 	require.Equal(t, map[string]*models.DeviceSummary{"host-6": summaries["host-6"]}, secondPage.Summary)
 }

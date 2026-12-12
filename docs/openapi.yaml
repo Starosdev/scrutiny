@@ -3324,7 +3324,7 @@ components:
               $ref: "#/components/schemas/PaginationMetadata"
     PaginationMetadata:
       type: object
-      required: [page, page_size, total_items, total_pages, attention_count]
+      required: [page, page_size, total_items, unfiltered_host_count, total_pages, attention_count]
       properties:
         page:
           type: integer
@@ -3335,6 +3335,10 @@ components:
         total_items:
           type: integer
           minimum: 0
+        unfiltered_host_count:
+          type: integer
+          minimum: 0
+          description: Distinct SMART host groups in the selected active or archived view before host search and pagination. Devices without a host ID share one group.
         total_pages:
           type: integer
           minimum: 0

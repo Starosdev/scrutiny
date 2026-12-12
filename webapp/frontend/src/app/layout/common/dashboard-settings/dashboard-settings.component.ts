@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
     AppConfig,
@@ -95,6 +95,7 @@ export class DashboardSettingsComponent implements OnInit {
     private readonly _configService = inject(ScrutinyConfigService);
     private readonly _overrideService = inject(AttributeOverrideService);
     private readonly _dashboardService = inject(DashboardService);
+    private readonly _changeDetectorRef = inject(ChangeDetectorRef);
     private readonly _notifyUrlService = inject(NotifyUrlService);
     private readonly _httpClient = inject(HttpClient);
 
@@ -103,6 +104,7 @@ export class DashboardSettingsComponent implements OnInit {
     dashboardColumns: DashboardColumns;
     dashboardDensity: DashboardDensity;
     dashboardHostPageSize: DashboardHostPageSize;
+    hasMultipleActiveHosts = false;
     temperatureUnit: string;
     fileSizeSIUnits: boolean;
     poweredOnHoursUnit: string;
@@ -393,6 +395,8 @@ export class DashboardSettingsComponent implements OnInit {
             .pipe(takeUntil(this._unsubscribeAll))
             .subscribe((summary) => {
                 this.overrideDevices = Object.values(summary).map((entry) => entry.device);
+                this.hasMultipleActiveHosts = new Set(this.overrideDevices.filter((device) => !device.archived).map((device) => device.host_id)).size > 1;
+                this._changeDetectorRef.markForCheck();
             });
     }
 

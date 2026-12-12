@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { DeviceSummaryPage } from 'app/core/models/device-summary-response-wrapper';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AppConfig } from 'app/core/config/app.config';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { DashboardComponent } from './dashboard.component';
@@ -11,6 +12,7 @@ import { TemperatureSelection } from './temperature-selection';
 describe('DashboardComponent', () => {
     let component: DashboardComponent;
     let fixture: ComponentFixture<DashboardComponent>;
+    let pageData: BehaviorSubject<DeviceSummaryPage>;
     let dashboardService: jasmine.SpyObj<DashboardService>;
 
     beforeEach(() => {
@@ -28,19 +30,15 @@ describe('DashboardComponent', () => {
         });
         spyOn(temperatureSelection, 'restore').and.callThrough();
 
-        dashboardService = jasmine.createSpyObj('DashboardService', ['getSummaryPage', 'getTemperatureDeviceOptions', 'getSummaryTempData', 'getFilesystemSummaryData', 'runCollectors', 'getCollectorRunStatus'], {
-            pageData$: of({
-                summary: {},
-                pagination: {
-                    page: 1,
-                    page_size: 10,
-                    total_items: 0,
-                    total_pages: 0,
-                    attention_count: 0,
-                },
-            }),
-            temperatureSelection,
+        pageData = new BehaviorSubject<DeviceSummaryPage>({
+            summary: {},
+            pagination: { page: 1, page_size: 10, total_items: 0, total_pages: 0, attention_count: 0 },
         });
+        dashboardService = jasmine.createSpyObj(
+            'DashboardService',
+            ['getSummaryPage', 'getTemperatureDeviceOptions', 'getSummaryTempData', 'getFilesystemSummaryData', 'runCollectors', 'getCollectorRunStatus'],
+            { pageData$: pageData.asObservable(), temperatureSelection }
+        );
         dashboardService.getTemperatureDeviceOptions.and.returnValue(
             of(
                 Array.from({ length: 19 }, (_, index) => ({
@@ -167,6 +165,39 @@ describe('DashboardComponent', () => {
 
         expect(dashboardService.getSummaryPage.calls.argsFor(0)[0]).toEqual(jasmine.objectContaining({ page: 3 }));
         expect(dashboardService.getSummaryPage.calls.argsFor(1)[0]).toEqual(jasmine.objectContaining({ page: 2 }));
+    });
+
+    it('shows host controls only for multiple groups, even on a one-host page or with no matches', () => {
+        const root: HTMLElement = fixture.nativeElement;
+        for (const [hosts, matches] of [
+            [0, 0],
+            [1, 1],
+            [2, 2],
+            [2, 1],
+            [2, 0],
+            [1, 1],
+        ]) {
+            pageData.next({ summary: {}, pagination: { ...component.pagination, unfiltered_host_count: hosts, total_items: matches } });
+            fixture.detectChanges();
+            expect(!!root.querySelector('input[name="hostSearch"]')).toBe(hosts > 1);
+            expect(!!root.querySelector('mat-paginator[aria-label="Select SMART host page"]')).toBe(hosts > 1);
+        }
+    });
+
+    it('keeps an applied search clearable after switching to a single archived host', () => {
+        component.hostSearch = 'other';
+        component.applyHostSearch();
+        component.toggleArchived();
+        pageData.next({ summary: {}, pagination: { ...component.pagination, unfiltered_host_count: 1, total_items: 0 } });
+        component.hostSearch = '';
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        expect(root.querySelector('input[name="hostSearch"]')).not.toBeNull();
+        expect(root.querySelector('mat-paginator')).toBeNull();
+        root.querySelector<HTMLButtonElement>('form button[type="button"]').click();
+        fixture.detectChanges();
+        expect(root.querySelector('input[name="hostSearch"]')).toBeNull();
+        expect(dashboardService.getSummaryPage).toHaveBeenCalledWith(jasmine.objectContaining({ page: 1, archived: true, hostSearch: '' }));
     });
 
     it('applies trimmed host search across paginated dashboard results', () => {
