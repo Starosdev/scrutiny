@@ -4,7 +4,7 @@
 import re
 import sys
 
-BLOCK_START = re.compile(r"^(?: {4}| {0,3}(?:[-*+]\s|[0-9]{1,9}[.)]\s|`{3,}|~{3,}|>|<|#{1,6}\s))")
+BLOCK_START = re.compile(r"^(?: {4}| {0,3}\t| {0,3}(?:[-*+]\s|[0-9]{1,9}[.)]\s|`{3,}|~{3,}|>|<|#{1,6}\s))")
 LIST_START = re.compile(r"^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+")
 
 
@@ -60,7 +60,7 @@ def section(body, title, required=False, after_product=False):
             continue
 
         # Indented code is literal Markdown, including HTML comment markers.
-        if not in_comment and (raw.startswith("    ") or raw.startswith("\t")):
+        if not in_comment and re.match(r"^(?: {4}| {0,3}\t)", raw):
             if current is not None:
                 current.append(raw)
             inline_fence = 0

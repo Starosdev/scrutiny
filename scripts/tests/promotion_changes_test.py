@@ -52,7 +52,7 @@ class PromotionChangesTests(unittest.TestCase):
                 self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
     def test_wrapped_list_and_indented_code_before_rule_are_preserved(self):
-        for block in ("1. First change\n   continued", "- First change\n  continued", "    indented code"):
+        for block in ("1. First change\n   continued", "- First change\n  continued", "    indented code", "\tindented code", "  \tindented code"):
             details = "- Published\n" + block + "\n---\n- Final change"
             with self.subTest(block=block):
                 self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
@@ -60,6 +60,8 @@ class PromotionChangesTests(unittest.TestCase):
     def test_indented_code_preserves_comments_and_leading_whitespace(self):
         details = "    <!-- literal\n- Final change"
         self.assertEqual(module.changes("## Changes Made\n\n" + details + "\n## Testing\nignored", required=True), details)
+        details = "- Published\n\n\tcode\n---\n- Final change"
+        self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
     def test_unicode_only_content_is_valid(self):
         self.assertEqual(module.changes("## Changes Made\n- 修復\n", required=True), "- 修復")
