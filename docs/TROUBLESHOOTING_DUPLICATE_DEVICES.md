@@ -29,8 +29,8 @@ one carrying it, sharing a WWN and a serial. The migration merges that pair,
 keeping the row that reports a model name and carrying the older `created_at`,
 any user metadata, and the self-test history onto it.
 
-Only that exact shape is merged, because the dropped row is deleted outright
-and nothing restores it. These are left alone:
+For rows that already have a WWN, only that exact pair qualifies. The migration
+permanently deletes the duplicate. It keeps these rows separate.
 
 - rows that each report a model name. Two of those are two drives as far as the
   migration can tell, and an enclosure that fabricates a WWN can fabricate a
@@ -50,19 +50,29 @@ and nothing restores it. These are left alone:
 Each refusal is logged with the serial and the reason. Merge any of these on
 request with the endpoint below.
 
-0.9.x also cleared serial-based fallback WWNs, and the migration restores them.
-When one cleared row's serial matches two rows that already hold a WWN, nothing
-says which it belongs to, so that row is left exactly as it was and the reason is
-logged. The migration records as applied and does not run again, and nothing
-outside it reads the 0.9.x `scrutiny_uuid` tag, so the endpoint below collapses
-the duplicate row but does not recover that row's pre-import history. The log
-line names the `scrutiny_uuid` holding it, which is what a manual recovery needs.
+### Cleared WWNs
 
-A drive hit by both 0.9.x bugs has its WWN cleared on both rows and its model
-name blanked on one of them. The row keeping its model name survives, for the
-same reason: identity reconciliation at registration requires equal model names,
-so a blank-model survivor would leave the next collector run creating a fresh
-duplicate instead of reconciling.
+The migration checks the original rows before it restores a serial-based WWN.
+If a serial identifies one row, the migration restores its fallback WWN.
+If two rows share a serial, conflicting host IDs or capacities prevent a merge.
+An empty host ID or a zero capacity means that the value is unknown.
+
+- If a collector found a hardware WWN, both rows must report the same non-empty model.
+  The comparison ignores case and surrounding whitespace. The collector row survives.
+- If both WWNs were cleared or use the serial as a fallback, one blank model alone is insufficient.
+  Both rows must name the same host and device path. The device types must match.
+  Conflicting filesystem UUIDs or device serial IDs prevent the merge.
+  The row with the model survives so that the next collector report matches it.
+- If more than two rows share a serial and one has a cleared WWN, the migration
+  does not merge any of them. It can restore independent fallbacks for different
+  models on separate hosts when all WWNs are empty.
+
+If the migration cannot identify a match, it logs the device IDs, reason, and
+`scrutiny_uuid`. It leaves the unresolved row and its history in place.
+This also protects history when another row produces the same UUID.
+The merge endpoint cannot read history under `scrutiny_uuid`. Save the warning
+for manual recovery. The migration runs once. An upgrade cannot recover rows
+that an earlier import deleted.
 
 History rewritten out of 0.9.x is tagged with both `device_id` and `device_wwn`.
 A WWN alone does not identify a device, and history queries fall back to the

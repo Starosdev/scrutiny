@@ -217,15 +217,18 @@ func TestPrepareAnalogJDeviceRepairRestoresNVMeIdentityAndMergesDuplicate(t *tes
 }
 
 // A drive hit by both 0.9.x bugs has its WWN cleared on both rows and its model name
-// blanked on one of them. The row that keeps its model name has to survive: the repair
-// merges every later row for a serial into the first one it processes, and
-// isLegacyIdentityCandidate requires equal model names, so a blank-model survivor leaves
-// the next collector run creating a fresh duplicate instead of reconciling.
+// blanked on one of them. Registration requires equal model names, so keeping
+// the blank-model row would create a fresh duplicate on the next report.
 func TestPrepareAnalogJDeviceRepairKeepsTheModelBearingRowWhenBothWWNsWereCleared(t *testing.T) {
 	repo, db := newWWNDuplicateTestRepository(t)
 
 	model := "Samsung SSD 980 PRO 2TB"
 	serial := "NVME123"
+	require.NoError(t, db.AutoMigrate(&models.DeviceSelfTest{}))
+	for _, name := range []string{"", model} {
+		id := deviceid.Generate(name, serial, "")
+		require.NoError(t, db.Create(&models.DeviceSelfTest{DeviceID: id, DeviceIdentity: id, TypeString: "short"}).Error)
+	}
 	staleCreatedAt := time.Date(2024, 12, 25, 0, 0, 0, 0, time.UTC)
 	// the blank-model row is the older one, so created_at order alone would keep it
 	require.NoError(t, db.Create(&models.Device{
@@ -261,13 +264,17 @@ func TestPrepareAnalogJDeviceRepairKeepsTheModelBearingRowWhenBothWWNsWereCleare
 	survivor := analogJHistoryTarget{DeviceID: devices[0].DeviceID, WWN: devices[0].WWN}
 	require.Equal(t, survivor, mapping[legacyScrutinyUUID("", serial, "")])
 	require.Equal(t, survivor, mapping[legacyScrutinyUUID(model, serial, "")])
+	var selfTests []models.DeviceSelfTest
+	require.NoError(t, db.Find(&selfTests).Error)
+	require.Len(t, selfTests, 2)
+	for _, test := range selfTests {
+		require.Equal(t, survivor.DeviceID, test.DeviceID)
+		require.Equal(t, survivor.DeviceID, test.DeviceIdentity)
+	}
 }
 
-// An ambiguous serial must not abort the migration. Two cleared-WWN rows reporting
-// different hosts each keep their own row, because analogJRepairCandidates excludes a
-// candidate on a host disagreement, and a third row then matches both. Returning an error
-// there rolled the whole chain back and left the web service restarting every second,
-// which is the #1056 symptom reached by another route.
+// Two hosts can restore distinct named rows. Neither can claim the blank
+// row. Aborting on that ambiguity used to cause a restart loop (#1056).
 func TestPrepareAnalogJDeviceRepairLeavesAnAmbiguousSerialUnrepaired(t *testing.T) {
 	repo, db := newWWNDuplicateTestRepository(t)
 
@@ -303,11 +310,41 @@ func TestPrepareAnalogJDeviceRepairLeavesAnAmbiguousSerialUnrepaired(t *testing.
 	}
 }
 
+// An exact model among several candidates is still ambiguous. Even a
+// duplicate WWN pair must not narrow the choices on the next attempt.
+func TestAnalogJRepairKeepsAmbiguousSerialAcrossBothPasses(t *testing.T) {
+	const serial = "Shared"
+	for _, tc := range []struct{ name, model, wwn string }{
+		{"different WWNs", "Other", "eui.2"},
+		{"duplicate WWN pair", "", "eui.1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, db := newWWNDuplicateTestRepository(t)
+			for _, row := range []struct{ model, wwn string }{{"Disk", ""}, {"Disk", "eui.1"}, {tc.model, tc.wwn}} {
+				require.NoError(t, db.Create(&models.Device{
+					DeviceID:  deviceid.Generate(row.model, serial, row.wwn),
+					ModelName: row.model, SerialNumber: serial, WWN: row.wwn,
+				}).Error)
+			}
+			for range 2 {
+				mapping, err := repo.prepareAnalogJDeviceRepair(context.Background(), db)
+				require.NoError(t, err)
+				require.NoError(t, repo.mergeAnalogJWWNDuplicates(context.Background(), db, mapping))
+				require.NotContains(t, mapping, legacyScrutinyUUID("Disk", serial, ""))
+				require.Len(t, mapping, 2)
+				var devices []models.Device
+				require.NoError(t, db.Unscoped().Find(&devices).Error)
+				require.Len(t, devices, 3)
+			}
+		})
+	}
+}
+
 func TestPrepareAnalogJDeviceRepairUsesCollectorDiscoveredWWN(t *testing.T) {
 	repo, db := newWWNDuplicateTestRepository(t)
 
 	model := "Micron NVMe"
-	canonicalModel := model + " Gen4"
+	canonicalModel := " MICRON nvme "
 	serial := "MTFD123"
 	legacyID := deviceid.Generate(model, serial, "")
 	canonicalWWN := "eui.0025385b11aa2233"
@@ -342,6 +379,103 @@ func TestPrepareAnalogJDeviceRepairUsesCollectorDiscoveredWWN(t *testing.T) {
 	require.Len(t, devices, 1)
 	require.Equal(t, canonicalID, devices[0].DeviceID)
 	require.Equal(t, "Cache", devices[0].Label)
+}
+
+// A shared serial can also produce the same fallback WWN on separate drives.
+// The host and capacity match in every case where both are known.
+func TestAnalogJBlankModelFallbackRequiresSameCollectorLocation(t *testing.T) {
+	const serial = "SHARED"
+	for _, tc := range []struct {
+		name, host, path, kind, uuid, byID, wwn string
+	}{
+		{"different paths", "nas", "sdb", "sat", "fs1", "usb-1", ""},
+		{"unknown path", "nas", "", "sat", "fs1", "usb-1", ""},
+		{"unknown host", "", "sda", "sat", "fs1", "usb-1", ""},
+		{"different selector", "nas", "sda", "megaraid,1", "fs1", "usb-1", ""},
+		{"different filesystem", "nas", "sda", "sat", "fs2", "usb-1", ""},
+		{"different by-id", "nas", "sda", "sat", "fs1", "usb-2", ""},
+		{"existing serial fallback", "nas", "sdb", "sat", "fs1", "usb-1", "shared"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, db := newWWNDuplicateTestRepository(t)
+			legacy := models.Device{
+				DeviceID: deviceid.Generate("", serial, ""), SerialNumber: serial, Capacity: 4000787030016,
+				HostId: "nas", DeviceName: "sda", DeviceType: "sat", DeviceUUID: "fs1", DeviceSerialID: "usb-1",
+			}
+			other := models.Device{
+				DeviceID: deviceid.Generate("Disk", serial, tc.wwn), ModelName: "Disk", WWN: tc.wwn,
+				SerialNumber: serial, Capacity: legacy.Capacity, HostId: tc.host, DeviceName: tc.path,
+				DeviceType: tc.kind, DeviceUUID: tc.uuid, DeviceSerialID: tc.byID,
+			}
+			require.NoError(t, db.Create(&legacy).Error)
+			require.NoError(t, db.Create(&other).Error)
+			mapping, err := repo.prepareAnalogJDeviceRepair(context.Background(), db)
+			require.NoError(t, err)
+			require.NoError(t, repo.mergeAnalogJWWNDuplicates(context.Background(), db, mapping))
+			require.NotContains(t, mapping, legacyScrutinyUUID("", serial, ""))
+			if tc.wwn == "" {
+				require.Empty(t, mapping)
+			}
+			var rows []models.Device
+			require.NoError(t, db.Unscoped().Find(&rows).Error)
+			require.Len(t, rows, 2)
+		})
+	}
+}
+
+func TestPrepareAnalogJDeviceRepairRejectsUnsafeMatches(t *testing.T) {
+	const serial = "0123456789"
+	const eui = "eui.0025385b11aa2233"
+	for _, tc := range []struct {
+		name, model, otherModel, otherWWN, host string
+		capacity, otherCapacity                 int64
+	}{
+		{"issue 1072", "WDC WD40EFZX", "ST8000VN004", eui, "nas-1", 4000787030016, 8001563222016},
+		{"model drift", "Micron NVMe", "Micron NVMe Gen4", eui, "nas-1", 0, 0},
+		{"capacity", "Micron", "Micron", eui, "nas-1", 1, 2},
+		{"host", "Micron", "Micron", eui, "nas-2", 0, 0},
+		{"neither model", "", "", eui, "nas-1", 0, 0},
+		{"blank collector model", "Micron", "", eui, "nas-1", 0, 0},
+		{"unrelated WWN", "", "Micron", eui, "nas-1", 0, 0},
+		{"both cleared with conflicting capacity", "", "Micron", "", "nas-1", 1, 2},
+		{"same legacy UUID", "Micron", "Micron", serial, "nas-1", 1, 2},
+	} {
+		for _, reverse := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/reverse=%t", tc.name, reverse), func(t *testing.T) {
+				repo, db := newWWNDuplicateTestRepository(t)
+				require.NoError(t, db.AutoMigrate(&models.DeviceSelfTest{}))
+				legacyID := deviceid.Generate(tc.model, serial, "")
+				otherID := deviceid.Generate(tc.otherModel, serial, tc.otherWWN)
+				rows := []models.Device{
+					{DeviceID: legacyID, ModelName: tc.model, SerialNumber: serial, HostId: "nas-1", Capacity: tc.capacity, Label: "Keep"},
+					{DeviceID: otherID, ModelName: tc.otherModel, SerialNumber: serial, HostId: tc.host, Capacity: tc.otherCapacity, WWN: tc.otherWWN},
+				}
+				if reverse {
+					rows[0], rows[1] = rows[1], rows[0]
+				}
+				for i := range rows {
+					rows[i].CreatedAt = time.Unix(int64(i+1), 0)
+					require.NoError(t, db.Create(&rows[i]).Error)
+				}
+				require.NoError(t, db.Create(&models.DeviceSelfTest{DeviceID: legacyID, DeviceIdentity: legacyID, TypeString: "short"}).Error)
+				var before []models.Device
+				require.NoError(t, db.Unscoped().Order("device_id").Find(&before).Error)
+				for range 2 {
+					mapping, err := repo.prepareAnalogJDeviceRepair(context.Background(), db)
+					require.NoError(t, err)
+					require.NoError(t, repo.mergeAnalogJWWNDuplicates(context.Background(), db, mapping))
+					require.NotContains(t, mapping, legacyScrutinyUUID(tc.model, serial, ""))
+					var after []models.Device
+					require.NoError(t, db.Unscoped().Order("device_id").Find(&after).Error)
+					require.Equal(t, before, after)
+					var selfTest models.DeviceSelfTest
+					require.NoError(t, db.First(&selfTest).Error)
+					require.Equal(t, legacyID, selfTest.DeviceID)
+					require.Equal(t, legacyID, selfTest.DeviceIdentity)
+				}
+			})
+		}
+	}
 }
 
 func newWWNDuplicateTestRepository(t *testing.T) (*scrutinyRepository, *gorm.DB) {
@@ -666,6 +800,15 @@ func TestMigrateM20260803000000MergesDuplicatesAndRewritesHistoryOnce(t *testing
 	require.NoError(t, db.Exec(`CREATE TABLE migrations (id TEXT NOT NULL PRIMARY KEY)`).Error)
 	require.NoError(t, db.Exec(`INSERT INTO migrations (id) VALUES (?)`, analogJScrutinyUUIDMigrationID).Error)
 
+	const refusedSerial = "REJECT1072"
+	refusedUUID := legacyScrutinyUUID("Disk", refusedSerial, "")
+	for i, value := range []string{"", "reject1072"} {
+		require.NoError(t, db.Create(&models.Device{
+			DeviceID:  deviceid.Generate("Disk", refusedSerial, value),
+			ModelName: "Disk", SerialNumber: refusedSerial, WWN: value, Capacity: int64(i + 1),
+		}).Error)
+	}
+
 	serial := "48L0A0ZXFVNE"
 	wwn := "0x5000039xxxxxxxx1"
 	model := "TOSHIBA AL13SEB300"
@@ -687,9 +830,15 @@ func TestMigrateM20260803000000MergesDuplicatesAndRewritesHistoryOnce(t *testing
 		influxQueryApi: client.QueryAPI("scrutiny"), gormClient: db, logger: logrus.New(),
 	}
 	require.NoError(t, repo.migrateM20260803000000(context.Background(), db))
+	for _, request := range rewritten {
+		require.NotContains(t, request, refusedUUID)
+	}
+	for _, request := range deletes {
+		require.NotContains(t, request, refusedUUID)
+	}
 
 	var devices []models.Device
-	require.NoError(t, db.Unscoped().Find(&devices).Error)
+	require.NoError(t, db.Unscoped().Where("serial_number = ?", serial).Find(&devices).Error)
 	require.Len(t, devices, 1)
 	require.Equal(t, canonicalID, devices[0].DeviceID)
 	require.Equal(t, "Bay 3", devices[0].Label)
@@ -749,6 +898,18 @@ func TestAnalogJMigrationIntegration(t *testing.T) {
 	repo := repoInterface.(*scrutinyRepository)
 	ctx := context.Background()
 
+	// Both rows independently yield the same 0.9.x UUID. A capacity
+	// disagreement must protect its history even on a repeated repair.
+	const refusedModel, refusedSerial = "Disk 1072", "SHARED1072"
+	refusedUUID := legacyScrutinyUUID(refusedModel, refusedSerial, "")
+	fallback := strings.ToLower(refusedSerial)
+	for i, wwn := range []string{"", fallback} {
+		require.NoError(t, repo.gormClient.Create(&models.Device{
+			DeviceID:  deviceid.Generate(refusedModel, refusedSerial, wwn),
+			ModelName: refusedModel, SerialNumber: refusedSerial, WWN: wwn, Capacity: int64(i + 1),
+		}).Error)
+	}
+
 	model := "Issue 694 NVMe"
 	serial := "ISSUE694NVME"
 	legacyUUID := legacyScrutinyUUID(model, serial, "")
@@ -772,6 +933,9 @@ func TestAnalogJMigrationIntegration(t *testing.T) {
 	for _, bucket := range buckets {
 		writeAPI := repo.influxClient.WriteAPIBlocking("scrutiny", bucket)
 		tags := map[string]string{"scrutiny_uuid": legacyUUID, "device_protocol": pkg.DeviceProtocolNvme}
+		require.NoError(t, writeAPI.WritePoint(ctx, influxdb2.NewPoint(
+			"smart", map[string]string{"scrutiny_uuid": refusedUUID}, map[string]interface{}{"temp": int64(29)}, pointTime,
+		)))
 		// Seed expired history while retention is unlimited, then shorten the
 		// window. InfluxDB can still read these points until shard cleanup (#776).
 		for _, timestamp := range []time.Time{pointTime.Add(-64 * 24 * time.Hour), pointTime} {
@@ -810,6 +974,7 @@ func TestAnalogJMigrationIntegration(t *testing.T) {
 		for _, bucket := range buckets {
 			_ = repo.influxClient.DeleteAPI().DeleteWithName(ctx, "scrutiny", bucket, deleteStart, deleteStop, fmt.Sprintf("device_wwn=%q", targetWWN))
 			_ = repo.influxClient.DeleteAPI().DeleteWithName(ctx, "scrutiny", bucket, deleteStart, deleteStop, fmt.Sprintf("scrutiny_uuid=%q", legacyUUID))
+			_ = repo.influxClient.DeleteAPI().DeleteWithName(ctx, "scrutiny", bucket, deleteStart, deleteStop, fmt.Sprintf("scrutiny_uuid=%q", refusedUUID))
 		}
 	})
 
@@ -841,6 +1006,10 @@ func TestAnalogJMigrationIntegration(t *testing.T) {
 		return repo.migrateM20260803000000(ctx, tx)
 	}))
 	require.Equal(t, 3, influxRecordCount(t, repo, "metrics", "device_wwn", targetWWN))
+	for _, bucket := range buckets {
+		require.Equal(t, 1, influxRecordCount(t, repo, bucket, "scrutiny_uuid", refusedUUID))
+		require.Zero(t, influxRecordCount(t, repo, bucket, "device_wwn", fallback))
+	}
 }
 
 func influxRecordCount(t *testing.T, repo *scrutinyRepository, bucket, tag, value string) int {
