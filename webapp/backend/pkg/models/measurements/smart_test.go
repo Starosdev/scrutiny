@@ -569,6 +569,38 @@ func TestFromCollectorSmartInfo_Fail_ManufacturerThresholdOnlyAttribute(t *testi
 	require.Equal(t, pkg.AttributeStatusFailedSmart, smartMdl.Attributes["22"].GetStatus())
 }
 
+func TestAtaManufacturerFailurePropagation(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		transient []int
+		overrides []map[string]interface{}
+		want      pkg.DeviceStatus
+	}{
+		{name: "current", want: pkg.DeviceStatusFailedSmart},
+		{name: "transient", transient: []int{5}, want: pkg.DeviceStatusPassed},
+		{name: "ignored", overrides: []map[string]interface{}{{"protocol": "ATA", "attribute_id": "5", "action": "ignore"}}, want: pkg.DeviceStatusPassed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := mock_config.NewMockInterface(gomock.NewController(t))
+			expectConsumerDriveProfilesEnabledDefault(cfg)
+			cfg.EXPECT().GetIntSlice("failures.transient.ata").Return(tc.transient).AnyTimes()
+			cfg.EXPECT().Get("smart.attribute_overrides").Return(tc.overrides).AnyTimes()
+			var info collector.SmartInfo
+			info.Device.Protocol = pkg.DeviceProtocolAta
+			info.SmartStatus.Passed = true
+			info.AtaSmartAttributes.Table = []collector.AtaSmartAttributesTableItem{{ID: 5, WhenFailed: "now"}}
+
+			var current measurements.Smart
+			require.NoError(t, current.FromCollectorSmartInfo(cfg, "test", info))
+			require.Equal(t, tc.want, current.Status)
+
+			legacy := measurements.Smart{Attributes: map[string]measurements.SmartAttribute{}}
+			legacy.ProcessAtaSmartInfo(cfg, "", "", false, info.AtaSmartAttributes.Table)
+			require.Equal(t, tc.want, legacy.Status)
+		})
+	}
+}
+
 func TestFromCollectorSmartInfo_Fail_ScrutinyNonCriticalFailed(t *testing.T) {
 	//setup
 	mockCtrl := gomock.NewController(t)
