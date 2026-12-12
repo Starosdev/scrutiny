@@ -5,6 +5,7 @@
 # This script is deterministic:
 # - merged PR commits in the tagged range determine included PRs
 # - PR ## Summary blocks provide normal note content
+# - promotion ## Changes Made blocks are included without a bullet limit
 # - user-facing PRs opt in through a ## Product changes section
 # - linked issues come from PR bodies
 # - when every PR opts out, the range's commits are listed so the notes are never empty
@@ -12,6 +13,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREV_TAG="${1:-$(git describe --tags --abbrev=0 HEAD~1 2>/dev/null || echo "")}"
 NEW_TAG="${2:-$(git describe --tags --abbrev=0 HEAD 2>/dev/null || echo "HEAD")}"
 REPO="${GITHUB_REPOSITORY:-Starosdev/scrutiny}"
@@ -63,18 +65,11 @@ get_summary_block() {
     local body="$1"
     [ -z "$body" ] && return
 
-    echo "$body" | awk '
-        /^## Product changes$/ { product_changes=1; next }
-        product_changes && /^## Summary$/ { in_summary=1; next }
-        in_summary && /^## / { exit }
-        in_summary { print }
-    '
+    printf '%s' "$body" | python3 "$SCRIPT_DIR/promotion-changes.py" --summary
 }
 
 has_product_changes() {
-    local body="$1"
-    local summary
-    summary=$(get_summary_block "$body")
+    local summary="$1"
 
     [ -n "$summary" ] || return 1
 
@@ -98,9 +93,7 @@ clean_text() {
 }
 
 extract_summary_items() {
-    local body="$1"
-    local summary_block
-    summary_block=$(get_summary_block "$body")
+    local summary_block="$1"
     [ -z "$summary_block" ] && return
 
     local prose_lines bullet_lines
@@ -180,12 +173,13 @@ format_entry() {
     local pr_num="$1"
     local pr_title="$2"
     local pr_body="$3"
+    local summary="$4"
     local link="https://github.com/$REPO/pull/$pr_num"
 
     local title closes closes_inline summary_items
     title=$(clean_title "$pr_title")
     closes=$(extract_closes "$pr_body")
-    summary_items=$(extract_summary_items "$pr_body")
+    summary_items=$(extract_summary_items "$summary")
 
     append_expected_items "$pr_num" "$summary_items"
 
@@ -211,6 +205,7 @@ declare -a DEPS=()
 declare -a CICD=()
 declare -a HIGHLIGHTS=()
 declare -a OTHER=()
+declare -a PROMOTION_CHANGES=()
 HAS_ENTRIES=0
 
 PR_COUNT=$(echo "$MERGED_JSON" | jq 'length')
@@ -223,11 +218,20 @@ for ((i = 0; i < PR_COUNT; i++)); do
 
     [ -z "$pr_num" ] && continue
 
-    if ! has_product_changes "$pr_body"; then
+    if [ "$pr_head" = "develop" ]; then
+        changes=$(printf '%s' "$pr_body" | python3 "$SCRIPT_DIR/promotion-changes.py")
+        if [ -n "$changes" ]; then
+            PROMOTION_CHANGES+=("**[Promotion #$pr_num](https://github.com/$REPO/pull/$pr_num)**"$'\n\n'"$changes")
+            append_expected_items "$pr_num" "$changes"
+        fi
+    fi
+
+    summary=$(get_summary_block "$pr_body")
+    if ! has_product_changes "$summary"; then
         continue
     fi
 
-    format_entry "$pr_num" "$pr_title" "$pr_body"
+    format_entry "$pr_num" "$pr_title" "$pr_body" "$summary"
 
     if [ "$pr_head" = "develop" ]; then
         HIGHLIGHTS+=("$ENTRY")
@@ -337,12 +341,14 @@ if [ "$HAS_ENTRIES" -eq 0 ]; then
     } >> "$OUTPUT_FILE"
 fi
 
+print_section "Included Changes" "${PROMOTION_CHANGES[@]}"
+
 validate_output() {
     local missing=0
     while IFS=$'\t' read -r pr_num item; do
         [ -z "$item" ] && continue
         if ! grep -Fq -- "$item" "$OUTPUT_FILE"; then
-            echo "Missing summary item from PR #$pr_num: $item" >&2
+            echo "Missing release note item from PR #$pr_num: $item" >&2
             missing=1
         fi
     done < "$EXPECTED_FILE"
