@@ -42,8 +42,11 @@ class PromotionIssuesTests(unittest.TestCase):
 Starosdev/scrutiny#1062 GH-1063
 <a href="https://redirect.github.com/typescript-eslint/typescript-eslint/pull/13075">#13075</a>
 [#13074](https://github.com/external/project/issues/13074)
-[#20](https://github.com/Starosdev/scrutiny/issues/20)'''
-        self.assertEqual(module.references(text), {17, 19, 20, 1062, 1063})
+[#20](https://github.com/Starosdev/scrutiny/issues/20)
+[evidence](https://github.com/Starosdev/scrutiny/issues/21#issuecomment-123)
+<a href="https://github.com/Starosdev/scrutiny/issues/22/?x=1">evidence</a>
+[external](https://github.com/Starosdev/scrutiny/issues/23/extra)'''
+        self.assertEqual(module.references(text), {17, 19, 20, 21, 22, 1062, 1063})
 
     def test_commit_and_promotion_closing_links_conflict_with_partial(self):
         body = "## Issue reconciliation\n- partial: #1062 - beta pending\n"

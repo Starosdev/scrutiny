@@ -39,7 +39,8 @@ def linked_issues(number):
 def strip_external_link_labels(text):
     def replacement(match):
         url = match.group(1)
-        return url if URL.fullmatch(url) else ""
+        issue = URL.match(url)
+        return issue.group(0) if issue and re.fullmatch(r"/?(?:[?#].*)?", url[issue.end():]) else ""
     return MARKDOWN_LINK.sub(replacement, HTML_LINK.sub(replacement, text or ""))
 
 
