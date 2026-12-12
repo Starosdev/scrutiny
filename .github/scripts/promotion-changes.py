@@ -4,6 +4,8 @@
 import re
 import sys
 
+BLOCK_START = re.compile(r"^ {0,3}(?:[-*+]\s|[0-9]{1,9}[.)]\s|`{3,}|~{3,}|>|<|#{1,6}\s)")
+
 
 def strip_comments(line, in_comment, inline_fence):
     visible = ""
@@ -62,8 +64,8 @@ def section(body, title, required=False, after_product=False):
 
         # A setext heading's text precedes its underline. Remove the text from
         # the section before stopping, since it belongs to the next heading.
-        if current and current[-1].strip() and not re.match(r"^ {0,3}(?:[-*+]\s|`{3,}|~{3,}|>|<|#{1,6}\s)", current[-1]) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
-            while current and current[-1].strip() and not re.match(r"^ {0,3}(?:[-*+]\s|`{3,}|~{3,}|>|<|#{1,6}\s)", current[-1]):
+        if current and current[-1].strip() and not BLOCK_START.match(current[-1]) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
+            while current and current[-1].strip() and not BLOCK_START.match(current[-1]):
                 current.pop()
             current = None
             continue

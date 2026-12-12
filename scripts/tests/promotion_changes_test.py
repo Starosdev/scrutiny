@@ -45,6 +45,12 @@ class PromotionChangesTests(unittest.TestCase):
         details = "- Published\n```text\nexample\n```\n---\n- Still published"
         self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
+    def test_ordered_list_followed_by_horizontal_rule_is_preserved(self):
+        for marker in ("2.", "2)"):
+            details = f"- Published\n1. First change\n{marker} Second change\n---\n- Final change"
+            with self.subTest(marker=marker):
+                self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
+
     def test_product_summary_uses_same_boundaries_and_allows_none(self):
         for boundary in ("# Testing", "  ## Testing", "Testing\n-------", "<h2>Testing</h2>"):
             body = "## Product changes\n## Summary\nVisible\n\n" + boundary + "\nreview-only text"
