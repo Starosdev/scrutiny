@@ -2,6 +2,12 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.80.7](https://github.com/Starosdev/scrutiny/compare/v1.80.6...v1.80.7) (2026-12-12)
+
+### Bug Fixes
+
+* manual release trigger ([47477f0](https://github.com/Starosdev/scrutiny/commit/47477f0a82c0120402aec2a1b16806445307ae59))
+
 ## [1.80.6](https://github.com/Starosdev/scrutiny/compare/v1.80.5...v1.80.6) (2026-12-05)
 
 ### Bug Fixes
