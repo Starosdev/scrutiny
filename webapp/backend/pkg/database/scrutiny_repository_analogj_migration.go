@@ -277,6 +277,13 @@ func analogJDuplicatePair(devices []models.Device, indexes []int) (legacyIndex, 
 	leftModel := strings.TrimSpace(devices[left].ModelName)
 	rightModel := strings.TrimSpace(devices[right].ModelName)
 	rightWWN := strings.TrimSpace(devices[right].WWN)
+	// A serial-derived WWN adds no independent evidence. Require matching
+	// collector identity even when both models match.
+	if rightWWN == "" || strings.EqualFold(rightWWN, strings.TrimSpace(devices[right].SerialNumber)) {
+		if reason := analogJFallbackConflict(&devices[left], &devices[right]); reason != "" {
+			return 0, 0, reason
+		}
+	}
 	if strings.TrimSpace(devices[left].WWN) == "" && rightWWN != "" {
 		if rightModel != "" && strings.EqualFold(leftModel, rightModel) {
 			return left, right, ""
@@ -285,14 +292,6 @@ func analogJDuplicatePair(devices []models.Device, indexes []int) (legacyIndex, 
 		// fallback would also give both rows the same WWN.
 		if rightModel == "" || !strings.EqualFold(rightWWN, strings.TrimSpace(devices[left].SerialNumber)) {
 			return 0, 0, "the collector identity does not match the cleared row"
-		}
-	}
-	// A serial-derived WWN adds no independent evidence. For a blank-model
-	// pair, require the same collector location, including the controller
-	// selector (several drives can share one device file, #850).
-	if rightWWN == "" || strings.EqualFold(rightWWN, strings.TrimSpace(devices[right].SerialNumber)) {
-		if reason := analogJFallbackConflict(&devices[left], &devices[right]); reason != "" {
-			return 0, 0, reason
 		}
 	}
 	switch {
