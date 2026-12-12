@@ -1137,14 +1137,78 @@ func TestFromCollectorSmartInfo_Scsi_LifetimeCounters(t *testing.T) {
 	require.Equal(t, int64(600000), loadUnloadCycles.Threshold)
 	require.Equal(t, pkg.AttributeStatusPassed, loadUnloadCycles.Status)
 
-	// 32 attributes from the SAS PHY fixture, plus 4 temperature extremes, 4 background scan
-	// attributes and 2 wear counters.
-	require.Equal(t, 42, len(smartMdl.Attributes))
+	// The first Ultrastar sample in #1024 reports 303241293 intervals of 50 ms.
+	tags, fields := smartMdl.Flatten()
+	fields["_time"] = smartMdl.Date
+	fields["device_protocol"] = tags["device_protocol"]
+	history, err := measurements.NewSmartFromInfluxDB(fields, logrus.New())
+	require.NoError(t, err)
+	for id, want := range map[string]int64{
+		"number_of_read_commands":  75340091,
+		"number_of_write_commands": 43935445,
+		"idle_time_seconds":        15162064,
+	} {
+		require.Contains(t, history.Attributes, id)
+		attr := history.Attributes[id].(*measurements.SmartScsiAttribute)
+		require.Equal(t, want, attr.Value, id)
+		require.Equal(t, int64(-1), attr.Threshold, id)
+		require.Equal(t, pkg.AttributeStatusPassed, attr.Status, id)
+		metadata, ok := thresholds.ScsiMetadataFor(id)
+		require.True(t, ok, id)
+		require.False(t, metadata.Critical || metadata.UseDeltaEvaluation, id)
+	}
+
+	// 32 PHY fixture attributes, 4 temperatures, 4 scan attributes, 2 wear counters and 3 activity counters.
+	require.Equal(t, 45, len(smartMdl.Attributes))
 
 	for attributeID := range smartMdl.Attributes {
 		metadata, ok := thresholds.ScsiMetadataFor(attributeID)
 		require.True(t, ok, attributeID)
 		require.NotEmpty(t, metadata.DisplayName, attributeID)
+	}
+}
+
+func TestFromCollectorSmartInfo_Scsi_GeneralStatistics(t *testing.T) {
+	cfg := mock_config.NewMockInterface(gomock.NewController(t))
+	expectConsumerDriveProfilesEnabledDefault(cfg)
+	cfg.EXPECT().Get("smart.attribute_overrides").Return(nil).AnyTimes()
+
+	for _, tc := range []struct {
+		name        string
+		descriptor  string
+		wantSeconds int64
+	}{
+		{"missing exponent", `{"integer":5}`, -1},
+		{"missing integer", `{"exponent":2}`, -1},
+		{"zero interval", `{"integer":0,"exponent":0}`, -1},
+		{"negative exponent", `{"integer":1,"exponent":-1}`, -1},
+		{"excessive exponent", `{"integer":1,"exponent":4294967295}`, -1},
+		{"whole seconds", `{"integer":1,"exponent":0}`, 5000000000000000000},
+		{"product exceeds int64", `{"integer":5,"exponent":9}`, 25000000000},
+		{"result exceeds int64", `{"integer":5,"exponent":0}`, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var info collector.SmartInfo
+			require.NoError(t, json.Unmarshal([]byte(`{
+				"device":{"protocol":"SCSI"}, "smart_status":{"passed":true},
+				"scsi_general_statistics_and_performance_log":{
+					"general_access":{"number_of_read_commands":0},
+					"idle_time":{"idle_time_intervals":5000000000000000000},
+					"time_interval":`+tc.descriptor+`
+				}
+			}`), &info))
+			var smart measurements.Smart
+			require.NoError(t, smart.FromCollectorSmartInfo(cfg, "WWN-test", info))
+			require.Contains(t, smart.Attributes, "number_of_read_commands")
+			require.Equal(t, int64(0), smart.Attributes["number_of_read_commands"].(*measurements.SmartScsiAttribute).Value)
+			require.NotContains(t, smart.Attributes, "number_of_write_commands")
+			if tc.wantSeconds < 0 {
+				require.NotContains(t, smart.Attributes, "idle_time_seconds")
+			} else {
+				require.Contains(t, smart.Attributes, "idle_time_seconds")
+				require.Equal(t, tc.wantSeconds, smart.Attributes["idle_time_seconds"].(*measurements.SmartScsiAttribute).Value)
+			}
+		})
 	}
 }
 

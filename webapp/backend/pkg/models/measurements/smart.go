@@ -3,6 +3,7 @@ package measurements
 import (
 	"fmt"
 	"math"
+	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -767,11 +768,45 @@ func addScsiStartStopCycleAttributes(attrs map[string]SmartAttribute, startStopC
 	}
 }
 
+func addScsiGeneralStatistics(attrs map[string]SmartAttribute, stats *collector.ScsiGeneralStatistics) {
+	add := func(id string, value int64) {
+		attrs[id] = (&SmartScsiAttribute{AttributeId: id, Value: value, Threshold: scsiAttributeNoThreshold}).PopulateAttributeStatus()
+	}
+	if reads, err := stats.GeneralAccess.ReadCommands.Int64(); err == nil && reads >= 0 {
+		add("number_of_read_commands", reads)
+	}
+	if writes, err := stats.GeneralAccess.WriteCommands.Int64(); err == nil && writes >= 0 {
+		add("number_of_write_commands", writes)
+	}
+
+	// SPC time interval descriptor: each interval lasts integer * 10^(-exponent)
+	// seconds. A 64-bit count times a 32-bit integer fits in 29 decimal digits.
+	// Bound the exponent before computing the divisor and truncate only once.
+	count, err := strconv.ParseUint(stats.IdleTime.Intervals.String(), 10, 64)
+	if err != nil {
+		return
+	}
+	integer, err := strconv.ParseUint(stats.TimeInterval.Integer.String(), 10, 32)
+	if err != nil || integer == 0 {
+		return
+	}
+	exponent, err := stats.TimeInterval.Exponent.Int64()
+	if err != nil || exponent < 0 || exponent > 29 {
+		return
+	}
+	seconds := new(big.Int).SetUint64(count)
+	seconds.Mul(seconds, new(big.Int).SetUint64(integer))
+	seconds.Quo(seconds, new(big.Int).Exp(big.NewInt(10), big.NewInt(exponent), nil))
+	if seconds.IsInt64() {
+		add("idle_time_seconds", seconds.Int64())
+	}
+}
+
 // buildScsiAttributes builds every SCSI attribute from collector data. It is the single
 // source of truth for the SCSI attribute set, shared by ProcessScsiSmartInfo (legacy
 // InfluxDB migration path) and processScsiSmartInfoWithOverrides (ingestion path), which
 // differ only in how overrides are applied afterwards.
-func buildScsiAttributes(temperature int64, defectGrownList int64, scsiErrorCounterLog *collector.ScsiErrorCounterLog, enduranceUsed *collector.ScsiEnduranceUsed, sasPhys []collector.ScsiSasPhy, environmentalReports map[string]collector.ScsiTemperatureData, backgroundScan *collector.ScsiBackgroundScan, startStopCycleCounter *collector.ScsiStartStopCycleCounter) map[string]SmartAttribute {
+func buildScsiAttributes(temperature int64, defectGrownList int64, scsiErrorCounterLog *collector.ScsiErrorCounterLog, enduranceUsed *collector.ScsiEnduranceUsed, sasPhys []collector.ScsiSasPhy, environmentalReports map[string]collector.ScsiTemperatureData, backgroundScan *collector.ScsiBackgroundScan, startStopCycleCounter *collector.ScsiStartStopCycleCounter, stats *collector.ScsiGeneralStatistics) map[string]SmartAttribute {
 	attrs := map[string]SmartAttribute{
 		"temperature":            (&SmartScsiAttribute{AttributeId: "temperature", Value: temperature, Threshold: scsiAttributeNoThreshold}).PopulateAttributeStatus(),
 		"scsi_grown_defect_list": (&SmartScsiAttribute{AttributeId: "scsi_grown_defect_list", Value: defectGrownList, Threshold: 0}).PopulateAttributeStatus(),
@@ -798,12 +833,15 @@ func buildScsiAttributes(temperature int64, defectGrownList int64, scsiErrorCoun
 
 	addScsiEnvironmentalAttributes(attrs, environmentalReports)
 
-	// Both log pages below are optional and reported only by drives that support them.
+	// Optional log pages are absent on drives that do not support them.
 	if backgroundScan != nil {
 		addScsiBackgroundScanAttributes(attrs, backgroundScan)
 	}
 	if startStopCycleCounter != nil {
 		addScsiStartStopCycleAttributes(attrs, startStopCycleCounter)
+	}
+	if stats != nil {
+		addScsiGeneralStatistics(attrs, stats)
 	}
 
 	// SAS SSD endurance indicator (Solid State Media log page 0x11). Reuses the "percentage_used"
@@ -822,7 +860,7 @@ func buildScsiAttributes(temperature int64, defectGrownList int64, scsiErrorCoun
 // records: those carry the grown defect count and the read/write error counters only, so
 // every later SCSI log page is absent by definition.
 func (sm *Smart) ProcessScsiSmartInfo(cfg config.Interface, defectGrownList int64, scsiErrorCounterLog *collector.ScsiErrorCounterLog) {
-	sm.Attributes = buildScsiAttributes(sm.Temp, defectGrownList, scsiErrorCounterLog, nil, nil, nil, nil, nil)
+	sm.Attributes = buildScsiAttributes(sm.Temp, defectGrownList, scsiErrorCounterLog, nil, nil, nil, nil, nil, nil)
 
 	// Apply overrides and find analyzed attribute status
 	for attrId, val := range sm.Attributes {
@@ -1332,7 +1370,7 @@ func (sm *Smart) rolloverReasonFromCrossCheck(currentPoH int64) string {
 
 // processScsiSmartInfoWithOverrides generates SmartScsiAttribute entries using pre-merged overrides.
 func (sm *Smart) processScsiSmartInfoWithOverrides(info *collector.SmartInfo, mergedOverrides []overrides.AttributeOverride) {
-	sm.Attributes = buildScsiAttributes(sm.Temp, info.ScsiGrownDefectList, &info.ScsiErrorCounterLog, info.ScsiEnduranceUsed, info.ScsiSasPhys, info.ScsiEnvironmentalReports, info.ScsiBackgroundScan, info.ScsiStartStopCycleCounter)
+	sm.Attributes = buildScsiAttributes(sm.Temp, info.ScsiGrownDefectList, &info.ScsiErrorCounterLog, info.ScsiEnduranceUsed, info.ScsiSasPhys, info.ScsiEnvironmentalReports, info.ScsiBackgroundScan, info.ScsiStartStopCycleCounter, info.ScsiGeneralStatistics)
 
 	// Apply overrides and find analyzed attribute status
 	for attrId, val := range sm.Attributes {

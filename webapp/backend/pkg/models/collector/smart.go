@@ -318,6 +318,24 @@ type SmartInfo struct {
 	// is a pointer because drives that do not support the page report no key at all, which a
 	// value type cannot tell apart from a drive reporting zero cycles.
 	ScsiStartStopCycleCounter *ScsiStartStopCycleCounter `json:"scsi_start_stop_cycle_counter,omitempty"`
+
+	ScsiGeneralStatistics *ScsiGeneralStatistics `json:"scsi_general_statistics_and_performance_log,omitempty"`
+}
+
+// ScsiGeneralStatistics holds the activity counters from log page 0x19.
+// An absent json.Number is empty, distinct from a reported zero.
+type ScsiGeneralStatistics struct {
+	GeneralAccess struct {
+		ReadCommands  json.Number `json:"number_of_read_commands,omitempty"`
+		WriteCommands json.Number `json:"number_of_write_commands,omitempty"`
+	} `json:"general_access"`
+	IdleTime struct {
+		Intervals json.Number `json:"idle_time_intervals,omitempty"`
+	} `json:"idle_time"`
+	TimeInterval struct {
+		Exponent json.Number `json:"exponent,omitempty"`
+		Integer  json.Number `json:"integer,omitempty"`
+	} `json:"time_interval"`
 }
 
 // ScsiSelfTestEntry represents one entry of the SCSI/SAS self-test log

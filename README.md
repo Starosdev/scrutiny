@@ -140,7 +140,7 @@ These S.M.A.R.T hard drive self-tests can help you detect and replace failing ha
 - **Per-Device Notification Muting** - Control which drives trigger alerts
 - **Custom Device Labels** - Add meaningful names via UI or set persistent labels in collector config
 - **Day-Resolution Graphs** - View temperature trends at daily granularity
-- **SAS Drive Support** - Full temperature support for SAS devices
+- **SAS Drive Support** - Temperature monitoring and history for read commands, write commands, and idle time on drives that report these counters
 - **S.M.A.R.T Attribute Overrides** - Override thresholds per device via UI
 - **API Authentication** - Token and password login, collector auth, independent metrics auth
 - **Improved UI Layout** - Top navigation for better S.M.A.R.T attribute visibility
@@ -561,6 +561,8 @@ Scrutiny computes drive workload statistics from existing S.M.A.R.T attribute an
 - **ATA**: Uses SMART attributes 241/242 (Total LBAs Written/Read) or DeviceStats 1.24/1.40 (Logical Sectors Written/Read)
 - **NVMe**: Uses Data Units Written/Read counters
 - **SCSI/SAS**: Uses the "gigabytes processed" fields from the SCSI Read/Write Error Counter log pages as cumulative read/write counters. SAS SSDs that report the Solid State Media log page's "Percentage used endurance indicator" (`endurance_used`) also get endurance/percentage-used tracking, matching NVMe. Not all SAS drives report these fields, in which case workload/endurance data is unavailable for that device.
+
+On SCSI/SAS drives that report the General Statistics and Performance log, the device detail page also tracks cumulative read commands, write commands, and idle time. Scrutiny converts idle intervals to whole seconds using the drive's interval descriptor (`integer × 10^(-exponent)` seconds per interval). These activity counters have no default failure thresholds and do not affect workload or TBW estimates.
 
 ### Viewing Workload Data
 
