@@ -5,29 +5,66 @@ import re
 import sys
 
 
+def strip_comments(line, in_comment):
+    visible = ""
+    inline_fence = 0
+    while line:
+        if in_comment:
+            end = line.find("-->")
+            if end < 0:
+                return visible, True
+            line = line[end + 3:]
+            in_comment = False
+        else:
+            if line.startswith("`"):
+                ticks = len(line) - len(line.lstrip("`"))
+                if inline_fence == 0:
+                    inline_fence = ticks
+                elif ticks == inline_fence:
+                    inline_fence = 0
+                visible += line[:ticks]
+                line = line[ticks:]
+            elif inline_fence == 0 and line.startswith("<!--"):
+                line = line[4:]
+                in_comment = True
+            else:
+                visible += line[0]
+                line = line[1:]
+    return visible, in_comment
+
+
 def changes(body, required=False):
     body = body.replace("\r\n", "\n")
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
     sections = []
     current = None
     fence = None
-    for line in body.splitlines():
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
-        if marker:
-            token = marker.group(1)
-            if fence is None:
-                fence = token
-            elif token[0] == fence[0] and len(token) >= len(fence):
+    in_comment = False
+    for raw in body.splitlines():
+        if fence is not None:
+            if current is not None:
+                current.append(raw)
+            closing = re.fullmatch(r" {0,3}(`+|~+)[ \t]*", raw)
+            if closing and closing.group(1)[0] == fence[0] and len(closing.group(1)) >= len(fence):
                 fence = None
+            continue
+
+        line, in_comment = strip_comments(raw, in_comment)
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if marker and not (marker.group(1)[0] == "`" and "`" in marker.group(2)):
+            fence = marker.group(1)
             if current is not None:
                 current.append(line)
             continue
-        if fence is None and re.fullmatch(r"## Changes Made[ \t]*", line):
-            current = []
-            sections.append(current)
+
+        heading = re.match(r"^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$", line)
+        if heading and len(heading.group(1)) <= 2:
+            title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
+            if len(heading.group(1)) == 2 and title == "Changes Made":
+                current = []
+                sections.append(current)
+            else:
+                current = None
             continue
-        if fence is None and re.match(r"^##\s", line):
-            current = None
         if current is not None:
             current.append(line)
     if not sections:

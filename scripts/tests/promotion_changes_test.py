@@ -23,6 +23,14 @@ class PromotionChangesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             module.changes("## Changes Made\n- A\n## Other\ntext\n## Changes Made\n- B", required=True)
 
+    def test_heading_boundaries_and_fenced_comments_are_preserved(self):
+        details = "- A with `<!-- literal inline -->`\n```html\n<!-- literal -->\n``` trailing text\n## still inside code\n```\n- B"
+        for boundary in ("# Testing", "  ## Testing", "### Child\n- C\n# Testing"):
+            expected = details + ("\n### Child\n- C" if boundary.startswith("###") else "")
+            body = "## Changes Made\n" + details + "\n" + boundary + "\nreview-only text"
+            with self.subTest(boundary=boundary):
+                self.assertEqual(module.changes(body, required=True), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
