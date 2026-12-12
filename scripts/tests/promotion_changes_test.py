@@ -51,6 +51,12 @@ class PromotionChangesTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
+    def test_wrapped_list_and_indented_code_before_rule_are_preserved(self):
+        for block in ("1. First change\n   continued", "- First change\n  continued", "    indented code"):
+            details = "- Published\n" + block + "\n---\n- Final change"
+            with self.subTest(block=block):
+                self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
+
     def test_product_summary_uses_same_boundaries_and_allows_none(self):
         for boundary in ("# Testing", "  ## Testing", "Testing\n-------", "<h2>Testing</h2>"):
             body = "## Product changes\n## Summary\nVisible\n\n" + boundary + "\nreview-only text"

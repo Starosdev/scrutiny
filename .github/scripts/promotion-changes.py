@@ -4,7 +4,8 @@
 import re
 import sys
 
-BLOCK_START = re.compile(r"^ {0,3}(?:[-*+]\s|[0-9]{1,9}[.)]\s|`{3,}|~{3,}|>|<|#{1,6}\s)")
+BLOCK_START = re.compile(r"^(?: {4}| {0,3}(?:[-*+]\s|[0-9]{1,9}[.)]\s|`{3,}|~{3,}|>|<|#{1,6}\s))")
+LIST_START = re.compile(r"^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+")
 
 
 def strip_comments(line, in_comment, inline_fence):
@@ -32,6 +33,13 @@ def strip_comments(line, in_comment, inline_fence):
                 visible += line[0]
                 line = line[1:]
     return visible, in_comment, inline_fence
+
+
+def follows_list(lines):
+    index = len(lines) - 1
+    while index >= 0 and lines[index].startswith("  "):
+        index -= 1
+    return index >= 0 and index < len(lines) - 1 and LIST_START.match(lines[index]) is not None
 
 
 def section(body, title, required=False, after_product=False):
@@ -64,7 +72,7 @@ def section(body, title, required=False, after_product=False):
 
         # A setext heading's text precedes its underline. Remove the text from
         # the section before stopping, since it belongs to the next heading.
-        if current and current[-1].strip() and not BLOCK_START.match(current[-1]) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
+        if current and current[-1].strip() and not BLOCK_START.match(current[-1]) and not follows_list(current) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
             while current and current[-1].strip() and not BLOCK_START.match(current[-1]):
                 current.pop()
             current = None
