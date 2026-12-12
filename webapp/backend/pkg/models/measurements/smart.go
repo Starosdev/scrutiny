@@ -396,6 +396,10 @@ func (sm *Smart) ProcessAtaSmartInfo(cfg config.Interface, modelFamily string, m
 		transient := isTransientAtaAttribute(cfg, collectorAttr.ID)
 
 		// Only propagate failure if not transient AND not ignored
+		if !transient && !ignored {
+			sm.setFailedSmartFromAttribute(attrModel.Status)
+		}
+
 		if pkg.AttributeStatusHas(attrModel.Status, pkg.AttributeStatusFailedScrutiny) && !transient && !ignored {
 			sm.Status = pkg.DeviceStatusSet(sm.Status, pkg.DeviceStatusFailedScrutiny)
 		}
@@ -484,6 +488,14 @@ func (sm *Smart) ProcessNvmeSmartInfo(cfg config.Interface, nvmeSmartHealthInfor
 		if pkg.AttributeStatusHas(nvmeAttr.GetStatus(), pkg.AttributeStatusFailedScrutiny) && !ignored {
 			sm.Status = pkg.DeviceStatusSet(sm.Status, pkg.DeviceStatusFailedScrutiny)
 		}
+	}
+}
+
+// setFailedSmartFromAttribute marks the device as failing manufacturer SMART when an
+// attribute (not ignored by the caller) carries AttributeStatusFailedSmart.
+func (sm *Smart) setFailedSmartFromAttribute(status pkg.AttributeStatus) {
+	if pkg.AttributeStatusHas(status, pkg.AttributeStatusFailedSmart) {
+		sm.Status = pkg.DeviceStatusSet(sm.Status, pkg.DeviceStatusFailedSmart)
 	}
 }
 
@@ -866,6 +878,10 @@ func (sm *Smart) processAtaSmartInfoWithOverrides(cfg config.Interface, modelFam
 		transient := isTransientAtaAttribute(cfg, collectorAttr.ID)
 
 		// Only propagate failure if not transient AND not ignored
+		if !transient && !ignored {
+			sm.setFailedSmartFromAttribute(attrModel.Status)
+		}
+
 		if pkg.AttributeStatusHas(attrModel.Status, pkg.AttributeStatusFailedScrutiny) && !transient && !ignored {
 			sm.Status = pkg.DeviceStatusSet(sm.Status, pkg.DeviceStatusFailedScrutiny)
 		}
