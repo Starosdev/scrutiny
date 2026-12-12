@@ -2,11 +2,17 @@ name: Promotion Policy
 
 on:
   pull_request:
+    types: [opened, reopened, synchronize, edited, closed]
     branches:
       - master
   merge_group:
     branches:
       - master
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -15,13 +21,29 @@ concurrency:
 jobs:
   promotion-policy:
     name: Promotion Policy
+    if: github.event_name == 'merge_group' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
+      - name: Reject unsupported merge queue
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "Issue reconciliation is not available for merge groups; merge the checked promotion PR directly."
+          exit 1
       - name: Require develop promotion branch
         if: github.event_name != 'merge_group' && github.head_ref != 'develop'
         run: |
           echo "Only pull requests from develop may target master."
           exit 1
+      - name: Require the repository's develop branch
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPOSITORY" != "$BASE_REPOSITORY" ]; then
+            echo "The promotion head must be the develop branch in this repository."
+            exit 1
+          fi
       - name: Require product-change declaration
         if: github.event_name != 'merge_group' && github.head_ref == 'develop'
         env:
@@ -38,6 +60,34 @@ jobs:
             echo "Use None. as summary content when there is no user-facing change."
             exit 1
           fi
+      - name: Check out promotion head
+        if: github.event_name == 'pull_request' && github.head_ref == 'develop'
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Reconcile referenced issues
+        if: github.event_name == 'pull_request' && github.head_ref == 'develop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/promotion-issues.py check
       - name: Confirm develop promotion branch
         if: github.event_name == 'merge_group' || github.head_ref == 'develop'
         run: echo "develop promotion branch confirmed"
+
+  verify-issue-closure:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.head_ref == 'develop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify resolved issues closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if python3 .github/scripts/promotion-issues.py verify; then exit 0; fi
+            if [ "$attempt" -lt 6 ]; then sleep 10; fi
+          done
+          exit 1

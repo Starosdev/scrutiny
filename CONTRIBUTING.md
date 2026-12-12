@@ -29,6 +29,20 @@ We use a Gitflow-style workflow:
 
 `master` accepts pull requests only from `develop`. The required Promotion Policy check (`.github/workflows/promotion-policy.yaml`) fails any other source branch, and a `develop` to `master` promotion PR needs a `## Product changes` heading followed by `## Summary` content. Write `None.` as the summary when the promotion has no user-facing change; if every PR in a release does that, the release notes list its commits as maintenance instead of leaving the notes empty. An urgent fix lands on `develop` first and reaches `master` through a promotion PR.
 
+Promotion PRs also need `## Issue reconciliation`. The check collects same-repository issue references from included commits and merged `develop` PRs, and requires one disposition for each. Review each issue's acceptance criteria and required branches before choosing a disposition; a reference alone does not establish completion. Use `resolved`, `partial`, or `unrelated`. Explain each partial or unrelated disposition. Add a separate `Fixes #N` line for each resolved issue so GitHub closes it when the promotion merges into `master`. The check also rejects a partial or unrelated disposition when an included commit or the promotion's linked issues would close it. If no issues are referenced, write `None.` under the reconciliation heading. Example:
+
+```markdown
+## Issue reconciliation
+- resolved: #123
+- partial: #124 - Beta validation remains pending.
+- unrelated: #125 - Referenced for context only.
+
+## Closing issues
+Fixes #123
+```
+
+After merge, the promotion workflow checks that resolved issues closed. Investigate a failed closure check and close an issue only after confirming its requirements. The check cannot find work whose commits and PRs contain no issue reference. Merge queues are not supported by this gate; merge the checked promotion PR directly.
+
 ### PR Description Automation
 
 `.github/workflows/auto-pr-description.yaml` fills an empty PR body when the PR is opened. It preserves author-written descriptions. Keep `platisd/openai-pr-description` pinned to an approved release commit covered by the organization Actions allowlist. After changing the action or allowlist, test an empty-body PR; a PR with a body skips the job before action resolution and cannot prove the reference works.

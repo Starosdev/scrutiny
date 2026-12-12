@@ -127,6 +127,7 @@ jobs:
       - name: Test Backend
         run: |
           bash scripts/tests/generate-release-notes_test.sh
+          python3 scripts/tests/promotion_issues_test.py
           bash scripts/tests/resolve-release-sync-conflicts_test.sh
           make binary-clean binary-test-coverage
   lint-backend:
