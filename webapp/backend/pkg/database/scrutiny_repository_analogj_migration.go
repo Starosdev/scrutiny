@@ -62,108 +62,83 @@ func legacyScrutinyUUID(modelName, serialNumber, wwn string) string {
 	return uuid.NewSHA1(legacyScrutinyNamespace, []byte(modelName+serialNumber+wwn)).String()
 }
 
-// prepareAnalogJDeviceRepair restores serial-fallback WWNs cleared by AnalogJ/scrutiny
-// 0.9.x and merges any duplicate row created by a Staros collector after migration.
-// It returns legacy scrutiny_uuid -> history target mappings for InfluxDB repair.
-//
-// Rows reporting a model name are processed first. Among rows whose WWN 0.9.x cleared,
-// the first one processed takes the case 0 branch and keeps its row, and every later row
-// for that serial is merged into it, so processing order decides which row survives. A
-// drive hit by both 0.9.x bugs has its WWN cleared on both rows and its model name
-// blanked on one of them, and created_at order alone kept the blank-model row: the
-// surviving row then carried no model name, and isLegacyIdentityCandidate requires equal
-// model names, so the next collector run created a fresh duplicate rather than
-// reconciling. Keeping the model-bearing row matches mergeAnalogJWWNDuplicates.
+// prepareAnalogJDeviceRepair resolves cleared WWNs against the original inventory.
+// A restored serial fallback must never become evidence for another deletion.
 func (sr *scrutinyRepository) prepareAnalogJDeviceRepair(ctx context.Context, tx *gorm.DB) (map[string]analogJHistoryTarget, error) {
-	// Trim the same bytes strings.TrimSpace does, because every Go predicate deciding the
-	// same question uses it: a model name of one space or one tab would otherwise sort with
-	// the model-bearing rows and then read as blank everywhere else. SQLite TRIM with one
-	// argument strips spaces only.
-	const blankModel = "model_name IS NULL OR TRIM(model_name, ' ' || char(9) || char(10) || char(11) || char(12) || char(13)) = ''"
-	const repairOrder = "(" + blankModel + ") ASC, created_at ASC, device_id ASC"
-
 	var devices []models.Device
-	if err := tx.WithContext(ctx).Unscoped().Order(repairOrder).Find(&devices).Error; err != nil {
+	if err := tx.WithContext(ctx).Unscoped().Order("created_at ASC, device_id ASC").Find(&devices).Error; err != nil {
 		return nil, fmt.Errorf("could not load devices for AnalogJ migration repair: %w", err)
 	}
 
+	groups := make(map[string][]int)
+	for i := range devices {
+		serial := strings.ToLower(strings.TrimSpace(devices[i].SerialNumber))
+		if serial != "" {
+			groups[serial] = append(groups[serial], i)
+		}
+	}
+
+	// Resolve every cleared row before writing. A target of i restores that row's
+	// own fallback. Other targets identify the survivor of an approved pair.
+	targets := make(map[int]int)
+	refused := make(map[string]bool)
+	for i := range devices {
+		device := &devices[i]
+		serial := strings.ToLower(strings.TrimSpace(device.SerialNumber))
+		if strings.TrimSpace(device.WWN) != "" || serial == "" {
+			continue
+		}
+		indexes := groups[serial]
+		target, reason := analogJRepairTarget(devices, indexes, i)
+		if reason != "" {
+			legacyUUID := legacyScrutinyUUID(device.ModelName, device.SerialNumber, "")
+			refused[legacyUUID] = true
+			ids := make([]string, 0, len(indexes))
+			for _, index := range indexes {
+				ids = append(ids, devices[index].DeviceID)
+			}
+			sr.logger.Warnf("leaving AnalogJ device %s unrepaired among %v: %s. Its 0.9.x history stays under scrutiny_uuid %s",
+				device.DeviceID, ids, reason, legacyUUID)
+			continue
+		}
+		targets[i] = target
+	}
+
+	// Restore survivors before moving any metadata or self-tests to them.
+	for i, target := range targets {
+		if i == target {
+			if err := restoreAnalogJFallback(ctx, tx, &devices[i]); err != nil {
+				return nil, err
+			}
+		}
+	}
 	mapping := make(map[string]analogJHistoryTarget, len(devices))
 	for i := range devices {
 		device := &devices[i]
-		originalWWN := strings.TrimSpace(device.WWN)
-		serial := strings.TrimSpace(device.SerialNumber)
-
-		if originalWWN == "" && serial != "" {
-			candidateIndexes := analogJRepairCandidates(devices, i)
-			switch len(candidateIndexes) {
-			case 0:
-				targetWWN := strings.ToLower(serial)
-				targetID := deviceid.GenerateWithFallback(
-					device.ModelName,
-					device.SerialNumber,
-					targetWWN,
-					device.DeviceName,
-					device.HostId,
-				)
-				if err := tx.WithContext(ctx).Unscoped().Model(&models.Device{}).
-					Where(queryDeviceID, device.DeviceID).
-					Updates(map[string]interface{}{"device_id": targetID, "wwn": targetWWN}).Error; err != nil {
-					return nil, fmt.Errorf("could not restore serial-fallback WWN for %s: %w", device.DeviceID, err)
-				}
-				device.DeviceID = targetID
-				device.WWN = targetWWN
-				target := analogJHistoryTarget{DeviceID: targetID, WWN: targetWWN}
-				if err := addAnalogJLegacyMapping(mapping, legacyScrutinyUUID(device.ModelName, device.SerialNumber, ""), target); err != nil {
-					return nil, err
-				}
-			case 1:
-				canonical := &devices[candidateIndexes[0]]
-				if err := mergeAnalogJDeviceRows(ctx, tx, device, canonical); err != nil {
-					return nil, err
-				}
-				target := analogJHistoryTarget{DeviceID: canonical.DeviceID, WWN: strings.ToLower(strings.TrimSpace(canonical.WWN))}
-				if err := addAnalogJLegacyMapping(mapping, legacyScrutinyUUID(device.ModelName, device.SerialNumber, ""), target); err != nil {
-					return nil, err
-				}
-			default:
-				// Ambiguous, so leave every row in place rather than aborting the chain.
-				// Returning an error here rolled back the whole migration and left the web
-				// service restarting every second, which is the #1056 symptom reached by
-				// another route. mergeAnalogJWWNDuplicates declines its ambiguous groups the
-				// same way.
-				//
-				// This row gets no mapping entry, so its 0.9.x history is neither rewritten
-				// nor deleted: it stays under its scrutiny_uuid tag. Nothing shipped reads
-				// that tag outside this migration, and the migration records as applied and
-				// never runs again, so merge_into collapses the duplicate row but cannot
-				// reach the history. Log the tag value, because recovering it by hand is
-				// what the operator is left with.
-				sr.logger.Warnf(
-					"leaving AnalogJ device %s unrepaired: its serial matches %d rows with a non-empty WWN. "+
-						"Its 0.9.x history stays under scrutiny_uuid %s and is not deleted",
-					device.DeviceID,
-					len(candidateIndexes),
-					legacyScrutinyUUID(device.ModelName, device.SerialNumber, ""),
-				)
+		legacyWWN := strings.TrimSpace(device.WWN)
+		canonical := device
+		if index, ok := targets[i]; ok && index != i {
+			canonical = &devices[index]
+			if err := mergeAnalogJDeviceRows(ctx, tx, device, canonical); err != nil {
+				return nil, err
 			}
+		} else if legacyWWN == "" {
 			continue
 		}
-
-		if originalWWN == "" {
-			continue
-		}
-
-		targetWWN := strings.ToLower(originalWWN)
-		legacyWWN := originalWWN
-		if serial != "" && strings.EqualFold(originalWWN, serial) {
+		if strings.EqualFold(legacyWWN, strings.TrimSpace(device.SerialNumber)) {
 			legacyWWN = ""
 		}
-		target := analogJHistoryTarget{DeviceID: device.DeviceID, WWN: targetWWN}
-		if err := addAnalogJLegacyMapping(mapping, legacyScrutinyUUID(device.ModelName, device.SerialNumber, legacyWWN), target); err != nil {
-			return nil, err
+		targetWWN := strings.ToLower(strings.TrimSpace(canonical.WWN))
+		target := analogJHistoryTarget{DeviceID: canonical.DeviceID, WWN: targetWWN}
+		// A serial fallback and a cleared WWN can produce the same legacy UUID.
+		// Never let a second row reintroduce a refused rewrite and source delete.
+		legacyUUID := legacyScrutinyUUID(device.ModelName, device.SerialNumber, legacyWWN)
+		if !refused[legacyUUID] {
+			if err := addAnalogJLegacyMapping(mapping, legacyUUID, target); err != nil {
+				return nil, err
+			}
 		}
-
-		if device.WWN != targetWWN {
+		if canonical == device && device.WWN != targetWWN {
 			if err := tx.WithContext(ctx).Unscoped().Model(&models.Device{}).
 				Where(queryDeviceID, device.DeviceID).
 				Update("wwn", targetWWN).Error; err != nil {
@@ -173,6 +148,21 @@ func (sr *scrutinyRepository) prepareAnalogJDeviceRepair(ctx context.Context, tx
 	}
 
 	return mapping, nil
+}
+
+func restoreAnalogJFallback(ctx context.Context, tx *gorm.DB, device *models.Device) error {
+	wwn := strings.ToLower(strings.TrimSpace(device.SerialNumber))
+	id := deviceid.GenerateWithFallback(device.ModelName, device.SerialNumber, wwn, device.DeviceName, device.HostId)
+	if err := tx.WithContext(ctx).Unscoped().Model(&models.Device{}).
+		Where(queryDeviceID, device.DeviceID).
+		Updates(map[string]interface{}{"device_id": id, "wwn": wwn}).Error; err != nil {
+		return fmt.Errorf("could not restore serial-fallback WWN for %s: %w", device.DeviceID, err)
+	}
+	if err := moveAnalogJSelfTests(ctx, tx, device.DeviceID, id); err != nil {
+		return err
+	}
+	device.DeviceID, device.WWN = id, wwn
+	return nil
 }
 
 // mergeAnalogJWWNDuplicates collapses the row pair AnalogJ/scrutiny 0.9.x created for a
@@ -207,10 +197,15 @@ func (sr *scrutinyRepository) mergeAnalogJWWNDuplicates(ctx context.Context, tx 
 
 	groupKeys := make([]string, 0, len(devices))
 	groups := make(map[string][]int, len(devices))
+	unresolved := make(map[string]bool)
 	for i := range devices {
 		wwn := strings.ToLower(strings.TrimSpace(devices[i].WWN))
 		serial := strings.ToLower(strings.TrimSpace(devices[i].SerialNumber))
-		if wwn == "" || serial == "" {
+		if wwn == "" {
+			unresolved[serial] = true
+			continue
+		}
+		if serial == "" {
 			continue
 		}
 		key := wwn + "\x00" + serial
@@ -222,7 +217,9 @@ func (sr *scrutinyRepository) mergeAnalogJWWNDuplicates(ctx context.Context, tx 
 
 	for _, key := range groupKeys {
 		indexes := groups[key]
-		if len(indexes) < 2 {
+		// Do not narrow an ambiguous serial to a pair. On retry that pair
+		// would look like a unique candidate for the remaining cleared row.
+		if len(indexes) < 2 || unresolved[strings.ToLower(strings.TrimSpace(devices[indexes[0]].SerialNumber))] {
 			continue
 		}
 		legacyIndex, canonicalIndex, reason := analogJDuplicatePair(devices, indexes)
@@ -263,40 +260,70 @@ func (sr *scrutinyRepository) mergeAnalogJWWNDuplicates(ctx context.Context, tx 
 	return nil
 }
 
-// analogJDuplicatePair picks the row to drop and the row to keep out of a group sharing a
-// WWN and serial, or reports why the group is not one drive.
+// analogJDuplicatePair authorizes both deletion paths. Callers group by serial
+// and, for populated WWNs, by WWN. A cleared WWN can match a collector's real
+// WWN only through an exact, non-empty model match (#694).
 func analogJDuplicatePair(devices []models.Device, indexes []int) (legacyIndex, canonicalIndex int, reason string) {
 	if len(indexes) != 2 {
 		return 0, 0, fmt.Sprintf("the group holds %d rows rather than one 0.9.x pair", len(indexes))
 	}
-	blank := -1
-	for _, i := range indexes {
-		if strings.TrimSpace(devices[i].ModelName) != "" {
-			continue
-		}
-		if blank >= 0 {
-			// Unreachable while every device_id comes from the lowercased, trimmed triple,
-			// because two blank-model rows would collide on the primary key. RegisterDevice
-			// honours a caller-supplied device_id, so do not rely on that.
-			return 0, 0, "neither row reports a model name"
-		}
-		blank = i
-	}
-	if blank < 0 {
-		return 0, 0, "both rows report a model name"
-	}
 	if reason := analogJUnmergeableReason(devices, indexes); reason != "" {
 		return 0, 0, reason
 	}
-	keep := indexes[0]
-	if keep == blank {
-		keep = indexes[1]
+	left, right := indexes[0], indexes[1]
+	if strings.TrimSpace(devices[left].WWN) != "" {
+		left, right = right, left
 	}
-	return blank, keep, ""
+	leftModel := strings.TrimSpace(devices[left].ModelName)
+	rightModel := strings.TrimSpace(devices[right].ModelName)
+	rightWWN := strings.TrimSpace(devices[right].WWN)
+	// A serial-derived WWN adds no independent evidence. Require matching
+	// collector identity even when both models match.
+	if rightWWN == "" || strings.EqualFold(rightWWN, strings.TrimSpace(devices[right].SerialNumber)) {
+		if reason := analogJFallbackConflict(&devices[left], &devices[right]); reason != "" {
+			return 0, 0, reason
+		}
+	}
+	if strings.TrimSpace(devices[left].WWN) == "" && rightWWN != "" {
+		if rightModel != "" && strings.EqualFold(leftModel, rightModel) {
+			return left, right, ""
+		}
+		// A blank model identifies a duplicate only if restoring the serial
+		// fallback would also give both rows the same WWN.
+		if rightModel == "" || !strings.EqualFold(rightWWN, strings.TrimSpace(devices[left].SerialNumber)) {
+			return 0, 0, "the collector identity does not match the cleared row"
+		}
+	}
+	switch {
+	case leftModel == "" && rightModel == "":
+		return 0, 0, "neither row reports a model name"
+	case leftModel == "":
+		return left, right, ""
+	case rightModel == "":
+		return right, left, ""
+	default:
+		return 0, 0, "both rows report a model name"
+	}
 }
 
-// analogJUnmergeableReason reports why a group of rows sharing a WWN and serial is not one
-// drive, or an empty string when nothing argues against merging them.
+func analogJFallbackConflict(left, right *models.Device) string {
+	host := strings.TrimSpace(left.HostId)
+	path := strings.TrimSpace(left.DeviceName)
+	if host == "" || host != strings.TrimSpace(right.HostId) ||
+		path == "" || path != strings.TrimSpace(right.DeviceName) ||
+		strings.TrimSpace(left.DeviceType) != strings.TrimSpace(right.DeviceType) {
+		return "the rows lack a matching host, device name and device type"
+	}
+	if left.DeviceUUID != "" && right.DeviceUUID != "" && left.DeviceUUID != right.DeviceUUID {
+		return "they report different filesystem UUIDs"
+	}
+	if left.DeviceSerialID != "" && right.DeviceSerialID != "" && left.DeviceSerialID != right.DeviceSerialID {
+		return "they report different device serial IDs"
+	}
+	return ""
+}
+
+// Missing host or capacity is unknown. Conflicting known values veto any merge.
 func analogJUnmergeableReason(devices []models.Device, indexes []int) string {
 	hostID := ""
 	var capacity int64
@@ -317,29 +344,35 @@ func analogJUnmergeableReason(devices []models.Device, indexes []int) string {
 	return ""
 }
 
-func analogJRepairCandidates(devices []models.Device, legacyIndex int) []int {
-	legacy := &devices[legacyIndex]
-	exactCandidates := make([]int, 0, 1)
-	serialCandidates := make([]int, 0, 1)
-	for i := range devices {
-		if i == legacyIndex || strings.TrimSpace(devices[i].WWN) == "" {
-			continue
-		}
-		if !strings.EqualFold(strings.TrimSpace(devices[i].SerialNumber), strings.TrimSpace(legacy.SerialNumber)) {
-			continue
-		}
-		if devices[i].HostId != "" && legacy.HostId != "" && devices[i].HostId != legacy.HostId {
-			continue
-		}
-		serialCandidates = append(serialCandidates, i)
-		if strings.EqualFold(strings.TrimSpace(devices[i].ModelName), strings.TrimSpace(legacy.ModelName)) {
-			exactCandidates = append(exactCandidates, i)
-		}
+func analogJRepairTarget(devices []models.Device, indexes []int, i int) (int, string) {
+	if len(indexes) == 1 {
+		return i, ""
 	}
-	if len(exactCandidates) > 0 {
-		return exactCandidates
+	// Distinct hosts can independently recover their own cleared fallbacks
+	// even when a third, blank-model row cannot be assigned to either (#1056).
+	model := strings.TrimSpace(devices[i].ModelName)
+	host := strings.TrimSpace(devices[i].HostId)
+	if len(indexes) > 2 && model != "" && host != "" {
+		for _, j := range indexes {
+			if i == j {
+				continue
+			}
+			other := &devices[j]
+			if strings.TrimSpace(other.WWN) != "" {
+				return 0, "multiple possible identities"
+			}
+			if strings.TrimSpace(other.ModelName) == "" {
+				continue
+			}
+			otherHost := strings.TrimSpace(other.HostId)
+			if otherHost == "" || host == otherHost || strings.EqualFold(model, strings.TrimSpace(other.ModelName)) {
+				return 0, "multiple possible identities"
+			}
+		}
+		return i, ""
 	}
-	return serialCandidates
+	_, keep, reason := analogJDuplicatePair(devices, indexes)
+	return keep, reason
 }
 
 func mergeAnalogJDeviceRows(ctx context.Context, tx *gorm.DB, legacy, canonical *models.Device) error {
@@ -377,21 +410,24 @@ func mergeAnalogJDeviceRows(ctx context.Context, tx *gorm.DB, legacy, canonical 
 			return fmt.Errorf("could not preserve metadata while merging AnalogJ device %s: %w", legacy.DeviceID, err)
 		}
 	}
-	// Self-test history is keyed by device_id, so carry it to the surviving identity, as
-	// mergeLegacyDevice does at registration time. m20260914000001 later re-keys
-	// device_identity from device_id, which would cement an orphan left here.
-	if tx.Migrator().HasTable(&models.DeviceSelfTest{}) {
-		if err := tx.WithContext(ctx).Model(&models.DeviceSelfTest{}).
-			Where("device_id = ?", legacy.DeviceID).
-			Updates(map[string]interface{}{
-				"device_id":       canonical.DeviceID,
-				"device_identity": canonical.DeviceID,
-			}).Error; err != nil {
-			return fmt.Errorf("could not move self-test history off AnalogJ device %s: %w", legacy.DeviceID, err)
-		}
+	if err := moveAnalogJSelfTests(ctx, tx, legacy.DeviceID, canonical.DeviceID); err != nil {
+		return err
 	}
 	if err := tx.WithContext(ctx).Unscoped().Where(queryDeviceID, legacy.DeviceID).Delete(&models.Device{}).Error; err != nil {
 		return fmt.Errorf("could not remove duplicate AnalogJ device %s: %w", legacy.DeviceID, err)
+	}
+	return nil
+}
+
+// m20260914000001 later re-keys device_identity from device_id. Move both
+// whenever a fallback is restored or a pair is merged.
+func moveAnalogJSelfTests(ctx context.Context, tx *gorm.DB, from, to string) error {
+	if tx.Migrator().HasTable(&models.DeviceSelfTest{}) {
+		if err := tx.WithContext(ctx).Model(&models.DeviceSelfTest{}).
+			Where("device_id = ?", from).
+			Updates(map[string]interface{}{"device_id": to, "device_identity": to}).Error; err != nil {
+			return fmt.Errorf("could not move self-test history off AnalogJ device %s: %w", from, err)
+		}
 	}
 	return nil
 }
