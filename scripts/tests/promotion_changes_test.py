@@ -35,6 +35,12 @@ class PromotionChangesTests(unittest.TestCase):
         details = "- Use `literal\n<!-- still literal -->\ntext` in configuration."
         self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
 
+    def test_setext_and_html_headings_end_section(self):
+        for boundary in ("Testing\n=======", "Testing\n-------", "<h2>Testing</h2>"):
+            with self.subTest(boundary=boundary):
+                body = "## Changes Made\n- Published\n" + boundary + "\nreview-only text"
+                self.assertEqual(module.changes(body, required=True), "- Published")
+
 
 if __name__ == "__main__":
     unittest.main()

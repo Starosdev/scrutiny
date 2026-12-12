@@ -59,6 +59,15 @@ def changes(body, required=False):
                 current.append(line)
             continue
 
+        # A setext heading's text precedes its underline. Remove the text from
+        # the section before stopping, since it belongs to the next heading.
+        if current and current[-1].strip() and not re.match(r"^ {0,3}[-*+]\s", current[-1]) and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
+            current.pop()
+            current = None
+            continue
+        if re.match(r"^ {0,3}<h[12](?:[ \t>])", line, re.I):
+            current = None
+            continue
         heading = re.match(r"^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$", line)
         if heading and len(heading.group(1)) <= 2:
             title = re.sub(r"[ \t]+#+[ \t]*$", "", heading.group(2)).strip()
