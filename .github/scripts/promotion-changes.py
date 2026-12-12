@@ -5,14 +5,13 @@ import re
 import sys
 
 
-def strip_comments(line, in_comment):
+def strip_comments(line, in_comment, inline_fence):
     visible = ""
-    inline_fence = 0
     while line:
         if in_comment:
             end = line.find("-->")
             if end < 0:
-                return visible, True
+                return visible, True, inline_fence
             line = line[end + 3:]
             in_comment = False
         else:
@@ -30,7 +29,7 @@ def strip_comments(line, in_comment):
             else:
                 visible += line[0]
                 line = line[1:]
-    return visible, in_comment
+    return visible, in_comment, inline_fence
 
 
 def changes(body, required=False):
@@ -39,6 +38,7 @@ def changes(body, required=False):
     current = None
     fence = None
     in_comment = False
+    inline_fence = 0
     for raw in body.splitlines():
         if fence is not None:
             if current is not None:
@@ -48,10 +48,13 @@ def changes(body, required=False):
                 fence = None
             continue
 
-        line, in_comment = strip_comments(raw, in_comment)
+        if not in_comment and (not raw.strip() or re.match(r"^ {0,3}(?:#{1,6}(?:[ \t]+|$)|`{3,}|~{3,})", raw)):
+            inline_fence = 0
+        line, in_comment, inline_fence = strip_comments(raw, in_comment, inline_fence)
         marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
         if marker and not (marker.group(1)[0] == "`" and "`" in marker.group(2)):
             fence = marker.group(1)
+            inline_fence = 0
             if current is not None:
                 current.append(line)
             continue

@@ -31,6 +31,10 @@ class PromotionChangesTests(unittest.TestCase):
             with self.subTest(boundary=boundary):
                 self.assertEqual(module.changes(body, required=True), expected)
 
+    def test_multiline_inline_code_preserves_literal_comment(self):
+        details = "- Use `literal\n<!-- still literal -->\ntext` in configuration."
+        self.assertEqual(module.changes("## Changes Made\n" + details + "\n## Testing\nignored", required=True), details)
+
 
 if __name__ == "__main__":
     unittest.main()
