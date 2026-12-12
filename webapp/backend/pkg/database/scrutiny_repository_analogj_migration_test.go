@@ -153,6 +153,7 @@ func TestPrepareAnalogJDeviceRepairRestoresNVMeIdentityAndMergesDuplicate(t *tes
 		DeviceID:                  legacyID,
 		WWN:                       "",
 		DeviceName:                "nvme0",
+		HostId:                    "nas-1",
 		ModelName:                 model,
 		SerialNumber:              serial,
 		DeviceProtocol:            pkg.DeviceProtocolNvme,
@@ -167,6 +168,7 @@ func TestPrepareAnalogJDeviceRepairRestoresNVMeIdentityAndMergesDuplicate(t *tes
 		DeviceID:       canonicalID,
 		WWN:            canonicalWWN,
 		DeviceName:     "nvme0",
+		HostId:         "nas-1",
 		ModelName:      model,
 		SerialNumber:   serial,
 		DeviceProtocol: pkg.DeviceProtocolNvme,
@@ -419,6 +421,71 @@ func TestAnalogJBlankModelFallbackRequiresSameCollectorLocation(t *testing.T) {
 			var rows []models.Device
 			require.NoError(t, db.Unscoped().Find(&rows).Error)
 			require.Len(t, rows, 2)
+		})
+	}
+}
+
+func TestAnalogJSameModelSerialFallbackRequiresMatchingIdentity(t *testing.T) {
+	const serial = "shared"
+	for _, tc := range []struct {
+		name, path, uuid, serialID string
+	}{
+		{"different paths", "sdb", "fs1", "usb-1"},
+		{"different filesystem", "sda", "fs2", "usb-1"},
+		{"different device serial ID", "sda", "fs1", "usb-2"},
+	} {
+		for _, reverse := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/reverse=%t", tc.name, reverse), func(t *testing.T) {
+				repo, db := newWWNDuplicateTestRepository(t)
+				require.NoError(t, db.AutoMigrate(&models.DeviceSelfTest{}))
+				rows := []models.Device{
+					{DeviceID: deviceid.Generate("Disk", serial, ""), ModelName: "Disk", SerialNumber: serial, HostId: "nas", Capacity: 100, DeviceName: "sda", DeviceType: "sat", DeviceUUID: "fs1", DeviceSerialID: "usb-1"},
+					{DeviceID: deviceid.Generate("Disk", serial, serial), ModelName: "Disk", SerialNumber: serial, WWN: serial, HostId: "nas", Capacity: 100, DeviceName: tc.path, DeviceType: "sat", DeviceUUID: tc.uuid, DeviceSerialID: tc.serialID},
+				}
+				if reverse {
+					rows[0], rows[1] = rows[1], rows[0]
+				}
+				for i := range rows {
+					rows[i].CreatedAt = time.Unix(int64(i+1), 0)
+					require.NoError(t, db.Create(&rows[i]).Error)
+				}
+				legacyID := deviceid.Generate("Disk", serial, "")
+				require.NoError(t, db.Create(&models.DeviceSelfTest{DeviceID: legacyID, DeviceIdentity: legacyID, TypeString: "short"}).Error)
+				var before []models.Device
+				require.NoError(t, db.Unscoped().Order("device_id").Find(&before).Error)
+				for range 2 {
+					mapping, err := repo.prepareAnalogJDeviceRepair(context.Background(), db)
+					require.NoError(t, err)
+					require.NoError(t, repo.mergeAnalogJWWNDuplicates(context.Background(), db, mapping))
+					require.NotContains(t, mapping, legacyScrutinyUUID("Disk", serial, ""))
+					var actual []models.Device
+					require.NoError(t, db.Unscoped().Order("device_id").Find(&actual).Error)
+					require.Equal(t, before, actual)
+					var selfTest models.DeviceSelfTest
+					require.NoError(t, db.First(&selfTest).Error)
+					require.Equal(t, legacyID, selfTest.DeviceID)
+					require.Equal(t, legacyID, selfTest.DeviceIdentity)
+				}
+			})
+		}
+	}
+}
+
+func TestAnalogJSameModelSerialFallbackWithMatchingIdentity(t *testing.T) {
+	const serial = "SHARED"
+	for _, reverse := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reverse=%t", reverse), func(t *testing.T) {
+			rows := []models.Device{
+				{ModelName: "Disk", SerialNumber: serial, HostId: "nas", DeviceName: "sda", DeviceType: "sat"},
+				{ModelName: "disk", SerialNumber: serial, WWN: serial, HostId: "nas", DeviceName: "sda", DeviceType: "sat"},
+			}
+			if reverse {
+				rows[0], rows[1] = rows[1], rows[0]
+			}
+			legacy, canonical, reason := analogJDuplicatePair(rows, []int{0, 1})
+			require.Empty(t, reason)
+			require.Empty(t, rows[legacy].WWN)
+			require.Equal(t, serial, rows[canonical].WWN)
 		})
 	}
 }
