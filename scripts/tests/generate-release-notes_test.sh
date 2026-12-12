@@ -53,7 +53,7 @@ JSON
         ;;
     */released-commit/pulls)
         cat <<'JSON'
-[{"number":42,"title":"feat: release change","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"released-merge","body":"## Product changes\n\n## Summary\n\n- Visible change\n\nCloses #41\n\n## Test plan\n\n- test","base":{"ref":"master"},"head":{"ref":"develop"}}]
+[{"number":42,"title":"feat: release change","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"released-merge","body":"## Product changes\n\n## Summary\n\n- Visible change\n\nCloses #41\n\n## Changes Made\n\n- Feature detail\n- Dependency update\n- Change 3\n- Change 4\n- Change 5\n- Change 6\n- Change 7\n- Change 8\n- Change 9\n- Change 10\n\n## Test plan\n\n- test","base":{"ref":"master"},"head":{"ref":"develop"}}]
 JSON
         ;;
     */stale-commit/pulls)
@@ -63,7 +63,7 @@ JSON
         ;;
     */operational-commit/pulls)
         cat <<'JSON'
-[{"number":44,"title":"fix(release): workflow repair","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"operational-merge","body":"## Product changes\n\n## Summary\n\nNone.\n\n## Test plan\n\n- test","base":{"ref":"master"},"head":{"ref":"develop"}}]
+[{"number":44,"title":"fix(release): workflow repair","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"operational-merge","body":"## Product changes\n\n## Summary\n\nNone.\n\n## Changes Made\n\n- Maintenance detail\n\n## Test plan\n\n- test","base":{"ref":"master"},"head":{"ref":"develop"}}]
 JSON
         ;;
     */none-prose-commit/pulls)
@@ -96,7 +96,9 @@ grep -Fq "[#42](https://github.com/Starosdev/scrutiny/pull/42)" <<< "$NOTES"
 grep -Fq "Visible change" <<< "$NOTES"
 refute -Fq "#43"
 refute -Fq "Develop-only change"
-refute -Fq "#44"
+grep -Fq "Maintenance detail" <<< "$NOTES"
+grep -Fq "Dependency update" <<< "$NOTES"
+grep -Fq "Change 10" <<< "$NOTES"
 refute -Fq "#99"
 # A Summary that starts with `None.` and then explains is still "no product
 # change". It published a bogus highlight in v1.80.3.
@@ -123,6 +125,7 @@ grep -Fq -- "- **Repair the release workflow** ([#47](https://github.com/Starosd
 grep -Fq -- "- **Add a case** ([#48](https://github.com/Starosdev/scrutiny/pull/48))" <<< "$NOTES"
 # a direct commit has no PR number and gets no link
 grep -Fq -- "- **Tweak without a pr number**" <<< "$NOTES"
+grep -Fq "Maintenance detail" <<< "$NOTES"
 refute -Fq "9.9.9"
 refute -Fq "commit history"
 

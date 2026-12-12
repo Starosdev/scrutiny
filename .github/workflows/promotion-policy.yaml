@@ -66,6 +66,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+      - name: Require release-ready change details
+        if: github.event_name == 'pull_request' && github.head_ref == 'develop'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" | python3 .github/scripts/promotion-changes.py --required > /dev/null
       - name: Reconcile referenced issues
         if: github.event_name == 'pull_request' && github.head_ref == 'develop'
         env:

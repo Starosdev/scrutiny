@@ -5,6 +5,7 @@
 # This script is deterministic:
 # - merged PR commits in the tagged range determine included PRs
 # - PR ## Summary blocks provide normal note content
+# - promotion ## Changes Made blocks are included without a bullet limit
 # - user-facing PRs opt in through a ## Product changes section
 # - linked issues come from PR bodies
 # - when every PR opts out, the range's commits are listed so the notes are never empty
@@ -12,6 +13,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREV_TAG="${1:-$(git describe --tags --abbrev=0 HEAD~1 2>/dev/null || echo "")}"
 NEW_TAG="${2:-$(git describe --tags --abbrev=0 HEAD 2>/dev/null || echo "HEAD")}"
 REPO="${GITHUB_REPOSITORY:-Starosdev/scrutiny}"
@@ -211,6 +213,7 @@ declare -a DEPS=()
 declare -a CICD=()
 declare -a HIGHLIGHTS=()
 declare -a OTHER=()
+declare -a PROMOTION_CHANGES=()
 HAS_ENTRIES=0
 
 PR_COUNT=$(echo "$MERGED_JSON" | jq 'length')
@@ -222,6 +225,14 @@ for ((i = 0; i < PR_COUNT; i++)); do
     pr_head=$(echo "$MERGED_JSON" | jq -r ".[$i].headRefName // \"\"")
 
     [ -z "$pr_num" ] && continue
+
+    if [ "$pr_head" = "develop" ]; then
+        changes=$(printf '%s' "$pr_body" | python3 "$SCRIPT_DIR/promotion-changes.py")
+        if [ -n "$changes" ]; then
+            PROMOTION_CHANGES+=("**[Promotion #$pr_num](https://github.com/$REPO/pull/$pr_num)**"$'\n\n'"$changes")
+            append_expected_items "$pr_num" "$changes"
+        fi
+    fi
 
     if ! has_product_changes "$pr_body"; then
         continue
@@ -337,12 +348,14 @@ if [ "$HAS_ENTRIES" -eq 0 ]; then
     } >> "$OUTPUT_FILE"
 fi
 
+print_section "Included Changes" "${PROMOTION_CHANGES[@]}"
+
 validate_output() {
     local missing=0
     while IFS=$'\t' read -r pr_num item; do
         [ -z "$item" ] && continue
         if ! grep -Fq -- "$item" "$OUTPUT_FILE"; then
-            echo "Missing summary item from PR #$pr_num: $item" >&2
+            echo "Missing release note item from PR #$pr_num: $item" >&2
             missing=1
         fi
     done < "$EXPECTED_FILE"
