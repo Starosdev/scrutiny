@@ -10,9 +10,12 @@ import sys
 REPO = os.environ.get("GITHUB_REPOSITORY", "Starosdev/scrutiny")
 REFERENCE = re.compile(r"(?<![\w/.-])#(\d+)\b")
 URL = re.compile(r"https://github\.com/" + re.escape(REPO) + r"/issues/(\d+)\b", re.I)
+QUALIFIED = re.compile(r"(?<![\w/.-])" + re.escape(REPO) + r"#(\d+)\b|(?<![\w/.-])GH-(\d+)\b", re.I)
+HTML_LINK = re.compile(r"<a\b[^>]*\bhref\s*=\s*['\"]([^'\"]+)['\"][^>]*>.*?</a\s*>", re.I | re.S)
+MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\((https?://[^\s)]+)(?:\s+[^)]*)?\)", re.I)
 ENTRY = re.compile(r"^\s*[-*]\s*(resolved|partial|unrelated):\s*#(\d+)(?:\s+[-–—:]\s+(.+))?\s*$", re.I)
 CLOSING = re.compile(r"^\s*(?:[-*]\s*)?(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s*:?\s+#(\d+)\s*$", re.I | re.M)
-CLOSING_ANY = re.compile(r"\b(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s*:?\s+(?:(?:https://github\.com/" + re.escape(REPO) + r"/issues/)|(?:" + re.escape(REPO) + r")?#)(\d+)\b", re.I)
+CLOSING_ANY = re.compile(r"\b(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s*:?\s+(?:(?:https://github\.com/" + re.escape(REPO) + r"/issues/)|(?:" + re.escape(REPO) + r")?#|GH-)(\d+)\b", re.I)
 
 
 def gh(path, paginate=False):
@@ -33,8 +36,17 @@ def linked_issues(number):
     return {int(item["number"]) for item in issues if item.get("url", "").lower().startswith(prefix)}
 
 
+def strip_external_link_labels(text):
+    def replacement(match):
+        url = match.group(1)
+        return url if URL.fullmatch(url) else ""
+    return MARKDOWN_LINK.sub(replacement, HTML_LINK.sub(replacement, text or ""))
+
+
 def references(text):
-    return {int(n) for n in REFERENCE.findall(text or "")} | {int(n) for n in URL.findall(text or "")}
+    text = strip_external_link_labels(text)
+    qualified = {int(a or b) for a, b in QUALIFIED.findall(text)}
+    return {int(n) for n in REFERENCE.findall(text)} | {int(n) for n in URL.findall(text)} | qualified
 
 
 def without_code_fences(text):
@@ -71,9 +83,12 @@ def dispositions(body):
 def source_issues(base, head):
     commits = git("rev-list", f"{base}..{head}").splitlines()
     refs = set()
+    commit_closers = set()
     seen = set()
     for commit in commits:
-        refs |= references(git("show", "-s", "--format=%B", commit))
+        message = git("show", "-s", "--format=%B", commit)
+        refs |= references(message)
+        commit_closers |= {int(n) for n in CLOSING_ANY.findall(strip_external_link_labels(message))}
         pages = gh(f"repos/{REPO}/commits/{commit}/pulls?per_page=100", paginate=True)
         for pull in (item for page in pages for item in page):
             if pull.get("merged_at") and pull.get("base", {}).get("ref") == "develop" and pull.get("merge_commit_sha") == commit and pull["number"] not in seen:
@@ -85,10 +100,10 @@ def source_issues(base, head):
         item = gh(f"repos/{REPO}/issues/{number}")
         if "pull_request" not in item:
             issues.add(number)
-    return issues
+    return issues, commit_closers & issues
 
 
-def validate(body, issues):
+def validate(body, issues, commit_closers=frozenset(), promotion_closers=frozenset()):
     declared = dispositions(body)
     missing = issues - declared.keys()
     if missing:
@@ -100,8 +115,9 @@ def validate(body, issues):
     resolved = {n for n, kind in declared.items() if kind == "resolved"}
     if resolved - closers:
         raise ValueError("Add a separate 'Fixes #N' line for each resolved issue: " + ", ".join(f"#{n}" for n in sorted(resolved - closers)))
-    if all_closers - resolved:
-        raise ValueError("Closing keywords require resolved dispositions: " + ", ".join(f"#{n}" for n in sorted(all_closers - resolved)))
+    conflicts = (all_closers | commit_closers | promotion_closers) - resolved
+    if conflicts:
+        raise ValueError("Closing keywords or links require resolved dispositions: " + ", ".join(f"#{n}" for n in sorted(conflicts)))
     return resolved
 
 
@@ -111,8 +127,9 @@ def main():
     pull = event["pull_request"]
     body = pull.get("body") or ""
     if sys.argv[1] == "check":
-        issues = source_issues(pull["base"]["sha"], pull["head"]["sha"])
-        validate(body, issues)
+        issues, commit_closers = source_issues(pull["base"]["sha"], pull["head"]["sha"])
+        promotion_closers = linked_issues(pull["number"])
+        validate(body, issues | promotion_closers, commit_closers, promotion_closers)
         for number in sorted(set(dispositions(body)) - issues):
             if "pull_request" in gh(f"repos/{REPO}/issues/{number}"):
                 raise ValueError(f"#{number} is a pull request, not an issue.")

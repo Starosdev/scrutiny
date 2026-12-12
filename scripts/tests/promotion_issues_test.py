@@ -24,9 +24,9 @@ class PromotionIssuesTests(unittest.TestCase):
     def test_partial_requires_reason_and_cannot_close(self):
         with self.assertRaisesRegex(ValueError, "needs a reason"):
             module.validate("## Issue reconciliation\n- partial: #3\n", {3})
-        with self.assertRaisesRegex(ValueError, "Closing keywords require"):
+        with self.assertRaisesRegex(ValueError, "Closing keywords or links require"):
             module.validate("## Issue reconciliation\n- partial: #3 - pending\n\n## Closing issues\nFixes #3\n", {3})
-        with self.assertRaisesRegex(ValueError, "Closing keywords require"):
+        with self.assertRaisesRegex(ValueError, "Closing keywords or links require"):
             module.validate("## Issue reconciliation\n- partial: #3 - context says Fixes #3\n", {3})
 
     def test_empty_duplicate_and_fenced_declarations_fail(self):
@@ -38,7 +38,19 @@ class PromotionIssuesTests(unittest.TestCase):
             module.validate("## Issue reconciliation\nNone.\n", {8})
 
     def test_references_exclude_other_repositories(self):
-        self.assertEqual(module.references("#17 Other/repo#18 https://github.com/Starosdev/scrutiny/issues/19"), {17, 19})
+        text = '''#17 Other/repo#18 https://github.com/Starosdev/scrutiny/issues/19
+Starosdev/scrutiny#1062 GH-1063
+<a href="https://redirect.github.com/typescript-eslint/typescript-eslint/pull/13075">#13075</a>
+[#13074](https://github.com/external/project/issues/13074)
+[#20](https://github.com/Starosdev/scrutiny/issues/20)'''
+        self.assertEqual(module.references(text), {17, 19, 20, 1062, 1063})
+
+    def test_commit_and_promotion_closing_links_conflict_with_partial(self):
+        body = "## Issue reconciliation\n- partial: #1062 - beta pending\n"
+        with self.assertRaisesRegex(ValueError, "Closing keywords or links require"):
+            module.validate(body, {1062}, commit_closers={1062})
+        with self.assertRaisesRegex(ValueError, "Closing keywords or links require"):
+            module.validate(body, {1062}, promotion_closers={1062})
 
     def test_collects_commit_and_merged_develop_prs_and_filters_prs(self):
         def fake_git(*args):
@@ -54,7 +66,7 @@ class PromotionIssuesTests(unittest.TestCase):
             return {"number": int(path.rsplit("/", 1)[-1]), **({"pull_request": {}} if path.endswith("/44") else {})}
 
         with patch.object(module, "git", side_effect=fake_git), patch.object(module, "gh", side_effect=fake_gh), patch.object(module, "linked_issues", return_value={12}):
-            self.assertEqual(module.source_issues("base", "head"), {10, 11, 12})
+            self.assertEqual(module.source_issues("base", "head"), ({10, 11, 12}, {10}))
 
     def test_post_merge_verification_reports_open_resolved_issue(self):
         body = "## Issue reconciliation\n- resolved: #10\n\n## Closing issues\nFixes #10\n"
