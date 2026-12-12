@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { DashboardSettingsComponent } from './dashboard-settings.component';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { AttributeOverrideService } from 'app/core/config/attribute-override.service';
@@ -9,7 +9,7 @@ import { DashboardService } from 'app/modules/dashboard/dashboard.service';
 import { NotifyUrlService } from 'app/core/config/notify-url.service';
 import { AppConfig, appConfig, DEFAULT_TEMPERATURE_THRESHOLD_CELSIUS, DEFAULT_TEMPERATURE_DURATION_MINUTES } from 'app/core/config/app.config';
 
-describe('DashboardSettingsComponent temperature notifications', () => {
+describe('DashboardSettingsComponent', () => {
     let component: DashboardSettingsComponent;
     let fixture: ComponentFixture<DashboardSettingsComponent>;
     let configService: { config$: BehaviorSubject<AppConfig>; config?: AppConfig };
@@ -21,7 +21,7 @@ describe('DashboardSettingsComponent temperature notifications', () => {
             providers: [
                 { provide: ScrutinyConfigService, useValue: configService },
                 { provide: AttributeOverrideService, useValue: {} },
-                { provide: DashboardService, useValue: {} },
+                { provide: DashboardService, useValue: { getSummaryData: jasmine.createSpy().and.returnValue(of({})) } },
                 { provide: NotifyUrlService, useValue: {} },
                 { provide: HttpClient, useValue: {} },
             ],
@@ -29,10 +29,30 @@ describe('DashboardSettingsComponent temperature notifications', () => {
         fixture = TestBed.createComponent(DashboardSettingsComponent);
         component = fixture.componentInstance;
         spyOn(component, 'loadOverrides');
-        spyOn(component, 'loadOverrideDevices');
         spyOn(component, 'loadNotifyUrls');
         fixture.detectChanges();
         await fixture.whenStable();
+    });
+
+    it('uses distinct active hosts without a dashboard page and preserves the hidden page size', () => {
+        const summary = {
+            first: { device: { host_id: 'nas' } },
+            second: { device: { host_id: 'nas' } },
+            third: { device: { host_id: 'backup', archived: true } },
+        };
+        const getSummaryData = TestBed.inject(DashboardService).getSummaryData as jasmine.Spy;
+        getSummaryData.and.returnValue(of(summary));
+        configService.config$.next({ ...appConfig, dashboard_host_page_size: 25 });
+        component.loadOverrideDevices();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).not.toContain('Hosts Per Page');
+        component.saveSettings();
+        expect(configService.config.dashboard_host_page_size).toBe(25);
+
+        summary.third.device.archived = false;
+        component.loadOverrideDevices();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Hosts Per Page');
     });
 
     it('loads defaults and preserves an immediate duration', () => {

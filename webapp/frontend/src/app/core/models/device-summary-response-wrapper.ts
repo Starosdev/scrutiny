@@ -4,6 +4,7 @@ export interface DeviceSummaryPagination {
     page: number;
     page_size: number;
     total_items: number;
+    unfiltered_host_count?: number;
     total_pages: number;
     attention_count: number;
 }
