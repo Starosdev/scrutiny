@@ -2,6 +2,12 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.80.8](https://github.com/Starosdev/scrutiny/compare/v1.80.7...v1.80.8) (2026-12-12)
+
+### Bug Fixes
+
+* **database:** guard AnalogJ device merges against ambiguous identities ([#1203](https://github.com/Starosdev/scrutiny/issues/1203)) ([448ce06](https://github.com/Starosdev/scrutiny/commit/448ce065bc41c0e1697bfddd6b66324a14101969)), closes [#1072](https://github.com/Starosdev/scrutiny/issues/1072)
+
 ## [1.80.7](https://github.com/Starosdev/scrutiny/compare/v1.80.6...v1.80.7) (2026-12-12)
 
 ### Bug Fixes
