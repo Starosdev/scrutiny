@@ -44,28 +44,22 @@ jobs:
             echo "The promotion head must be the develop branch in this repository."
             exit 1
           fi
-      - name: Require product-change declaration
-        if: github.event_name != 'merge_group' && github.head_ref == 'develop'
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          if ! awk '
-            /^## Product changes$/ { product_changes = 1; next }
-            product_changes && /^## Summary$/ { summary = 1; next }
-            summary && /^## / { exit }
-            summary && $0 !~ /^[[:space:]]*$/ { content = 1 }
-            END { exit !(product_changes && summary && content) }
-          ' <<< "$PR_BODY"; then
-            echo "Master promotion PRs need ## Product changes followed by ## Summary content."
-            echo "Use None. as summary content when there is no user-facing change."
-            exit 1
-          fi
       - name: Check out promotion head
         if: github.event_name == 'pull_request' && github.head_ref == 'develop'
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+      - name: Require product-change declaration
+        if: github.event_name == 'pull_request' && github.head_ref == 'develop'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" | python3 .github/scripts/promotion-changes.py --summary --required > /dev/null
+      - name: Require release-ready change details
+        if: github.event_name == 'pull_request' && github.head_ref == 'develop'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" | python3 .github/scripts/promotion-changes.py --required > /dev/null
       - name: Reconcile referenced issues
         if: github.event_name == 'pull_request' && github.head_ref == 'develop'
         env:

@@ -79,6 +79,7 @@
                 <mat-hint>Compact reduces dashboard card spacing and padding.</mat-hint>
             </mat-form-field>
 
+            @if (hasMultipleActiveHosts) {
             <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
                 <mat-label>Hosts Per Page</mat-label>
                 <mat-select [(ngModel)]="dashboardHostPageSize">
@@ -89,6 +90,7 @@
                 </mat-select>
                 <mat-hint>All SMART devices for each host stay together.</mat-hint>
             </mat-form-field>
+            }
         </div>
 
         <div class="flex flex-col mt-5 gt-md:flex-row">

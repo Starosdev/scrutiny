@@ -29,6 +29,8 @@ We use a Gitflow-style workflow:
 
 `master` accepts pull requests only from `develop`. The required Promotion Policy check (`.github/workflows/promotion-policy.yaml`) fails any other source branch, and a `develop` to `master` promotion PR needs a `## Product changes` heading followed by `## Summary` content. Write `None.` as the summary when the promotion has no user-facing change; if every PR in a release does that, the release notes list its commits as maintenance instead of leaving the notes empty. An urgent fix lands on `develop` first and reaches `master` through a promotion PR.
 
+Every promotion also needs a `## Changes Made` section with release-ready details for every included change, including dependency and tooling changes. The release-note generator publishes that section in full, even when the summary is `None.`. Do not put private information or review-only notes there. The check confirms that the section is present; the author and reviewer must verify its completeness.
+
 Promotion PRs also need `## Issue reconciliation`. The check collects same-repository issue references from included commits and merged `develop` PRs, and requires one disposition for each. Review each issue's acceptance criteria and required branches before choosing a disposition; a reference alone does not establish completion. Use `resolved`, `partial`, or `unrelated`. Explain each partial or unrelated disposition. Add a separate `Fixes #N` line for each resolved issue so GitHub closes it when the promotion merges into `master`. The check also rejects a partial or unrelated disposition when an included commit or the promotion's linked issues would close it. If no issues are referenced, write `None.` under the reconciliation heading. Example:
 
 ```markdown

@@ -64,11 +64,12 @@ func TestGetDevicesSummaryReturnsPaginatedResponse(t *testing.T) {
 			"device-1": {Device: models.Device{DeviceID: "device-1"}},
 		},
 		Pagination: models.PaginationMetadata{
-			Page:           2,
-			PageSize:       10,
-			TotalItems:     75,
-			TotalPages:     2,
-			AttentionCount: 3,
+			Page:                2,
+			PageSize:            10,
+			TotalItems:          75,
+			UnfilteredHostCount: 80,
+			TotalPages:          2,
+			AttentionCount:      3,
 		},
 	}
 	repo.EXPECT().GetSummaryPage(gomock.Any(), options).Return(page, nil)
@@ -83,6 +84,7 @@ func TestGetDevicesSummaryReturnsPaginatedResponse(t *testing.T) {
 	require.True(t, payload.Success)
 	require.NotNil(t, payload.Data.Pagination)
 	require.Equal(t, 75, payload.Data.Pagination.TotalItems)
+	require.Equal(t, 80, payload.Data.Pagination.UnfilteredHostCount)
 	require.Equal(t, 3, payload.Data.Pagination.AttentionCount)
 }
 

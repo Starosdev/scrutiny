@@ -338,7 +338,7 @@ After the first collector run, you'll be greeted with a list of all your hard dr
 
 ### SMART Dashboard Navigation
 
-The SMART dashboard paginates by host so every device reported by one host stays on the same page. Open Dashboard Settings to select 5, 10, 25, or 50 hosts per page; the default is 10. Use **Search hosts** to filter host IDs across all pages before pagination.
+The SMART dashboard keeps all devices from each host on the same page. **Search hosts** and page controls appear when the active or archived view has multiple hosts. Search covers all pages. With multiple active hosts, you can choose 5, 10, 25, or 50 hosts per page in Dashboard Settings. The default is 10.
 
 Archiving, unarchiving, or deleting a device reloads the current page. Scrutiny moves to the last valid page only when the current page no longer exists. MDADM arrays remain available from the dedicated MDADM page and do not appear among SMART device cards.
 

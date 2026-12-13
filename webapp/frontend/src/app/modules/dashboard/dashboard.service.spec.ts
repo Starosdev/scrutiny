@@ -40,6 +40,7 @@ describe('DashboardService', () => {
                     page: 2,
                     page_size: 10,
                     total_items: 75,
+                    unfiltered_host_count: 80,
                     total_pages: 2,
                     attention_count: 4,
                 },
