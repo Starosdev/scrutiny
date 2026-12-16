@@ -516,7 +516,7 @@
                         <span class="font-medium text-sm truncate">{{ getAttributeName(attribute) }}</span>
                     </div>
                     <div class="flex items-center gap-3 flex-shrink-0 ml-2">
-                        <span class="font-semibold text-sm">{{ getAttributeValue(attribute) }}</span>
+                        <span class="font-semibold text-sm">{{ getDisplayValue(attribute) }}</span>
                         @if ($any(attribute).chartData) {
                         <apx-chart
                             [series]="$any(attribute).chartData"
@@ -538,7 +538,7 @@
                         <div><span class="text-hint">Worst:</span> {{ getAttributeWorst(attribute) || '--' }}</div>
                         <div><span class="text-hint">Threshold:</span> {{ getAttributeThreshold(attribute) || '--' }}</div>
                         <div><span class="text-hint">Ideal:</span> {{ getAttributeIdeal(attribute) || '--' }}</div>
-                        <div><span class="text-hint">Failure Rate:</span> {{ attribute.failure_rate | percent }}</div>
+                        <div><span class="text-hint">Failure Rate:</span> {{ getAttributeFailureRate(attribute) | percent }}</div>
                     </div>
                     } @else {
                     <div class="grid grid-cols-2 gap-2 text-sm mb-2">
@@ -663,7 +663,7 @@
                             </th>
                             <td mat-cell *matCellDef="let attribute">
                                 <span class="pr-4 whitespace-no-wrap" matTooltip="{{ getAttributeValueType(attribute) }}">
-                                    {{ getAttributeValue(attribute) }}
+                                    {{ getDisplayValue(attribute) }}
                                 </span>
                             </td>
                         </ng-container>
@@ -716,7 +716,7 @@
                             </th>
                             <td mat-cell *matCellDef="let attribute">
                                 <span class="pr-4 font-medium whitespace-no-wrap">
-                                    {{ attribute.failure_rate | percent }}
+                                    {{ getAttributeFailureRate(attribute) | percent }}
                                 </span>
                             </td>
                         </ng-container>
@@ -814,9 +814,9 @@
                                                     ></div>
                                                     <div class="truncate">Scrutiny</div>
                                                 </div>
-                                                <div class="w-1/4 items-center font-medium">{{ getAttributeValue(attribute) }}</div>
+                                                <div class="w-1/4 items-center font-medium">{{ getAttributeValue(attribute, 'scrutiny') }}</div>
                                                 <div class="w-1/4 items-center text-secondary">--</div>
-                                                <div class="w-1/4 items-center text-secondary">{{ (attribute.failure_rate | percent) || '--' }}</div>
+                                                <div class="w-1/4 items-center text-secondary">{{ (getAttributeFailureRate(attribute) | percent) || '--' }}</div>
                                             </div>
 
                                             <div class="flex items-center justify-between py-3 border-b last:border-b-0 ng-star-inserted">
@@ -842,7 +842,7 @@
                                                     <div class="flex-shrink-0 w-2 h-2 mr-3 rounded-full"></div>
                                                     <div class="truncate">Raw</div>
                                                 </div>
-                                                <div class="w-1/4 items-center font-medium">{{ attribute.raw_value ?? attribute.value }}</div>
+                                                <div class="w-1/4 items-center font-medium">{{ getRawDisplayValue(attribute) }}</div>
                                                 <div class="w-1/4 items-center text-secondary">--</div>
                                                 <div class="w-1/4 items-center text-secondary">--</div>
                                             </div>
@@ -1092,6 +1092,7 @@
      from more than one dataset. -->
 <ng-template #failureRateAttribution>
     <div class="text-xs text-hint">
+        @if (isAta()) { Critical filtering and replacement risk use attribute IDs, whose meanings can vary by drive. }
         Failure-rate baselines from
         <a
             href="https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data"

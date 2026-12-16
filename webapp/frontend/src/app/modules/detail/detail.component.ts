@@ -66,6 +66,25 @@ const AttributeStatusFailedSmart = 1;
 const AttributeStatusWarningScrutiny = 2;
 const AttributeStatusFailedScrutiny = 4;
 
+// Equivalent labels in the smart-ata.json HDD fixture. Match both names, never just the ID.
+const ataNameAliases = new Map([
+    ['raw read error rate', 'read error rate'],
+    ['reallocated sector ct', 'reallocated sectors count'],
+    ['temperature celsius', 'temperature'],
+    ['reallocated event count', 'reallocation event count'],
+    ['current pending sector', 'current pending sector count'],
+    ['offline uncorrectable', '(offline) uncorrectable sector count'],
+    ['udma crc error count', 'ultradma crc error count'],
+]);
+
+function canonicalAtaName(label: string): string {
+    const name = label
+        .toLowerCase()
+        .replace(/[ _/-]+/g, ' ')
+        .trim();
+    return ataNameAliases.get(name) ?? name;
+}
+
 @Component({
     selector: 'detail',
     templateUrl: './detail.component.html',
@@ -292,8 +311,10 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                     return data.attribute_id;
                 case 'name':
                     return this.getAttributeName(data);
+                case 'value':
+                    return this.getAttributeValue(data);
                 case 'failure':
-                    return data.failure_rate ?? 0;
+                    return this.getAttributeFailureRate(data) ?? 0;
                 case 'worst':
                     return this.getAttributeWorst(data) || 0;
                 case 'thresh':
@@ -358,25 +379,50 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         // tslint:enable:no-bitwise
     }
 
-    getAttributeName(attributeData: SmartAttributeModel): string {
-        const attributeMetadata = this.metadata[attributeData.attribute_id];
-        if (!attributeMetadata) {
-            return 'Unknown Attribute Name';
-        } else {
-            return attributeMetadata.display_name;
+    private reportedAtaName(attribute: SmartAttributeModel): string {
+        if (!this.isAta() || !/^\d+$/.test(String(attribute.attribute_id))) {
+            return '';
         }
+        const name = attribute.name?.trim();
+        return name && !/^unknown(?:[ _-]+attr(?:ibute)?)?$/i.test(name) ? name : '';
     }
 
-    getAttributeDescription(attributeData: SmartAttributeModel): string {
-        const attributeMetadata = this.metadata[attributeData.attribute_id];
-        if (!attributeMetadata) {
-            return 'Unknown';
-        } else {
-            return attributeMetadata.description;
-        }
+    getAttributeName(attribute: SmartAttributeModel): string {
+        const name = this.reportedAtaName(attribute);
+        return this.presentationMetadata(attribute, name)?.display_name || name.replace(/_/g, ' ') || 'Unknown Attribute Name';
     }
 
-    getAttributeValue(attributeData: SmartAttributeModel): number {
+    // Use the same exact match for the label and its annotations, allowing only
+    // differences in case, separators and the explicit aliases above.
+    private presentationMetadata(attribute: SmartAttributeModel, name = this.reportedAtaName(attribute)): AttributeMetadataModel | undefined {
+        const metadata = this.metadata[attribute.attribute_id];
+        if (!name || !metadata) {
+            return metadata;
+        }
+        return canonicalAtaName(name) === canonicalAtaName(metadata.display_name) ? metadata : undefined;
+    }
+
+    getAttributeDescription(attribute: SmartAttributeModel): string {
+        return this.presentationMetadata(attribute)?.description ?? '';
+    }
+
+    getAttributeFailureRate(attribute: SmartAttributeModel): number | undefined {
+        return this.presentationMetadata(attribute) ? attribute.failure_rate : undefined;
+    }
+
+    getRawDisplayValue(attribute: SmartAttributeModel): string | number {
+        if (this.isAta() && attribute.raw_string?.trim()) {
+            return attribute.raw_string;
+        }
+        return attribute.raw_value ?? attribute.value;
+    }
+
+    getDisplayValue(attribute: SmartAttributeModel): string | number {
+        return this.isAta() && this.displayMode === 'raw' ? this.getRawDisplayValue(attribute) : this.getAttributeValue(attribute);
+    }
+
+    // Charts and sorting must stay numeric even when smartctl formats several fields together.
+    getAttributeValue(attributeData: SmartAttributeModel, mode = this.displayMode): number {
         // For non-ATA devices, always return value (no raw/normalized distinction)
         if (!this.isAta()) {
             return attributeData.value;
@@ -384,52 +430,39 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         const attributeMetadata = this.metadata[attributeData.attribute_id];
 
-        // EXCEPTION: Transformed attributes (like temperature) always use transformed value
-        // because raw value is packed bytes that aren't human-readable
+        if (mode === 'raw') {
+            return attributeData.raw_value ?? attributeData.value;
+        }
+
+        // Preserve existing transformations outside the explicit Raw view.
         if (attributeMetadata?.display_type === 'transformed' && attributeData.transformed_value) {
             return attributeData.transformed_value;
         }
 
-        // Apply display mode preference
-        switch (this.displayMode) {
-            case 'raw':
-                // Device statistics (devstat_*) don't have raw_value, use value instead
-                return attributeData.raw_value ?? attributeData.value;
-            case 'normalized':
-                return attributeData.value;
-            case 'scrutiny':
-            default:
-                // Current behavior - use metadata display_type
-                if (attributeMetadata?.display_type === 'raw') {
-                    return attributeData.raw_value ?? attributeData.value;
-                }
-                return attributeData.value;
+        if (mode === 'scrutiny' && attributeMetadata?.display_type === 'raw') {
+            return attributeData.raw_value ?? attributeData.value;
         }
+        return attributeData.value;
     }
 
-    getAttributeValueType(attributeData: SmartAttributeModel): string {
-        if (this.isAta()) {
-            const attributeMetadata = this.metadata[attributeData.attribute_id];
-            if (!attributeMetadata) {
-                return '';
-            } else {
-                return attributeMetadata.display_type;
-            }
-        } else {
+    getAttributeValueType(attribute: SmartAttributeModel): string {
+        if (!this.isAta()) {
             return '';
         }
+        if (this.displayMode === 'raw') {
+            return 'raw';
+        }
+        const type = this.presentationMetadata(attribute)?.display_type;
+        return this.displayMode === 'normalized' && type !== 'transformed' ? 'normalized' : (type ?? '');
     }
 
-    getAttributeIdeal(attributeData: SmartAttributeModel): string {
-        if (this.isAta()) {
-            return this.metadata[attributeData.attribute_id]?.display_type === 'raw' ? this.metadata[attributeData.attribute_id]?.ideal : '';
-        } else {
-            return this.metadata[attributeData.attribute_id]?.ideal;
-        }
+    getAttributeIdeal(attribute: SmartAttributeModel): string {
+        const metadata = this.presentationMetadata(attribute);
+        return this.isAta() && metadata?.display_type !== 'raw' ? '' : metadata?.ideal;
     }
 
     getAttributeWorst(attributeData: SmartAttributeModel): number | string {
-        const attributeMetadata = this.metadata[attributeData.attribute_id];
+        const attributeMetadata = this.presentationMetadata(attributeData);
         if (!attributeMetadata) {
             return attributeData.worst;
         } else {
@@ -439,7 +472,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
     getAttributeThreshold(attributeData: SmartAttributeModel): number | string {
         if (this.isAta()) {
-            const attributeMetadata = this.metadata[attributeData.attribute_id];
+            const attributeMetadata = this.presentationMetadata(attributeData);
             if (!attributeMetadata || attributeMetadata.display_type === 'normalized') {
                 return attributeData.thresh;
             } else {
@@ -451,7 +484,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     getAttributeCritical(attributeData: SmartAttributeModel): boolean {
-        return this.metadata[attributeData.attribute_id]?.critical;
+        return this.presentationMetadata(attributeData)?.critical ?? false;
     }
 
     getHiddenAttributes(): number {
@@ -670,7 +703,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                     },
                 ];
             }
-            // determine when to include the attributes in table.
+            // Keep the critical filter aligned with backend alert IDs even when the label differs.
 
             if (!this.onlyCritical || (this.onlyCritical && this.metadata[attr.attribute_id]?.critical) || attr.value < attr.thresh) {
                 smartAttributeDataSource.push(attr);

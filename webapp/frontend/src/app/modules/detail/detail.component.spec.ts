@@ -829,6 +829,140 @@ describe('DetailComponent', () => {
         });
     });
 
+    describe('ATA attribute presentation', () => {
+        const erase = { attribute_id: 173, name: 'Erase_Count', value: 100, raw_value: 226692420, raw_string: '0 3459 3396' } as SmartAttributeModel;
+        const generic = { display_name: 'Good Block Count', display_type: 'raw', critical: true, ideal: 'high', description: 'Good blocks' };
+
+        beforeEach(() => {
+            component.metadata = {
+                5: { ...generic, display_name: 'Reallocated Sectors Count', description: 'Reallocated sectors', ideal: 'low' },
+                173: { ...generic, display_name: 'SSD Wear Leveling Count', display_type: 'normalized' },
+                194: { ...generic, display_name: 'Temperature', display_type: 'transformed' },
+                235: generic,
+            };
+            component.displayMode = 'raw';
+        });
+
+        it('prefers the reported label and omits conflicting ID-based annotations without changing status', () => {
+            const attr = { ...erase, attribute_id: 235, name: 'Later_Bad_Block', failure_rate: 0.25, status: 1 };
+            expect(component.getAttributeName(attr)).toBe('Later Bad Block');
+            expect(component.getAttributeDescription(attr)).toBe('');
+            expect(component.getAttributeIdeal(attr)).toBe('');
+            expect(component.getAttributeCritical(attr)).toBeFalse();
+            expect(component.getAttributeValueType(attr)).toBe('raw');
+            component.displayMode = 'scrutiny';
+            expect(component.getAttributeValueType(attr)).toBe('');
+            expect(component.getAttributeFailureRate(attr)).toBeUndefined();
+            component.config = { time_format: '24' } as AppConfig;
+            component.onlyCritical = true;
+            const sample = { date: '2026-09-20T00:00:00Z', attrs: { 235: attr } } as unknown as SmartModel;
+            expect(component['_generateSmartAttributeTableDataSource']([sample])[0].status).toBe(1);
+        });
+
+        it('keeps equivalent Scrutiny labels in every view without changing the reported name', () => {
+            const labels = [
+                [1, 'Raw_Read_Error_Rate', 'Read Error Rate'],
+                [3, 'Spin_Up_Time', 'Spin-Up Time'],
+                [5, 'Reallocated_Sector_Ct', 'Reallocated Sectors Count'],
+                [9, 'Power_On_Hours', 'Power-On Hours'],
+                [192, 'Power-Off_Retract_Count', 'Power-off Retract Count'],
+                [197, 'Current_Pending_Sector', 'Current Pending Sector Count'],
+                [198, 'Offline_Uncorrectable', '(Offline) Uncorrectable Sector Count'],
+                [199, 'UDMA_CRC_Error_Count', 'UltraDMA CRC Error Count'],
+            ] as const;
+            for (const [id, name, displayName] of labels) {
+                component.metadata[id] = { ...generic, display_name: displayName };
+                const attr = { ...erase, attribute_id: id, name };
+                for (const mode of ['scrutiny', 'raw', 'normalized'] as const) {
+                    component.displayMode = mode;
+                    expect(component.getAttributeName(attr)).toBe(displayName);
+                    expect(attr.name).toBe(name);
+                }
+            }
+        });
+
+        it('does not infer equivalence from shared words or partial aliases', () => {
+            const attr = { ...erase, attribute_id: 5, name: 'Pending_Reallocated_Sector_Ct' };
+            expect(component.getAttributeName(attr)).toBe('Pending Reallocated Sector Ct');
+            expect(component.getAttributeDescription(attr)).toBe('');
+            expect(component.getAttributeCritical(attr)).toBeFalse();
+        });
+
+        it('spaces vendor names without changing acronyms or the stored smartctl name', () => {
+            const labels = [
+                [7, 'Seek_Error_Rate', 'Seek Error Rate'],
+                [8, 'Seek_Time_Performance', 'Seek Time Performance'],
+                [10, 'Spin_Retry_Count', 'Spin Retry Count'],
+                [168, 'SATA_PHY_Error_Count', 'SATA PHY Error Count'],
+                [169, 'Unknown_Innodisk_Attr', 'Unknown Innodisk Attr'],
+                [170, 'Bad_Block_Count', 'Bad Block Count'],
+                [173, 'Erase_Count', 'Erase Count'],
+                [175, 'Bad_Cluster_Table_Count', 'Bad Cluster Table Count'],
+                [176, 'Uncorr_RECORD_Count', 'Uncorr RECORD Count'],
+                [225, 'Unknown_Innodisk_Attr', 'Unknown Innodisk Attr'],
+                [229, 'Flash_ID', 'Flash ID'],
+                [235, 'Later_Bad_Block', 'Later Bad Block'],
+                [236, 'Unstable_Power_Count', 'Unstable Power Count'],
+                [240, 'Write_Head', 'Write Head'],
+            ] as const;
+            for (const [id, name, expected] of labels) {
+                const attr = { ...erase, attribute_id: id, name };
+                expect(component.getAttributeName(attr)).toBe(expected);
+                expect(attr.name).toBe(name);
+            }
+        });
+
+        it('displays packed and hexadecimal strings but sorts and charts numeric samples including older data', () => {
+            component.config = { time_format: '24' } as AppConfig;
+            component.onlyCritical = false;
+            component.ngAfterViewInit();
+            const results = [
+                { date: '2026-09-20T00:00:00Z', attrs: { 173: { ...erase } } },
+                { date: '2026-09-19T00:00:00Z', attrs: { 173: { attribute_id: 173, value: 99, raw_value: 42 } } },
+            ] as unknown as SmartModel[];
+            const [row] = component['_generateSmartAttributeTableDataSource'](results);
+            expect(component.getAttributeName(row)).toBe('Erase Count');
+            expect(row.name).toBe('Erase_Count');
+            expect(component.getDisplayValue(row)).toBe('0 3459 3396');
+            expect(component.smartAttributeDataSource.sortingDataAccessor(row, 'value')).toBe(226692420);
+            expect(row.chartData[0].data.map((point) => point.y)).toEqual([42, 226692420]);
+            expect(row.raw_value).toBe(226692420);
+            const hex = { ...erase, attribute_id: 229, name: 'Flash_ID', raw_string: '0x0000ABCD', raw_value: 43981 };
+            expect(component.getDisplayValue(hex)).toBe('0x0000ABCD');
+            expect(component.getAttributeValue(hex)).toBe(43981);
+        });
+
+        it('keeps matching HDD metadata and falls back for legacy names and empty raw strings', () => {
+            const hdd = { ...erase, attribute_id: 5, name: 'Reallocated_Sector_Ct', raw_value: 0, raw_string: undefined };
+            expect(component.getAttributeName(hdd)).toBe('Reallocated Sectors Count');
+            expect(component.getAttributeDescription(hdd)).toBe('Reallocated sectors');
+            expect(component.getAttributeCritical(hdd)).toBeTrue();
+            expect(component.getAttributeIdeal(hdd)).toBe('low');
+            expect(component.getDisplayValue(hdd)).toBe(0);
+            expect(component.getDisplayValue({ ...hdd, raw_string: '  ' })).toBe(0);
+            for (const name of [undefined, '', '  ', 'Unknown', 'Unknown_Attribute']) {
+                expect(component.getAttributeName({ ...hdd, name })).toBe('Reallocated Sectors Count');
+            }
+            expect(component.getAttributeName({ ...hdd, attribute_id: 250, name: undefined })).toBe('Unknown Attribute Name');
+        });
+
+        it('keeps transformed values outside Raw and handles device statistics and other protocols', () => {
+            const temp = { ...erase, attribute_id: 194, name: 'Temperature_Celsius', raw_string: '32 (Min/Max 20/47)', transformed_value: 32 };
+            expect(component.getDisplayValue(temp)).toBe(temp.raw_string);
+            expect(component.getDisplayValue({ ...erase, attribute_id: 'devstat_7_8', raw_string: undefined, raw_value: undefined })).toBe(100);
+            for (const mode of ['normalized', 'scrutiny'] as const) {
+                component.displayMode = mode;
+                expect(component.getDisplayValue(temp)).toBe(32);
+                expect(component.getDisplayValue(erase)).toBe(100);
+                expect(component.getRawDisplayValue(erase)).toBe('0 3459 3396');
+            }
+            component.device = { device_protocol: 'NVMe' } as DeviceModel;
+            component.displayMode = 'raw';
+            expect(component.getDisplayValue(erase)).toBe(100);
+            expect(component.getAttributeName(erase)).toBe('SSD Wear Leveling Count');
+        });
+    });
+
     describe('SMART attribute history with missing samples (#871)', () => {
         const sample = (date: string, attrs: { [id: string]: Partial<SmartAttributeModel> }): SmartModel => ({ date, attrs }) as unknown as SmartModel;
 
