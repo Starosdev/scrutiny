@@ -814,7 +814,7 @@
                                                     ></div>
                                                     <div class="truncate">Scrutiny</div>
                                                 </div>
-                                                <div class="w-1/4 items-center font-medium">{{ getAttributeValue(attribute, 'scrutiny') }}</div>
+                                                <div class="w-1/4 items-center font-medium">{{ getAttributeValue(attribute) }}</div>
                                                 <div class="w-1/4 items-center text-secondary">--</div>
                                                 <div class="w-1/4 items-center text-secondary">{{ (getAttributeFailureRate(attribute) | percent) || '--' }}</div>
                                             </div>
@@ -1092,7 +1092,6 @@
      from more than one dataset. -->
 <ng-template #failureRateAttribution>
     <div class="text-xs text-hint">
-        @if (isAta()) { Critical filtering and replacement risk use attribute IDs, whose meanings can vary by drive. }
         Failure-rate baselines from
         <a
             href="https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data"

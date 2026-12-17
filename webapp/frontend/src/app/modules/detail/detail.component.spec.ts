@@ -849,10 +849,14 @@ describe('DetailComponent', () => {
             expect(component.getAttributeDescription(attr)).toBe('');
             expect(component.getAttributeIdeal(attr)).toBe('');
             expect(component.getAttributeCritical(attr)).toBeFalse();
-            expect(component.getAttributeValueType(attr)).toBe('raw');
+            expect(component.getAttributeValueType(attr)).toBe('');
+            expect(component.getAttributeWorst({ ...attr, worst: 10 })).toBe('');
+            expect(component.getAttributeThreshold({ ...attr, thresh: 5 })).toBe('');
             component.displayMode = 'scrutiny';
             expect(component.getAttributeValueType(attr)).toBe('');
             expect(component.getAttributeFailureRate(attr)).toBeUndefined();
+            component.ngAfterViewInit();
+            expect(component.smartAttributeDataSource.sortingDataAccessor(attr, 'failure')).toBe(0.25);
             component.config = { time_format: '24' } as AppConfig;
             component.onlyCritical = true;
             const sample = { date: '2026-09-20T00:00:00Z', attrs: { 235: attr } } as unknown as SmartModel;
@@ -924,7 +928,7 @@ describe('DetailComponent', () => {
             expect(component.getAttributeName(row)).toBe('Erase Count');
             expect(row.name).toBe('Erase_Count');
             expect(component.getDisplayValue(row)).toBe('0 3459 3396');
-            expect(component.smartAttributeDataSource.sortingDataAccessor(row, 'value')).toBe(226692420);
+            expect(component.smartAttributeDataSource.sortingDataAccessor(row, 'value')).toBe(row.value);
             expect(row.chartData[0].data.map((point) => point.y)).toEqual([42, 226692420]);
             expect(row.raw_value).toBe(226692420);
             const hex = { ...erase, attribute_id: 229, name: 'Flash_ID', raw_string: '0x0000ABCD', raw_value: 43981 };
@@ -946,26 +950,35 @@ describe('DetailComponent', () => {
             expect(component.getAttributeName({ ...hdd, attribute_id: 250, name: undefined })).toBe('Unknown Attribute Name');
         });
 
-        it('does not restore metadata for the opposite drive type when smartctl rejects the default name', () => {
-            component.metadata[240] = { ...generic, display_name: 'Head Flying Hours' };
-            for (const [id, name] of [
-                [240, 'Unknown_SSD_Attribute'],
-                [173, 'Unknown_HDD_Attribute'],
-            ] as const) {
-                const attr = { ...erase, attribute_id: id, name, failure_rate: 0.25 };
-                expect(component.getAttributeName(attr)).toBe('Unknown Attribute Name');
-                expect(component.getAttributeDescription(attr)).toBe('');
-                expect(component.getAttributeCritical(attr)).toBeFalse();
-                expect(component.getAttributeIdeal(attr)).toBe('');
-                expect(component.getAttributeFailureRate(attr)).toBeUndefined();
+        it('uses the existing label and annotations for smartctl drive-type placeholders', () => {
+            for (const name of ['Unknown_SSD_Attribute', 'Unknown_HDD_Attribute']) {
+                const attr = { ...erase, attribute_id: 5, name, failure_rate: 0.25 };
+                expect(component.getAttributeName(attr)).toBe('Reallocated Sectors Count');
+                expect(component.getAttributeDescription(attr)).toBe('Reallocated sectors');
+                expect(component.getAttributeCritical(attr)).toBeTrue();
+                expect(component.getAttributeIdeal(attr)).toBe('low');
+                expect(component.getAttributeFailureRate(attr)).toBe(0.25);
                 expect(attr.name).toBe(name);
             }
             expect(component.getAttributeName({ ...erase, name: 'Unknown_Innodisk_Attr' })).toBe('Unknown Innodisk Attr');
         });
 
+        it('shows formatted Raw temperature while charting degrees and retaining the original sort key', () => {
+            component.config = { time_format: '24' } as AppConfig;
+            component.onlyCritical = false;
+            component.ngAfterViewInit();
+            const temp = { ...erase, attribute_id: 194, name: 'Temperature_Celsius', value: 51, raw_value: 163210330144, raw_string: '32 (Min/Max 24/38)', transformed_value: 32 };
+            const sample = { date: '2026-09-20T00:00:00Z', attrs: { 194: temp } } as unknown as SmartModel;
+            const [row] = component['_generateSmartAttributeTableDataSource']([sample]);
+            expect(component.getDisplayValue(row)).toBe('32 (Min/Max 24/38)');
+            expect(component.getDisplayValue({ ...row, raw_string: undefined })).toBe(163210330144);
+            expect(row.chartData[0].data[0].y).toBe(32);
+            expect(component.smartAttributeDataSource.sortingDataAccessor(row, 'value')).toBe(51);
+            expect(component.getAttributeValueType(row)).toBe('transformed');
+        });
+
         it('keeps transformed values outside Raw and handles device statistics and other protocols', () => {
             const temp = { ...erase, attribute_id: 194, name: 'Temperature_Celsius', raw_string: '32 (Min/Max 20/47)', transformed_value: 32 };
-            expect(component.getDisplayValue(temp)).toBe(temp.raw_string);
             expect(component.getDisplayValue({ ...erase, attribute_id: 'devstat_7_8', raw_string: undefined, raw_value: undefined })).toBe(100);
             for (const mode of ['normalized', 'scrutiny'] as const) {
                 component.displayMode = mode;
@@ -977,6 +990,9 @@ describe('DetailComponent', () => {
             component.displayMode = 'raw';
             expect(component.getDisplayValue(erase)).toBe(100);
             expect(component.getAttributeName(erase)).toBe('SSD Wear Leveling Count');
+            const unknown = { ...erase, attribute_id: 'other', failure_rate: 0.1 };
+            expect(component.getAttributeDescription(unknown)).toBe('Unknown');
+            expect(component.getAttributeFailureRate(unknown)).toBe(0.1);
         });
     });
 
