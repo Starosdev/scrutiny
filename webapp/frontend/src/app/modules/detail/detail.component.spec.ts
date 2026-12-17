@@ -946,6 +946,23 @@ describe('DetailComponent', () => {
             expect(component.getAttributeName({ ...hdd, attribute_id: 250, name: undefined })).toBe('Unknown Attribute Name');
         });
 
+        it('does not restore metadata for the opposite drive type when smartctl rejects the default name', () => {
+            component.metadata[240] = { ...generic, display_name: 'Head Flying Hours' };
+            for (const [id, name] of [
+                [240, 'Unknown_SSD_Attribute'],
+                [173, 'Unknown_HDD_Attribute'],
+            ] as const) {
+                const attr = { ...erase, attribute_id: id, name, failure_rate: 0.25 };
+                expect(component.getAttributeName(attr)).toBe('Unknown Attribute Name');
+                expect(component.getAttributeDescription(attr)).toBe('');
+                expect(component.getAttributeCritical(attr)).toBeFalse();
+                expect(component.getAttributeIdeal(attr)).toBe('');
+                expect(component.getAttributeFailureRate(attr)).toBeUndefined();
+                expect(attr.name).toBe(name);
+            }
+            expect(component.getAttributeName({ ...erase, name: 'Unknown_Innodisk_Attr' })).toBe('Unknown Innodisk Attr');
+        });
+
         it('keeps transformed values outside Raw and handles device statistics and other protocols', () => {
             const temp = { ...erase, attribute_id: 194, name: 'Temperature_Celsius', raw_string: '32 (Min/Max 20/47)', transformed_value: 32 };
             expect(component.getDisplayValue(temp)).toBe(temp.raw_string);

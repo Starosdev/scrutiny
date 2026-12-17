@@ -379,22 +379,30 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         // tslint:enable:no-bitwise
     }
 
-    private reportedAtaName(attribute: SmartAttributeModel): string {
+    private reportedAtaName(attribute: SmartAttributeModel): string | null {
         if (!this.isAta() || !/^\d+$/.test(String(attribute.attribute_id))) {
             return '';
         }
         const name = attribute.name?.trim();
+        // smartctl explicitly rejected the default name for this drive type.
+        // Unlike a missing name, this rules out falling back to the ID metadata.
+        if (name && /^unknown_(ssd|hdd)_attribute$/i.test(name)) {
+            return null;
+        }
         return name && !/^unknown(?:[ _-]+attr(?:ibute)?)?$/i.test(name) ? name : '';
     }
 
     getAttributeName(attribute: SmartAttributeModel): string {
         const name = this.reportedAtaName(attribute);
-        return this.presentationMetadata(attribute, name)?.display_name || name.replace(/_/g, ' ') || 'Unknown Attribute Name';
+        return this.presentationMetadata(attribute, name)?.display_name || name?.replace(/_/g, ' ') || 'Unknown Attribute Name';
     }
 
     // Use the same exact match for the label and its annotations, allowing only
     // differences in case, separators and the explicit aliases above.
     private presentationMetadata(attribute: SmartAttributeModel, name = this.reportedAtaName(attribute)): AttributeMetadataModel | undefined {
+        if (name === null) {
+            return undefined;
+        }
         const metadata = this.metadata[attribute.attribute_id];
         if (!name || !metadata) {
             return metadata;
