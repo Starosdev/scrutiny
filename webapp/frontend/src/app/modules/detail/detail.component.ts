@@ -66,6 +66,26 @@ const AttributeStatusFailedSmart = 1;
 const AttributeStatusWarningScrutiny = 2;
 const AttributeStatusFailedScrutiny = 4;
 
+// Equivalent labels in the smart-ata.json and smart-sat.json fixtures. Match both names, never just the ID.
+const ataNameAliases = new Map([
+    ['raw read error rate', 'read error rate'],
+    ['reallocated sector ct', 'reallocated sectors count'],
+    ['reported uncorrect', 'reported uncorrectable errors'],
+    ['temperature celsius', 'temperature'],
+    ['reallocated event count', 'reallocation event count'],
+    ['current pending sector', 'current pending sector count'],
+    ['offline uncorrectable', '(offline) uncorrectable sector count'],
+    ['udma crc error count', 'ultradma crc error count'],
+]);
+
+function canonicalAtaName(label: string): string {
+    const name = label
+        .toLowerCase()
+        .replace(/[ _/-]+/g, ' ')
+        .trim();
+    return ataNameAliases.get(name) ?? name;
+}
+
 @Component({
     selector: 'detail',
     templateUrl: './detail.component.html',
@@ -358,22 +378,49 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         // tslint:enable:no-bitwise
     }
 
-    getAttributeName(attributeData: SmartAttributeModel): string {
-        const attributeMetadata = this.metadata[attributeData.attribute_id];
-        if (!attributeMetadata) {
-            return 'Unknown Attribute Name';
-        } else {
-            return attributeMetadata.display_name;
+    // Override the ID-based label and its annotations only for a different reported ATA name.
+    private ataNameOverride(attribute: SmartAttributeModel): string {
+        if (!this.isAta() || !/^\d+$/.test(String(attribute.attribute_id))) {
+            return '';
         }
+        const name = attribute.name?.trim();
+        if (!name || /^unknown(?:[ _-]+attr(?:ibute)?)?$/i.test(name) || /^unknown_(ssd|hdd)_attribute$/i.test(name)) {
+            return '';
+        }
+        const label = this.metadata[attribute.attribute_id]?.display_name;
+        return label && canonicalAtaName(name) === canonicalAtaName(label) ? '' : name.replace(/_/g, ' ');
+    }
+
+    getAttributeName(attribute: SmartAttributeModel): string {
+        return this.ataNameOverride(attribute) || this.metadata[attribute.attribute_id]?.display_name || 'Unknown Attribute Name';
     }
 
     getAttributeDescription(attributeData: SmartAttributeModel): string {
+        if (this.ataNameOverride(attributeData)) {
+            return '';
+        }
         const attributeMetadata = this.metadata[attributeData.attribute_id];
         if (!attributeMetadata) {
             return 'Unknown';
         } else {
             return attributeMetadata.description;
         }
+    }
+
+    getAttributeFailureRate(attribute: SmartAttributeModel): number | undefined {
+        return this.ataNameOverride(attribute) ? undefined : attribute.failure_rate;
+    }
+
+    getRawDisplayValue(attribute: SmartAttributeModel): string | number {
+        if (this.isAta() && attribute.raw_string?.trim()) {
+            return attribute.raw_string;
+        }
+        return attribute.raw_value ?? attribute.value;
+    }
+
+    // Keep smartctl's formatted text out of the numeric history and transformation paths.
+    getDisplayValue(attribute: SmartAttributeModel): string | number {
+        return this.isAta() && this.displayMode === 'raw' ? this.getRawDisplayValue(attribute) : this.getAttributeValue(attribute);
     }
 
     getAttributeValue(attributeData: SmartAttributeModel): number {
@@ -408,19 +455,28 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     getAttributeValueType(attributeData: SmartAttributeModel): string {
+        if (this.ataNameOverride(attributeData)) {
+            return '';
+        }
         if (this.isAta()) {
             const attributeMetadata = this.metadata[attributeData.attribute_id];
             if (!attributeMetadata) {
                 return '';
-            } else {
-                return attributeMetadata.display_type;
             }
+            const isTemperature = String(attributeData.attribute_id) === '194';
+            if (isTemperature && this.displayMode === 'raw' && (attributeData.raw_string?.trim() || attributeData.raw_value != null)) {
+                return 'raw';
+            }
+            return attributeMetadata.display_type;
         } else {
             return '';
         }
     }
 
     getAttributeIdeal(attributeData: SmartAttributeModel): string {
+        if (this.ataNameOverride(attributeData)) {
+            return '';
+        }
         if (this.isAta()) {
             return this.metadata[attributeData.attribute_id]?.display_type === 'raw' ? this.metadata[attributeData.attribute_id]?.ideal : '';
         } else {
@@ -451,6 +507,9 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     getAttributeCritical(attributeData: SmartAttributeModel): boolean {
+        if (this.ataNameOverride(attributeData)) {
+            return false;
+        }
         return this.metadata[attributeData.attribute_id]?.critical;
     }
 
