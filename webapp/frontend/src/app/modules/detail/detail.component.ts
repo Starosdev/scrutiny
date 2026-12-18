@@ -66,10 +66,11 @@ const AttributeStatusFailedSmart = 1;
 const AttributeStatusWarningScrutiny = 2;
 const AttributeStatusFailedScrutiny = 4;
 
-// Equivalent labels in the smart-ata.json HDD fixture. Match both names, never just the ID.
+// Equivalent labels in the smart-ata.json and smart-sat.json fixtures. Match both names, never just the ID.
 const ataNameAliases = new Map([
     ['raw read error rate', 'read error rate'],
     ['reallocated sector ct', 'reallocated sectors count'],
+    ['reported uncorrect', 'reported uncorrectable errors'],
     ['temperature celsius', 'temperature'],
     ['reallocated event count', 'reallocation event count'],
     ['current pending sector', 'current pending sector count'],
@@ -461,9 +462,12 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             const attributeMetadata = this.metadata[attributeData.attribute_id];
             if (!attributeMetadata) {
                 return '';
-            } else {
-                return attributeMetadata.display_type;
             }
+            const isTemperature = String(attributeData.attribute_id) === '194';
+            if (isTemperature && this.displayMode === 'raw' && (attributeData.raw_string?.trim() || attributeData.raw_value != null)) {
+                return 'raw';
+            }
+            return attributeMetadata.display_type;
         } else {
             return '';
         }

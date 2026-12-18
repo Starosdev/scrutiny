@@ -837,6 +837,7 @@ describe('DetailComponent', () => {
             component.metadata = {
                 5: { ...generic, display_name: 'Reallocated Sectors Count', description: 'Reallocated sectors', ideal: 'low' },
                 173: { ...generic, display_name: 'SSD Wear Leveling Count', display_type: 'normalized' },
+                187: { ...generic, display_name: 'Reported Uncorrectable Errors', description: 'Errors unrecoverable by hardware ECC', ideal: 'low' },
                 194: { ...generic, display_name: 'Temperature', display_type: 'transformed' },
                 235: generic,
             };
@@ -950,6 +951,15 @@ describe('DetailComponent', () => {
             expect(component.getAttributeName({ ...hdd, attribute_id: 250, name: undefined })).toBe('Unknown Attribute Name');
         });
 
+        it('preserves the metadata for Reported_Uncorrect from the SAT fixture', () => {
+            const attr = { ...erase, attribute_id: 187, name: 'Reported_Uncorrect', failure_rate: 0.25 };
+            expect(component.getAttributeName(attr)).toBe('Reported Uncorrectable Errors');
+            expect(component.getAttributeCritical(attr)).toBeTrue();
+            expect(component.getAttributeDescription(attr)).toBe('Errors unrecoverable by hardware ECC');
+            expect(component.getAttributeIdeal(attr)).toBe('low');
+            expect(component.getAttributeFailureRate(attr)).toBe(0.25);
+        });
+
         it('uses the existing label and annotations for smartctl drive-type placeholders', () => {
             for (const name of ['Unknown_SSD_Attribute', 'Unknown_HDD_Attribute']) {
                 const attr = { ...erase, attribute_id: 5, name, failure_rate: 0.25 };
@@ -974,7 +984,7 @@ describe('DetailComponent', () => {
             expect(component.getDisplayValue({ ...row, raw_string: undefined })).toBe(163210330144);
             expect(row.chartData[0].data[0].y).toBe(32);
             expect(component.smartAttributeDataSource.sortingDataAccessor(row, 'value')).toBe(51);
-            expect(component.getAttributeValueType(row)).toBe('transformed');
+            expect(component.getAttributeValueType(row)).toBe('raw');
         });
 
         it('keeps transformed values outside Raw and handles device statistics and other protocols', () => {
@@ -983,6 +993,7 @@ describe('DetailComponent', () => {
             for (const mode of ['normalized', 'scrutiny'] as const) {
                 component.displayMode = mode;
                 expect(component.getDisplayValue(temp)).toBe(32);
+                expect(component.getAttributeValueType(temp)).toBe('transformed');
                 expect(component.getDisplayValue(erase)).toBe(100);
                 expect(component.getRawDisplayValue(erase)).toBe('0 3459 3396');
             }
