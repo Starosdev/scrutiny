@@ -202,6 +202,7 @@ export interface AppConfig {
     server_version?: string;
     collector_trigger_enabled?: boolean;
     zfs_pool_modifications_allowed?: boolean;
+    uptime_kuma_config?: { enabled: boolean | null; push_url_set: boolean };
 }
 
 /**

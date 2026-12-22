@@ -39,6 +39,8 @@
 #   web.influxdb.retention.daily          -> SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY
 #   web.influxdb.retention.weekly         -> SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY
 #   web.influxdb.retention.monthly        -> SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY
+#   web.uptime_kuma.enabled               -> SCRUTINY_WEB_UPTIME_KUMA_ENABLED
+#   web.uptime_kuma.push_url              -> SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL
 #   web.uptime_kuma.insecure_skip_verify  -> SCRUTINY_WEB_UPTIME_KUMA_INSECURE_SKIP_VERIFY
 #   web.metrics.enabled                   -> SCRUTINY_WEB_METRICS_ENABLED
 #   web.metrics.token                     -> SCRUTINY_WEB_METRICS_TOKEN
@@ -199,11 +201,13 @@ web:
     #   insecure_skip_verify: false
 
   # Uptime Kuma push monitor (optional)
-  # When configured here, this URL takes precedence over the Settings UI value.
-  # The monitor itself is enabled/disabled via the Settings API or UI.
-  # Env: SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL
+  # Values set here take precedence over the Settings API or UI.
+  # Setting only the URL does not enable the monitor.
   #
   # uptime_kuma:
+  #   # Env: SCRUTINY_WEB_UPTIME_KUMA_ENABLED
+  #   enabled: true
+  #   # Env: SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL
   #   push_url: "https://kuma.example.com/api/push/YOUR_TOKEN"
   #   # Skip TLS certificate verification (for self-signed certificates)
   #   # Env: SCRUTINY_WEB_UPTIME_KUMA_INSECURE_SKIP_VERIFY

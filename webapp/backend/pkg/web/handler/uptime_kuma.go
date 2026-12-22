@@ -31,7 +31,7 @@ func TestUptimeKumaPush(c *gin.Context) {
 	}
 
 	// Determine push URL: config file takes precedence, then settings DB
-	pushURL := appConfig.GetString("web.uptime_kuma.push_url")
+	pushURL := appConfig.GetString(config.WebUptimeKumaPushURLKey)
 	if pushURL == "" && settings != nil {
 		pushURL = settings.Metrics.UptimeKumaPushURL
 	}

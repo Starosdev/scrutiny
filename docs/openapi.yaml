@@ -2399,6 +2399,17 @@ components:
               type: boolean
             report_pdf_path:
               type: string
+    UptimeKumaConfig:
+      type: object
+      description: Uptime Kuma values from the configuration file or environment. They take precedence over the saved settings.
+      properties:
+        enabled:
+          type: boolean
+          nullable: true
+          description: Null when the configuration does not set it.
+        push_url_set:
+          type: boolean
+          description: True when the configuration sets the push URL. The URL itself is not returned.
     SettingsResponse:
       type: object
       properties:
@@ -2412,6 +2423,8 @@ components:
           type: boolean
         zfs_pool_modifications_allowed:
           type: boolean
+        uptime_kuma_config:
+          $ref: "#/components/schemas/UptimeKumaConfig"
     SaveSettingsResponse:
       type: object
       properties:
@@ -2425,6 +2438,8 @@ components:
           type: boolean
         zfs_pool_modifications_allowed:
           type: boolean
+        uptime_kuma_config:
+          $ref: "#/components/schemas/UptimeKumaConfig"
     AttributeOverride:
       type: object
       properties:

@@ -25,6 +25,21 @@ func zfsPoolModificationsAllowed(c *gin.Context) bool {
 	return appConfig.GetBool(config.WebZFSAllowPoolModificationsKey)
 }
 
+// uptimeKumaConfig reports which Uptime Kuma settings the configuration overrides.
+// It leaves out the push URL because the URL contains a token.
+func uptimeKumaConfig(c *gin.Context) gin.H {
+	appConfig := c.MustGet("CONFIG").(config.Interface)
+	var enabled *bool
+	if appConfig.IsSet(config.WebUptimeKumaEnabledKey) {
+		value := appConfig.GetBool(config.WebUptimeKumaEnabledKey)
+		enabled = &value
+	}
+	return gin.H{
+		"enabled":      enabled,
+		"push_url_set": appConfig.GetString(config.WebUptimeKumaPushURLKey) != "",
+	}
+}
+
 func GetSettings(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
@@ -42,5 +57,6 @@ func GetSettings(c *gin.Context) {
 		"server_version":                 version.VERSION,
 		"collector_trigger_enabled":      collectorTriggerEnabled(),
 		"zfs_pool_modifications_allowed": zfsPoolModificationsAllowed(c),
+		"uptime_kuma_config":             uptimeKumaConfig(c),
 	})
 }

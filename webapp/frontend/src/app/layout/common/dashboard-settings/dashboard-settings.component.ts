@@ -213,6 +213,7 @@ export class DashboardSettingsComponent implements OnInit {
     heartbeatIntervalHours: number;
 
     // Uptime Kuma settings
+    uptimeKumaConfig: AppConfig['uptime_kuma_config'];
     uptimeKumaEnabled: boolean;
     uptimeKumaPushURL: string;
     uptimeKumaIntervalSeconds: number;
@@ -347,6 +348,7 @@ export class DashboardSettingsComponent implements OnInit {
             this.heartbeatIntervalHours = config.metrics.heartbeat_interval_hours ?? 24;
 
             // Uptime Kuma settings
+            this.uptimeKumaConfig = config.uptime_kuma_config;
             this.uptimeKumaEnabled = config.metrics.uptime_kuma_enabled ?? false;
             this.uptimeKumaPushURL = config.metrics.uptime_kuma_push_url ?? '';
             this.uptimeKumaIntervalSeconds = config.metrics.uptime_kuma_interval_seconds ?? 60;
