@@ -13,6 +13,7 @@ import {
     AttributeOverride,
     DashboardDisplay,
     DashboardSort,
+    normalizeDashboardSort,
     MetricsNotifyLevel,
     MetricsStatusFilterAttributes,
     MetricsStatusThreshold,
@@ -301,7 +302,7 @@ export class DashboardSettingsComponent implements OnInit {
         this._configService.config$.pipe(takeUntil(this._unsubscribeAll)).subscribe((config: AppConfig) => {
             // Store the config
             this.dashboardDisplay = config.dashboard_display;
-            this.dashboardSort = config.dashboard_sort;
+            this.dashboardSort = normalizeDashboardSort(config.dashboard_sort);
             this.dashboardColumns = config.dashboard_columns;
             this.dashboardDensity = config.dashboard_density;
             this.dashboardHostPageSize = config.dashboard_host_page_size ?? 10;
