@@ -15,17 +15,20 @@ func SaveSettings(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
 
-	var settings models.Settings
-	// Defaults precede decoding so omitted values differ from explicit zeroes.
-	settings.Metrics.TemperatureThresholdCelsius = models.DefaultTemperatureThresholdCelsius
-	settings.Metrics.TemperatureDurationMinutes = models.DefaultTemperatureDurationMinutes
-	err := c.BindJSON(&settings)
+	// Decode over the saved settings so values missing from the request are kept.
+	settings, err := deviceRepo.LoadSettings(c)
+	if err != nil {
+		logger.Errorln("An error occurred while retrieving settings", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
+		return
+	}
+	err = c.BindJSON(settings)
 	if err != nil {
 		logger.Errorln("Cannot parse updated settings", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 		return
 	}
-	if !validTemperatureNotifySettings(&settings) {
+	if !validTemperatureNotifySettings(settings) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("temperature_threshold_celsius must be %d..%d and temperature_duration_minutes must be 0..%d", models.MinTemperatureThresholdCelsius, models.MaxTemperatureThresholdCelsius, models.MaxTemperatureDurationMinutes)})
 		return
 	}
@@ -43,7 +46,7 @@ func SaveSettings(c *gin.Context) {
 		return
 	}
 
-	err = deviceRepo.SaveSettings(c, settings)
+	err = deviceRepo.SaveSettings(c, *settings)
 	if err != nil {
 		logger.Errorln("An error occurred while saving settings", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
