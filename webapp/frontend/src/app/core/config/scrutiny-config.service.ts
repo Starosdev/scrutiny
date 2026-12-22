@@ -113,7 +113,12 @@ export class ScrutinyConfigService {
     private _save(value: AppConfig): Observable<AppConfig> {
         const url = getBasePath() + '/api/settings';
         return this._httpClient.get(url).pipe(
-            concatMap((saved: any) => this._httpClient.post(url, merge({}, saved.settings, value))),
+            concatMap((saved: any) => {
+                if (!saved?.settings) {
+                    throw new Error('The settings response has no settings');
+                }
+                return this._httpClient.post(url, merge({}, saved.settings, value));
+            }),
             map((response: any) => {
                 const merged = this._mergeWithDefaults(this._defaultConfig, response.settings);
                 // Preserve server-capability flags. These are not part of saved

@@ -70,6 +70,16 @@ describe('ScrutinyConfigService', () => {
         expect(httpClientSpy.post.calls.mostRecent().args[1]).toEqual({ layout: 'material', theme: 'system' });
     });
 
+    it('saves nothing when the response has no settings', () => {
+        spyOn(console, 'error');
+        httpClientSpy.get.and.returnValue(of({ success: true }));
+
+        service.config = { theme: 'dark' };
+
+        expect(httpClientSpy.post).not.toHaveBeenCalled();
+        expect(console.error).toHaveBeenCalled();
+    });
+
     it('finishes one save before it reads the settings for the next', () => {
         const firstPost = new Subject<any>();
         httpClientSpy.get.and.returnValues(of({ settings: { theme: 'light' } }), of({ settings: { theme: 'dark' } }));
