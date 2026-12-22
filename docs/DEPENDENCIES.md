@@ -133,6 +133,35 @@ removed. GitHub withdrew that advisory on October 23, 2026, and neither audit
 reports the package, so the exception covered nothing and the shared expiry had
 been carrying it forward. `UNPATCHED_ADVISORIES` is now empty.
 
+### npm 11.21.3, semver, Vite and promzard (2026-12-22)
+
+The `npm audit` job failed on every branch again. The root audit fails first, so
+it hid two frontend findings, one of them critical.
+
+Fixed by dependency update:
+
+- The root `npm` override moves from `^11.21.1` to `^11.21.3`. That release
+  bundles Undici 6.29.1 and ip-address 10.7.5, so the six bundled-npm exceptions
+  for those two packages are removed.
+- semver 7.8.6 in both lockfiles and 6.3.2 in the frontend
+  ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)).
+- Vite 8.3.5 to 8.3.8 in the frontend
+  ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7),
+  critical). The flaw allows remote code execution when the Vite development
+  server is exposed to the network. The `vite@8` override floor is now `^8.3.7`,
+  the first patched 8.3 release, because `@angular/build` 22.3.1 pins 8.3.5.
+  Published images contain the built frontend, not the development server.
+
+Added to the bundled-npm allowlist, on the existing terms:
+
+- promzard [GHSA-fc4x-77cm-c82f](https://github.com/advisories/GHSA-fc4x-77cm-c82f),
+  high severity. It affects every version up to 4.0.0 and has no patched release.
+  npm uses promzard only for `npm init`, which nothing in this repository calls.
+
+The expiry stays January 15, 2027. The tar, glob and minimatch exceptions also
+stay: npm 11.21.3 and 12.2.3 still bundle tar 7.5.22, glob 13.0.6 and minimatch
+10.2.5.
+
 ### Bundled tar exceptions (2026-12-11)
 
 The release audit reported [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r)
