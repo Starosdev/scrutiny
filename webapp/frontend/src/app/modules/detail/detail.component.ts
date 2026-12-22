@@ -72,6 +72,7 @@ const ataNameAliases = new Map([
     ['reallocated sector ct', 'reallocated sectors count'],
     ['retired block count', 'reallocated sectors count'],
     ['reallocated block count', 'reallocated sectors count'],
+    ['reallocate nand blk cnt', 'reallocated sectors count'],
     ['calibration retry count', 'recalibration retries or calibration retry count'],
     ['runtime bad block', 'sata downshift error count or runtime bad block'],
     ['end to end error count', 'end to end error'],
@@ -84,6 +85,7 @@ const ataNameAliases = new Map([
     ['reallocated event count', 'reallocation event count'],
     ['current pending sector', 'current pending sector count'],
     ['pending sector count', 'current pending sector count'],
+    ['current pending ecc cnt', 'current pending sector count'],
     ['offline uncorrectable', '(offline) uncorrectable sector count'],
     ['uncorrectable sector ct', '(offline) uncorrectable sector count'],
     ['udma crc error count', 'ultradma crc error count'],
@@ -646,14 +648,14 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     filesystemEmptyMessage(): string {
         if (this.filesystemStatus?.status === 'unavailable') {
-            return this.filesystemStatus.reason || 'The collector could not inspect this host\'s mounts.';
+            return this.filesystemStatus.reason || "The collector could not inspect this host's mounts.";
         }
         if (!this.filesystemStatus) {
             // The collector reports somewhere, just not under this host id.
             // Naming the mismatch is the whole point of this branch: without
             // it the page would say nothing in the one case it can diagnose.
             return (
-                'The filesystem collector is reporting for other hosts but not for this drive\'s host id' +
+                "The filesystem collector is reporting for other hosts but not for this drive's host id" +
                 (this.device?.host_id ? ` ("${this.device.host_id}")` : '') +
                 '. Give the filesystem collector and the SMART collector the same COLLECTOR_HOST_ID.'
             );

@@ -1331,6 +1331,21 @@ func (suite *ServerTestSuite) TestBrowserSubdirectoryDetection() {
 	require.True(suite.T(), strings.HasPrefix(actualContentType, "application/javascript"),
 		"Content-Type should start with 'application/javascript', got: %s", actualContentType)
 	require.Contains(suite.T(), w2.Body.String(), "console.log('test')")
+
+	//test - index.html must be revalidated on every route that serves it, hashed files need not be
+	for route, cacheControl := range map[string]string{
+		"/web":           "no-cache",
+		"/web/":          "no-cache",
+		"/web/dashboard": "no-cache",
+		"/unknown":       "no-cache",
+		"/web/test.js":   "",
+	} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("GET", suite.Basepath+route, nil)
+		router.ServeHTTP(w, req)
+		require.Equal(suite.T(), 200, w.Code, route)
+		require.Equal(suite.T(), cacheControl, w.Header().Get("Cache-Control"), route)
+	}
 }
 
 func (suite *ServerTestSuite) TestBrowserSubdirectoryDetection_NoBrowserDir() {
