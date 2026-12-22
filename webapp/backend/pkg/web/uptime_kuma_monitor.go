@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/sirupsen/logrus"
@@ -182,7 +183,7 @@ func (m *UptimeKumaMonitor) getInterval() time.Duration {
 // getPushURL returns the Uptime Kuma push URL, checking config file first then settings DB
 func (m *UptimeKumaMonitor) getPushURL(settings *models.Settings) string {
 	// Config file / env var takes precedence
-	configURL := m.appEngine.Config.GetString("web.uptime_kuma.push_url")
+	configURL := m.appEngine.Config.GetString(config.WebUptimeKumaPushURLKey)
 	if configURL != "" {
 		return configURL
 	}
@@ -193,6 +194,14 @@ func (m *UptimeKumaMonitor) getPushURL(settings *models.Settings) string {
 	}
 
 	return ""
+}
+
+// isEnabled returns whether pushes are enabled, checking config file first then settings DB
+func (m *UptimeKumaMonitor) isEnabled(settings *models.Settings) bool {
+	if m.appEngine.Config.IsSet(config.WebUptimeKumaEnabledKey) {
+		return m.appEngine.Config.GetBool(config.WebUptimeKumaEnabledKey)
+	}
+	return settings != nil && settings.Metrics.UptimeKumaEnabled
 }
 
 func (m *UptimeKumaMonitor) checkAndPush() {
@@ -226,7 +235,7 @@ func (m *UptimeKumaMonitor) checkAndPush() {
 		return
 	}
 
-	if settings == nil || !settings.Metrics.UptimeKumaEnabled {
+	if !m.isEnabled(settings) {
 		m.logger.Debug("Uptime Kuma push monitor is disabled")
 		m.statusMu.Lock()
 		m.lastError = nil

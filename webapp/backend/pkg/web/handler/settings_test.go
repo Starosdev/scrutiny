@@ -248,3 +248,57 @@ func TestSaveSettingsRejectsUnsupportedDashboardHostPageSize(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, response.Code)
 	require.Contains(t, response.Body.String(), "dashboard_host_page_size")
 }
+
+func TestSettingsResponsesReportUptimeKumaConfiguration(t *testing.T) {
+	for _, tc := range []struct{ name, enabled, url, expected string }{
+		{"not set", "", "", `{"enabled":null,"push_url_set":false}`},
+		{"on with a URL", "true", "https://kuma.example.com/api/push/secret-token", `{"enabled":true,"push_url_set":true}`},
+		{"off", "false", "", `{"enabled":false,"push_url_set":false}`},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			t.Run(tc.name+" "+method, func(t *testing.T) {
+				t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_ENABLED", tc.enabled)
+				t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL", tc.url)
+				repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+				repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+				if method == http.MethodPost {
+					// The configured values must not replace the saved ones.
+					repo.EXPECT().SaveSettings(gomock.Any(), *defaultSettings()).Return(nil)
+				}
+				response := httptest.NewRecorder()
+				request := httptest.NewRequest(method, "/api/settings", strings.NewReader(`{}`))
+				request.Header.Set("Content-Type", "application/json")
+				setupSettingsRouter(t, repo, false).ServeHTTP(response, request)
+
+				require.Equal(t, http.StatusOK, response.Code)
+				require.NotContains(t, response.Body.String(), "secret-token")
+				var body map[string]json.RawMessage
+				require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+				require.JSONEq(t, tc.expected, string(body["uptime_kuma_config"]))
+			})
+		}
+	}
+}
+
+func TestUptimeKumaPushErrorsDoNotExposeConfiguredURL(t *testing.T) {
+	for _, tc := range []struct {
+		name, url string
+		status    int
+	}{
+		{"unreachable", "http://127.0.0.1:1/api/push/secret-token", http.StatusBadGateway},
+		{"invalid", "http://127.0.0.1:port/api/push/secret-token", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL", tc.url)
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+			router := setupSettingsRouter(t, repo, false)
+			router.POST("/api/health/uptime-kuma-test", handler.TestUptimeKumaPush)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/health/uptime-kuma-test", nil))
+
+			require.Equal(t, tc.status, response.Code)
+			require.NotContains(t, response.Body.String(), "secret-token")
+		})
+	}
+}

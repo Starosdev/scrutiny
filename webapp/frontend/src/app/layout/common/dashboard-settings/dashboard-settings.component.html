@@ -80,16 +80,16 @@
             </mat-form-field>
 
             @if (hasMultipleActiveHosts) {
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                <mat-label>Hosts Per Page</mat-label>
-                <mat-select [(ngModel)]="dashboardHostPageSize">
-                    <mat-option [value]="5">5 Hosts</mat-option>
-                    <mat-option [value]="10">10 Hosts</mat-option>
-                    <mat-option [value]="25">25 Hosts</mat-option>
-                    <mat-option [value]="50">50 Hosts</mat-option>
-                </mat-select>
-                <mat-hint>All SMART devices for each host stay together.</mat-hint>
-            </mat-form-field>
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                    <mat-label>Hosts Per Page</mat-label>
+                    <mat-select [(ngModel)]="dashboardHostPageSize">
+                        <mat-option [value]="5">5 Hosts</mat-option>
+                        <mat-option [value]="10">10 Hosts</mat-option>
+                        <mat-option [value]="25">25 Hosts</mat-option>
+                        <mat-option [value]="50">50 Hosts</mat-option>
+                    </mat-select>
+                    <mat-hint>All SMART devices for each host stay together.</mat-hint>
+                </mat-form-field>
             }
         </div>
 
@@ -369,20 +369,28 @@
         <div class="flex flex-col mt-5 gt-md:flex-row">
             <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
                 <mat-label>Uptime Kuma Push Monitor</mat-label>
-                <mat-select [(ngModel)]="uptimeKumaEnabled">
+                <mat-select
+                    [ngModel]="uptimeKumaConfig?.enabled ?? uptimeKumaEnabled"
+                    (ngModelChange)="uptimeKumaEnabled = $event"
+                    [disabled]="(uptimeKumaConfig?.enabled ?? null) !== null"
+                >
                     <mat-option [value]="true">Enabled</mat-option>
                     <mat-option [value]="false">Disabled</mat-option>
                 </mat-select>
-                <mat-hint>Push health status to Uptime Kuma</mat-hint>
+                <mat-hint>{{ (uptimeKumaConfig?.enabled ?? null) !== null ? 'Set by the Scrutiny configuration' : 'Push health status to Uptime Kuma' }}</mat-hint>
             </mat-form-field>
         </div>
 
-        @if (uptimeKumaEnabled) {
+        @if (uptimeKumaConfig?.enabled ?? uptimeKumaEnabled) {
             <div>
                 <div class="flex flex-col mt-5 gt-md:flex-row">
                     <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
                         <mat-label>Push URL</mat-label>
-                        <input matInput [(ngModel)]="uptimeKumaPushURL" placeholder="https://kuma.example.com/api/push/YOUR_TOKEN" />
+                        @if (uptimeKumaConfig?.push_url_set) {
+                            <input matInput value="Set by the Scrutiny configuration" disabled />
+                        } @else {
+                            <input matInput [(ngModel)]="uptimeKumaPushURL" placeholder="https://kuma.example.com/api/push/YOUR_TOKEN" />
+                        }
                         <mat-hint>Uptime Kuma Push Monitor URL (can also be set in scrutiny.yaml)</mat-hint>
                     </mat-form-field>
                 </div>
@@ -394,7 +402,7 @@
                         <mat-hint>Seconds between health pushes (default: 60)</mat-hint>
                     </mat-form-field>
 
-                    <button mat-stroked-button class="ml-3" (click)="testUptimeKuma()" [disabled]="uptimeKumaTestLoading || !uptimeKumaPushURL">
+                    <button mat-stroked-button class="ml-3" (click)="testUptimeKuma()" [disabled]="uptimeKumaTestLoading || !(uptimeKumaConfig?.push_url_set || uptimeKumaPushURL)">
                         @if (!uptimeKumaTestLoading) {
                             <mat-icon>send</mat-icon>
                         }

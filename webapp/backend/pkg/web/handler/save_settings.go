@@ -59,6 +59,7 @@ func SaveSettings(c *gin.Context) {
 		"server_version":                 version.VERSION,
 		"collector_trigger_enabled":      collectorTriggerEnabled(),
 		"zfs_pool_modifications_allowed": zfsPoolModificationsAllowed(c),
+		"uptime_kuma_config":             uptimeKumaConfig(c),
 	})
 }
 

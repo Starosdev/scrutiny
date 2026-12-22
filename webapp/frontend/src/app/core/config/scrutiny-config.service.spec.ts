@@ -41,6 +41,19 @@ describe('ScrutinyConfigService', () => {
         expect(latestConfig.zfs_pool_modifications_allowed).toBeTrue();
     });
 
+    it('keeps the Uptime Kuma configuration flags after a save', () => {
+        const uptime_kuma_config = { enabled: true, push_url_set: true };
+        httpClientSpy.get.and.returnValue(of({ settings: {}, uptime_kuma_config }));
+        httpClientSpy.post.and.returnValue(of({ settings: { theme: 'dark' } }));
+        let latestConfig: AppConfig;
+
+        service.config$.subscribe((config) => (latestConfig = config));
+        expect(latestConfig.uptime_kuma_config).toEqual(uptime_kuma_config);
+        service.config = { theme: 'dark' };
+
+        expect(latestConfig.uptime_kuma_config).toEqual(uptime_kuma_config);
+    });
+
     it('keeps other saved settings when a change is made before they load', () => {
         const initialLoad = new Subject<any>();
         const saved = { theme: 'light', navigation: { show_zfs_pools: false }, metrics: { uptime_kuma_enabled: true } };
