@@ -66,16 +66,28 @@ const AttributeStatusFailedSmart = 1;
 const AttributeStatusWarningScrutiny = 2;
 const AttributeStatusFailedScrutiny = 4;
 
-// Equivalent labels in the smart-ata.json and smart-sat.json fixtures. Match both names, never just the ID.
+// Match equivalent smartctl and Scrutiny labels, never just the ID.
 const ataNameAliases = new Map([
     ['raw read error rate', 'read error rate'],
     ['reallocated sector ct', 'reallocated sectors count'],
+    ['retired block count', 'reallocated sectors count'],
+    ['reallocated block count', 'reallocated sectors count'],
+    ['calibration retry count', 'recalibration retries or calibration retry count'],
+    ['runtime bad block', 'sata downshift error count or runtime bad block'],
+    ['end to end error count', 'end to end error'],
     ['reported uncorrect', 'reported uncorrectable errors'],
+    ['uncorrectable error cnt', 'reported uncorrectable errors'],
+    ['reported uncorr errors', 'reported uncorrectable errors'],
+    ['reported ue counts', 'reported uncorrectable errors'],
+    ['command timeouts', 'command timeout'],
     ['temperature celsius', 'temperature'],
     ['reallocated event count', 'reallocation event count'],
     ['current pending sector', 'current pending sector count'],
+    ['pending sector count', 'current pending sector count'],
     ['offline uncorrectable', '(offline) uncorrectable sector count'],
+    ['uncorrectable sector ct', '(offline) uncorrectable sector count'],
     ['udma crc error count', 'ultradma crc error count'],
+    ['free fall sensor', 'free fall protection'],
 ]);
 
 function canonicalAtaName(label: string): string {

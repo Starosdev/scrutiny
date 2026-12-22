@@ -864,23 +864,39 @@ describe('DetailComponent', () => {
             expect(component['_generateSmartAttributeTableDataSource']([sample])[0].status).toBe(1);
         });
 
-        it('keeps equivalent Scrutiny labels in every view without changing the reported name', () => {
+        it('keeps equivalent Scrutiny labels and metadata in every view without changing the reported name', () => {
             const labels = [
                 [1, 'Raw_Read_Error_Rate', 'Read Error Rate'],
                 [3, 'Spin_Up_Time', 'Spin-Up Time'],
                 [5, 'Reallocated_Sector_Ct', 'Reallocated Sectors Count'],
+                [5, 'Retired_Block_Count', 'Reallocated Sectors Count'],
+                [5, 'Reallocated_Block_Count', 'Reallocated Sectors Count'],
                 [9, 'Power_On_Hours', 'Power-On Hours'],
+                [11, 'Calibration_Retry_Count', 'Recalibration Retries or Calibration Retry Count'],
+                [183, 'Runtime_Bad_Block', 'SATA Downshift Error Count or Runtime Bad Block'],
+                [184, 'End-to-End_Error_Count', 'End-to-End error'],
+                [187, 'Uncorrectable_Error_Cnt', 'Reported Uncorrectable Errors'],
+                [187, 'Reported_Uncorr_Errors', 'Reported Uncorrectable Errors'],
+                [187, 'Reported_UE_Counts', 'Reported Uncorrectable Errors'],
+                [188, 'Command_Timeouts', 'Command Timeout'],
                 [192, 'Power-Off_Retract_Count', 'Power-off Retract Count'],
                 [197, 'Current_Pending_Sector', 'Current Pending Sector Count'],
+                [197, 'Pending_Sector_Count', 'Current Pending Sector Count'],
                 [198, 'Offline_Uncorrectable', '(Offline) Uncorrectable Sector Count'],
+                [198, 'Uncorrectable_Sector_Ct', '(Offline) Uncorrectable Sector Count'],
                 [199, 'UDMA_CRC_Error_Count', 'UltraDMA CRC Error Count'],
+                [254, 'Free_Fall_Sensor', 'Free Fall Protection'],
             ] as const;
             for (const [id, name, displayName] of labels) {
                 component.metadata[id] = { ...generic, display_name: displayName };
-                const attr = { ...erase, attribute_id: id, name };
+                const attr = { ...erase, attribute_id: id, name, failure_rate: 0.25 };
                 for (const mode of ['scrutiny', 'raw', 'normalized'] as const) {
                     component.displayMode = mode;
                     expect(component.getAttributeName(attr)).toBe(displayName);
+                    expect(component.getAttributeCritical(attr)).withContext(name).toBeTrue();
+                    expect(component.getAttributeDescription(attr)).withContext(name).toBe(generic.description);
+                    expect(component.getAttributeIdeal(attr)).withContext(name).toBe(generic.ideal);
+                    expect(component.getAttributeFailureRate(attr)).withContext(name).toBe(0.25);
                     expect(attr.name).toBe(name);
                 }
             }
