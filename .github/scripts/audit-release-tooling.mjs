@@ -52,6 +52,10 @@ const ALLOWED_ADVISORIES = new Map([
   // no patched release exists. promzard only runs for `npm init`, which nothing
   // in this repository calls, and the bundled npm never executes.
   ['GHSA-fc4x-77cm-c82f', 'promzard'], // code injection through context property names
+  // npm 11.21.3 and 12.2.3, the latest release as of 2026-12-22, both bundle
+  // postcss-selector-parser 7.1.6. The advisory is patched in 7.1.8, so an npm
+  // release that updates the bundled copy removes the need for this entry.
+  ['GHSA-67xj-gfww-g738', 'postcss-selector-parser'], // quadratic selector parsing
   // npm bundles glob 13.x and minimatch 10.x. Both advisories below are patched
   // only in a major the bundled range cannot reach: glob 14.0.2 and minimatch
   // 11.0.1, both published 2026-10-27. npm 11.21.1 and 12.2.1, the latest

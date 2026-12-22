@@ -162,6 +162,30 @@ The expiry stays January 15, 2027. The tar, glob and minimatch exceptions also
 stay: npm 11.21.3 and 12.2.3 still bundle tar 7.5.22, glob 13.0.6 and minimatch
 10.2.5.
 
+### domutils and postcss-selector-parser (2026-12-22)
+
+Advisories published later the same day made the `npm audit` job fail again. The
+root audit fails first, so it hid the two frontend findings. Both packages are
+development dependencies of the frontend, and `npm audit --omit=dev` there
+reports no findings.
+
+Fixed by dependency update in the frontend:
+
+- domutils 4.0.2 to 4.1.2, used by `@angular/build`. It clears six advisories,
+  two of them high severity, such as
+  [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf).
+- postcss-selector-parser 7.1.6 to 7.2.1, used by Tailwind CSS
+  ([GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738)).
+  The override floor is now `^7.1.8`, the first patched 7.x release.
+
+Added to the bundled-npm allowlist, on the existing terms:
+
+- postcss-selector-parser GHSA-67xj-gfww-g738, moderate severity. A crafted
+  selector can use a CPU core for seconds. npm 11.21.3 and 12.2.3 both bundle
+  7.1.6, so no released npm contains the fix. Remove the entry when one does.
+
+The expiry stays January 15, 2027.
+
 ### Bundled tar exceptions (2026-12-11)
 
 The release audit reported [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r)

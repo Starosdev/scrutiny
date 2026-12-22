@@ -7,6 +7,7 @@ const script = new URL('./audit-release-tooling.mjs', import.meta.url).href;
 const bundled = 'node_modules/npm/node_modules/';
 const advisories = [
   ['promzard', 'GHSA-fc4x-77cm-c82f'],
+  ['postcss-selector-parser', 'GHSA-67xj-gfww-g738'],
   ['glob', 'GHSA-3g3m-2fjr-6pw4'],
   ['minimatch', 'GHSA-g3hv-75wg-m249'],
   ['glob', 'GHSA-qxr8-q827-836c'],
