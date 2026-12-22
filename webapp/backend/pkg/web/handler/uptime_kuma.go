@@ -2,6 +2,7 @@ package handler
 
 import (
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -50,7 +51,7 @@ func TestUptimeKumaPush(c *gin.Context) {
 		logger.Errorf("Invalid Uptime Kuma push URL: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,
-			"errors":  []string{fmt.Sprintf("Invalid push URL: %v", err)},
+			"errors":  []string{"Invalid push URL"},
 		})
 		return
 	}
@@ -74,6 +75,11 @@ func TestUptimeKumaPush(c *gin.Context) {
 	resp, err := client.Get(u.String())
 	if err != nil {
 		logger.Errorf("Uptime Kuma test push failed: %v", err)
+		// url.Error includes the push URL, which contains a token.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
 		c.JSON(http.StatusBadGateway, gin.H{
 			"success": false,
 			"errors":  []string{fmt.Sprintf("Push request failed: %v", err)},

@@ -279,3 +279,26 @@ func TestSettingsResponsesReportUptimeKumaConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestUptimeKumaPushErrorsDoNotExposeConfiguredURL(t *testing.T) {
+	for _, tc := range []struct {
+		name, url string
+		status    int
+	}{
+		{"unreachable", "http://127.0.0.1:1/api/push/secret-token", http.StatusBadGateway},
+		{"invalid", "http://127.0.0.1:port/api/push/secret-token", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL", tc.url)
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+			router := setupSettingsRouter(t, repo, false)
+			router.POST("/api/health/uptime-kuma-test", handler.TestUptimeKumaPush)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/health/uptime-kuma-test", nil))
+
+			require.Equal(t, tc.status, response.Code)
+			require.NotContains(t, response.Body.String(), "secret-token")
+		})
+	}
+}
