@@ -882,6 +882,7 @@ paths:
     post:
       tags: [Settings]
       summary: Save application settings
+      description: Settings that are missing from the request keep their saved values.
       requestBody:
         required: true
         content:
@@ -2331,13 +2332,13 @@ components:
               minimum: 1
               maximum: 150
               default: 55
-              description: Inclusive Celsius threshold; defaults to 55 when omitted. Range is validated even when temperature notifications are disabled; explicit zero is rejected.
+              description: Inclusive Celsius threshold; keeps the saved value when omitted. Range is validated even when temperature notifications are disabled; explicit zero is rejected.
             temperature_duration_minutes:
               type: integer
               minimum: 0
               maximum: 153722867
               default: 30
-              description: Sustained hot duration in whole minutes; defaults to 30 when omitted. Explicit 0 alerts on the first hot reading. Range is validated even when notifications are disabled. Restart history seeding is limited to 24 hours.
+              description: Sustained hot duration in whole minutes; keeps the saved value when omitted. Explicit 0 alerts on the first hot reading. Range is validated even when notifications are disabled. Restart history seeding is limited to 24 hours.
             filesystem_usage_threshold_percent:
               type: integer
               minimum: 0
