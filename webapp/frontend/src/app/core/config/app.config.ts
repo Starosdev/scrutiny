@@ -28,6 +28,17 @@ export type DashboardSort =
     | 'temperature_asc'
     | 'temperature_desc';
 
+// Settings saved before sort directions existed, and the seeded default, have no suffix.
+const LEGACY_DASHBOARD_SORTS: Partial<Record<DashboardSort, DashboardSort>> = {
+    status: 'status_desc',
+    title: 'title_asc',
+    age: 'age_asc',
+};
+
+export function normalizeDashboardSort(sort: DashboardSort = 'status'): DashboardSort {
+    return LEGACY_DASHBOARD_SORTS[sort] ?? sort;
+}
+
 export type TemperatureUnit = 'celsius' | 'fahrenheit';
 
 export const DEFAULT_TEMPERATURE_THRESHOLD_CELSIUS = 55;

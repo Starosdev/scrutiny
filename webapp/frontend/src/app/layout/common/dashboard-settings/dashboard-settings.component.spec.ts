@@ -7,7 +7,7 @@ import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { AttributeOverrideService } from 'app/core/config/attribute-override.service';
 import { DashboardService } from 'app/modules/dashboard/dashboard.service';
 import { NotifyUrlService } from 'app/core/config/notify-url.service';
-import { AppConfig, appConfig, DEFAULT_TEMPERATURE_THRESHOLD_CELSIUS, DEFAULT_TEMPERATURE_DURATION_MINUTES } from 'app/core/config/app.config';
+import { AppConfig, appConfig, DashboardSort, DEFAULT_TEMPERATURE_THRESHOLD_CELSIUS, DEFAULT_TEMPERATURE_DURATION_MINUTES } from 'app/core/config/app.config';
 
 describe('DashboardSettingsComponent', () => {
     let component: DashboardSettingsComponent;
@@ -53,6 +53,26 @@ describe('DashboardSettingsComponent', () => {
         component.loadOverrideDevices();
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Hosts Per Page');
+    });
+
+    it('shows the active sort for saved values without a direction', async () => {
+        const labels: Array<[DashboardSort, string]> = [
+            ['status', 'Status (Failed First)'],
+            ['title', 'Title (A-Z)'],
+            ['age', 'Age (Newest First)'],
+            ['capacity_desc', 'Capacity (Largest First)'],
+        ];
+        for (const [dashboard_sort, label] of labels) {
+            configService.config$.next({ ...appConfig, dashboard_sort });
+            fixture.changeDetectorRef.markForCheck();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const field = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-form-field')).find((el) =>
+                el.querySelector('mat-label')?.textContent.includes('Sort By')
+            );
+            expect(field.querySelector('.mat-mdc-select-value').textContent.trim()).toBe(label);
+        }
     });
 
     it('loads defaults and preserves an immediate duration', () => {
