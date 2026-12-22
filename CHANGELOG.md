@@ -2,6 +2,12 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.81.0](https://github.com/Starosdev/scrutiny/compare/v1.80.8...v1.81.0) (2026-12-13)
+
+### Features
+
+* hide single-host controls and complete release notes ([8dcc0b8](https://github.com/Starosdev/scrutiny/commit/8dcc0b851467b76107e0b4a3b1675d067eda4d52))
+
 ## [1.80.8](https://github.com/Starosdev/scrutiny/compare/v1.80.7...v1.80.8) (2026-12-12)
 
 ### Bug Fixes
