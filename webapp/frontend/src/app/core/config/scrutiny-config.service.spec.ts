@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { TREO_APP_CONFIG } from '@treo/services/config/config.constants';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AppConfig, appConfig } from './app.config';
 import { ScrutinyConfigService } from './scrutiny-config.service';
 
@@ -39,6 +39,73 @@ describe('ScrutinyConfigService', () => {
 
         expect(latestConfig.theme).toBe('dark');
         expect(latestConfig.zfs_pool_modifications_allowed).toBeTrue();
+    });
+
+    it('keeps other saved settings when a change is made before they load', () => {
+        const initialLoad = new Subject<any>();
+        const saved = { theme: 'light', navigation: { show_zfs_pools: false }, metrics: { uptime_kuma_enabled: true } };
+        httpClientSpy.get.and.returnValues(initialLoad, of({ settings: saved }));
+        httpClientSpy.post.and.callFake(((_url: string, body: any) => of({ settings: body })) as any);
+        let latestConfig: AppConfig;
+
+        service.config$.subscribe((config) => (latestConfig = config));
+        service.config = { theme: 'dark' };
+
+        expect(httpClientSpy.post.calls.mostRecent().args[1]).toEqual({ ...saved, theme: 'dark' });
+        expect(latestConfig.navigation.show_zfs_pools).toBeFalse();
+    });
+
+    it('saves nothing when the saved settings cannot be read, and still accepts later changes', () => {
+        spyOn(console, 'error');
+        httpClientSpy.get.and.returnValues(
+            throwError(() => new Error('offline')),
+            of({ settings: { layout: 'material' } })
+        );
+        httpClientSpy.post.and.callFake(((_url: string, body: any) => of({ settings: body })) as any);
+
+        service.config = { theme: 'dark' };
+        expect(httpClientSpy.post).not.toHaveBeenCalled();
+
+        service.config = { theme: 'system' };
+        expect(httpClientSpy.post.calls.mostRecent().args[1]).toEqual({ layout: 'material', theme: 'system' });
+    });
+
+    it('saves nothing when the response has no settings', () => {
+        spyOn(console, 'error');
+        httpClientSpy.get.and.returnValue(of({ success: true }));
+
+        service.config = { theme: 'dark' };
+
+        expect(httpClientSpy.post).not.toHaveBeenCalled();
+        expect(console.error).toHaveBeenCalled();
+    });
+
+    it('finishes one save before it reads the settings for the next', () => {
+        const firstPost = new Subject<any>();
+        httpClientSpy.get.and.returnValues(of({ settings: { theme: 'light' } }), of({ settings: { theme: 'dark' } }));
+        httpClientSpy.post.and.returnValues(firstPost, of({ settings: {} }));
+
+        service.config = { theme: 'dark' };
+        service.config = { dashboard_host_page_size: 25 };
+        expect(httpClientSpy.get).toHaveBeenCalledTimes(1);
+
+        firstPost.next({ settings: { theme: 'dark' } });
+        firstPost.complete();
+        expect(httpClientSpy.post.calls.mostRecent().args[1]).toEqual({ theme: 'dark', dashboard_host_page_size: 25 });
+    });
+
+    it('loads the settings again for the next subscriber after a failed load', () => {
+        spyOn(console, 'error');
+        httpClientSpy.get.and.returnValues(
+            throwError(() => new Error('offline')),
+            of({ settings: { theme: 'dark' } })
+        );
+        let latestConfig: AppConfig;
+
+        service.config$.subscribe();
+        service.config$.subscribe((config) => (latestConfig = config));
+
+        expect(latestConfig.theme).toBe('dark');
     });
 
     it('loads the backend server version for runtime display', () => {

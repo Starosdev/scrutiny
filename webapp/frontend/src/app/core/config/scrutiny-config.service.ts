@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { TREO_APP_CONFIG } from '@treo/services/config/config.constants';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, Subject } from 'rxjs';
 import { getBasePath } from '../../app.routing';
-import { map, tap } from 'rxjs/operators';
+import { catchError, concatMap, map, tap } from 'rxjs/operators';
 import { AppConfig } from './app.config';
 import { merge } from 'lodash';
 
@@ -16,6 +16,7 @@ export class ScrutinyConfigService {
     // Private
     private readonly _config: BehaviorSubject<AppConfig>;
     private readonly _defaultConfig: AppConfig;
+    private readonly _saves = new Subject<AppConfig>();
     private _hasLoadedRemoteConfig = false;
 
     constructor() {
@@ -24,6 +25,20 @@ export class ScrutinyConfigService {
         // Set the private defaults
         this._defaultConfig = merge({}, defaultConfig);
         this._config = new BehaviorSubject(this._defaultConfig);
+
+        // One save at a time, so a save never reads settings that an earlier save is about to change.
+        this._saves
+            .pipe(
+                concatMap((value) =>
+                    this._save(value).pipe(
+                        catchError((error) => {
+                            console.error('Failed to save settings:', error);
+                            return EMPTY;
+                        })
+                    )
+                )
+            )
+            .subscribe();
     }
 
     // -----------------------------------------------------------------------------------------------------
@@ -35,34 +50,10 @@ export class ScrutinyConfigService {
      */
     set config(value: AppConfig) {
         // get the current config, merge the new values, and then submit. (setTheme only sets a single key, not the whole obj)
-        const mergedSettings = merge({}, this._config.getValue(), value);
-
         // Optimistic update: apply changes immediately for responsive UI
-        this._config.next(mergedSettings);
+        this._config.next(merge({}, this._config.getValue(), value));
 
-        this._httpClient
-            .post(getBasePath() + '/api/settings', mergedSettings)
-            .pipe(
-                map((response: any) => {
-                    const merged = this._mergeWithDefaults(this._defaultConfig, response.settings);
-                    // Preserve server-capability flags. These are not part of saved
-                    // settings, so fall back to the current config when the save
-                    // response omits them, otherwise the "Run collectors" button
-                    // (gated on collector_trigger_enabled) vanishes after any save.
-                    const current = this._config.getValue();
-                    return {
-                        ...merged,
-                        server_version: response.server_version ?? current.server_version,
-                        collector_trigger_enabled: response.collector_trigger_enabled ?? current.collector_trigger_enabled,
-                        zfs_pool_modifications_allowed: response.zfs_pool_modifications_allowed ?? current.zfs_pool_modifications_allowed ?? false,
-                    };
-                }),
-                tap((settings: AppConfig) => {
-                    this._config.next(settings);
-                    return settings;
-                })
-            )
-            .subscribe();
+        this._saves.next(value);
     }
 
     get config$(): Observable<AppConfig> {
@@ -86,7 +77,13 @@ export class ScrutinyConfigService {
                         this._config.next(settings);
                     })
                 )
-                .subscribe();
+                .subscribe({
+                    error: (error) => {
+                        // Let the next subscriber, such as the settings dialog, try again.
+                        this._hasLoadedRemoteConfig = false;
+                        console.error('Failed to load settings:', error);
+                    },
+                });
         }
 
         // Always return the BehaviorSubject so subscribers stay alive for future updates
@@ -108,6 +105,37 @@ export class ScrutinyConfigService {
     // -----------------------------------------------------------------------------------------------------
     // @ Private methods
     // -----------------------------------------------------------------------------------------------------
+
+    /**
+     * The API replaces every setting, so apply the change to the settings saved on the server.
+     * This page may still hold the defaults or an old copy.
+     */
+    private _save(value: AppConfig): Observable<AppConfig> {
+        const url = getBasePath() + '/api/settings';
+        return this._httpClient.get(url).pipe(
+            concatMap((saved: any) => {
+                if (!saved?.settings) {
+                    throw new Error('The settings response has no settings');
+                }
+                return this._httpClient.post(url, merge({}, saved.settings, value));
+            }),
+            map((response: any) => {
+                const merged = this._mergeWithDefaults(this._defaultConfig, response.settings);
+                // Preserve server-capability flags. These are not part of saved
+                // settings, so fall back to the current config when the save
+                // response omits them, otherwise the "Run collectors" button
+                // (gated on collector_trigger_enabled) vanishes after any save.
+                const current = this._config.getValue();
+                return {
+                    ...merged,
+                    server_version: response.server_version ?? current.server_version,
+                    collector_trigger_enabled: response.collector_trigger_enabled ?? current.collector_trigger_enabled,
+                    zfs_pool_modifications_allowed: response.zfs_pool_modifications_allowed ?? current.zfs_pool_modifications_allowed ?? false,
+                };
+            }),
+            tap((settings: AppConfig) => this._config.next(settings))
+        );
+    }
 
     /**
      * Deep-merges API settings over defaults, treating empty strings, null,
