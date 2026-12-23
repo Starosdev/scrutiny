@@ -87,4 +87,25 @@ describe('ZFSPoolDetailComponent', () => {
         expect(text).toContain('MISSING');
         expect(text).toContain('Missing from last inventory');
     });
+
+    it('fills the card with the capacity history chart', () => {
+        const sample = { size: 100, allocated: 25, free: 75, capacity_percent: 25, fragmentation: 0, status: 'ONLINE' };
+        poolData.next({
+            success: true,
+            data: {
+                pool,
+                metrics_history: [
+                    { ...sample, date: '2026-08-01T00:00:00Z' },
+                    { ...sample, date: '2026-08-02T00:00:00Z' },
+                ],
+            },
+        });
+        fixture.detectChanges();
+
+        const chart: HTMLElement = fixture.nativeElement.querySelector('apx-chart');
+        const card = chart.closest('treo-card');
+        const padding = parseFloat(getComputedStyle(card).paddingLeft);
+        expect(chart.offsetWidth).toBe(card.clientWidth - 2 * padding);
+        expect(chart.offsetHeight).toBe(chart.parentElement.clientHeight);
+    });
 });
