@@ -75,8 +75,23 @@ func NewCollector(logger *logrus.Entry) *Collector {
 	return mc
 }
 
-// UpdateDeviceMetrics updates device metrics after a SMART upload.
+// RemoveDevice deletes a device's SMART and workload metrics from the cache.
+func (mc *Collector) RemoveDevice(deviceID string) {
+	mc.mu.Lock()
+	defer mc.mu.Unlock()
+
+	delete(mc.devices, deviceID)
+	delete(mc.workloads, deviceID)
+}
+
+// UpdateDeviceMetrics caches a device's metrics after a SMART upload, or removes them from the
+// cache if the device is archived.
 func (mc *Collector) UpdateDeviceMetrics(device *models.Device, smartData *measurements.Smart, selfTestHealth models.DeviceSelfTestHealth) {
+	if device.Archived {
+		mc.RemoveDevice(device.DeviceID)
+		return
+	}
+
 	mc.mu.Lock()
 	defer mc.mu.Unlock()
 
@@ -161,6 +176,9 @@ func (mc *Collector) LoadInitialData(deviceRepo database.DeviceRepo, ctx context
 	var mapMu sync.Mutex
 
 	for _, deviceSummary := range summary {
+		if deviceSummary.Device.Archived {
+			continue
+		}
 		wg.Add(1)
 		deviceID := deviceSummary.Device.DeviceID
 		go func(deviceID string) {
