@@ -98,7 +98,7 @@
 
     <!-- Error Summary -->
     @if (pool.total_read_errors > 0 || pool.total_write_errors > 0 || pool.total_checksum_errors > 0) {
-    <treo-card class="p-6 mb-8">
+    <treo-card class="flex-col p-6 mb-8">
         <div class="font-semibold text-lg text-red-600 dark:text-red-400 mb-4">Error Summary</div>
         <div class="grid grid-cols-3 gap-4">
             <div>
@@ -118,7 +118,7 @@
     }
 
     <!-- Vdev Tree -->
-    <treo-card class="p-6 mb-8">
+    <treo-card class="flex-col p-6 mb-8">
         <div class="font-semibold text-lg mb-4">Virtual Device Tree</div>
         @if (pool.vdevs && pool.vdevs.length > 0) {
         <div class="vdev-tree">
@@ -135,11 +135,11 @@
 
     <!-- Capacity History Chart -->
     @if (capacityOptions) {
-    <treo-card class="p-6">
+    <treo-card class="flex-col p-6">
         <div class="font-semibold text-lg mb-4">Capacity History</div>
         <div class="h-64">
             <apx-chart
-                class="flex-auto w-full h-full"
+                class="block w-full h-full"
                 [chart]="capacityOptions.chart"
                 [colors]="capacityOptions.colors"
                 [fill]="capacityOptions.fill"

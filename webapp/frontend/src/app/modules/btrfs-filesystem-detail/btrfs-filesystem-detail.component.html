@@ -44,7 +44,7 @@
         </treo-card>
     </div>
 
-    <treo-card class="p-6 mb-8">
+    <treo-card class="flex-col p-6 mb-8">
         <div class="font-semibold text-lg mb-4">Devices</div>
         @if (filesystem.devices && filesystem.devices.length > 0) {
         <div class="space-y-3">
@@ -70,11 +70,11 @@
     </treo-card>
 
     @if (usageOptions) {
-    <treo-card class="p-6">
+    <treo-card class="flex-col p-6">
         <div class="font-semibold text-lg mb-4">Usage History</div>
         <div class="h-64">
             <apx-chart
-                class="flex-auto w-full h-full"
+                class="block w-full h-full"
                 [chart]="usageOptions.chart"
                 [colors]="usageOptions.colors"
                 [fill]="usageOptions.fill"
