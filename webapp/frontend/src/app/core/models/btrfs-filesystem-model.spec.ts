@@ -1,7 +1,6 @@
 import { btrfsCapacity, btrfsUsagePercent } from './btrfs-filesystem-model';
 
-const fields = (statfs_used: number, statfs_available: number, used: number, device_size: number) =>
-    ({ statfs_used, statfs_available, used, device_size });
+const fields = (statfs_used: number, statfs_available: number, used: number, device_size: number) => ({ statfs_used, statfs_available, used, device_size });
 
 describe('btrfsUsagePercent', () => {
     it('matches df using statfs used / (used + available)', () => {

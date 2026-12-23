@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1296,6 +1299,23 @@ func TestSendSMTPNotification_MultipartAlternative(t *testing.T) {
 	require.Contains(t, data, "Content-Type: text/html; charset=UTF-8")
 	require.Contains(t, data, "plain text body")
 	require.Contains(t, data, "<p>html body</p>")
+}
+
+func TestSendToUrls_ShoutrrrGeneric(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.Method != http.MethodPost || string(body) != "Drive warning" || r.URL.Path != "/notify" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	n := Notify{Logger: logrus.StandardLogger(), Payload: Payload{Message: "Drive warning"}}
+	target := "generic://" + server.Listener.Addr().String()
+	require.NoError(t, n.SendToUrls([]string{target + "/notify?disabletls=yes"}))
+	require.Error(t, n.SendToUrls([]string{target + "/missing?disabletls=yes"}))
 }
 
 func TestSendToUrls_SMTPUsesNativeSender(t *testing.T) {
