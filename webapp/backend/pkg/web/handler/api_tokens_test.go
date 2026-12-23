@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/auth"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
@@ -207,7 +208,9 @@ func TestGetSettings_RedactsSecretsBelowAdmin(t *testing.T) {
 		settings.Metrics.UptimeKumaPushURL = pushURL
 		repo.EXPECT().LoadSettings(gomock.Any()).Return(settings, nil)
 		cfg := mock_config.NewMockInterface(ctrl)
-		cfg.EXPECT().GetBool(gomock.Any()).Return(false).AnyTimes()
+		cfg.EXPECT().GetBool(config.WebZFSAllowPoolModificationsKey).Return(false)
+		cfg.EXPECT().IsSet(config.WebUptimeKumaEnabledKey).Return(false)
+		cfg.EXPECT().GetString(config.WebUptimeKumaPushURLKey).Return("https://kuma.example/api/push/CONFIGTOKEN")
 
 		gin.SetMode(gin.TestMode)
 		r := gin.New()
@@ -226,6 +229,7 @@ func TestGetSettings_RedactsSecretsBelowAdmin(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, w.Code)
 		require.Equal(t, wantSecret, bytes.Contains(w.Body.Bytes(), []byte("SECRETTOKEN")), "scope %q", scope)
+		require.NotContains(t, w.Body.String(), "CONFIGTOKEN", "scope %q", scope)
 		require.Equal(t, pushURL, settings.Metrics.UptimeKumaPushURL, "redaction must not mutate the loaded settings")
 	}
 }

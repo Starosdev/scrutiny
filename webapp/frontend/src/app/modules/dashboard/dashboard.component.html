@@ -1,332 +1,345 @@
 @if (summaryData) {
-<div>
-    <div class="dashboard-page flex flex-col flex-auto w-full p-8 xs:p-2" [class.dashboard-page--compact]="isCompactDashboard()">
-        <div class="flex flex-wrap w-full">
-            <!-- Header -->
-            <div class="flex items-center justify-between w-full my-4 px-4 xs:pr-0">
-                <div class="mr-6">
-                    <h2 class="m-0">Dashboard</h2>
-                    <div class="text-secondary tracking-tight">Drive health at a glance</div>
-                </div>
-
-                <!-- Action buttons (desktop) -->
-                <div class="flex items-center">
-                    <button class="xs:hidden" mat-stroked-button [color]="showArchived ? 'primary' : null" (click)="toggleArchived()">
-                        <mat-icon class="icon-size-20" [color]="showArchived ? 'primary' : null" [svgIcon]="'archive'"> </mat-icon>
-                        <span class="ml-2">Archived</span>
-                    </button>
-
-                    <button matTooltip="not yet implemented" class="ml-2 xs:hidden" mat-stroked-button>
-                        <mat-icon class="icon-size-20" [svgIcon]="'save'"></mat-icon>
-                        <span class="ml-2">Export</span>
-                    </button>
-
-                    <button class="ml-2 xs:hidden" mat-stroked-button (click)="openDialog()">
-                        <mat-icon class="icon-size-20 rotate-90 mirror" [svgIcon]="'tune'"> </mat-icon>
-                        <span class="ml-2">Settings</span>
-                    </button>
-
-                    <!-- Run collectors button (Omnibus only) -->
-                    @if (config?.collector_trigger_enabled && !isTriggering) {
-                    <button class="ml-2" mat-flat-button color="primary" (click)="runCollectors()">
-                        <mat-icon class="icon-size-20" [svgIcon]="'play_arrow'"> </mat-icon>
-                        <span class="ml-2">Run collectors</span>
-                    </button>
-                    }
-
-                    <!-- Collector run progress -->
-                    @if (isTriggering) {
-                    <div class="ml-4 flex items-center text-secondary font-medium" role="status">
-                        <mat-progress-spinner class="mr-2" [diameter]="20" [mode]="'indeterminate'" aria-hidden="true"> </mat-progress-spinner>
-                        {{ collectorRunMessage }}
+    <div>
+        <div class="dashboard-page flex flex-col flex-auto w-full p-8 xs:p-2" [class.dashboard-page--compact]="isCompactDashboard()">
+            <div class="flex flex-wrap w-full">
+                <!-- Header -->
+                <div class="flex items-center justify-between w-full my-4 px-4 xs:pr-0">
+                    <div class="mr-6">
+                        <h2 class="m-0">Dashboard</h2>
+                        <div class="text-secondary tracking-tight">Drive health at a glance</div>
                     </div>
-                    }
 
-                    <!-- Actions menu (mobile) -->
-                    <div class="hidden xs:flex">
-                        <button mat-icon-button [matMenuTriggerFor]="actionsMenu">
-                            <mat-icon [svgIcon]="'more_vert'"></mat-icon>
+                    <!-- Action buttons (desktop) -->
+                    <div class="flex items-center">
+                        <button class="xs:hidden" mat-stroked-button [color]="showArchived ? 'primary' : null" (click)="toggleArchived()">
+                            <mat-icon class="icon-size-20" [color]="showArchived ? 'primary' : null" [svgIcon]="'archive'"> </mat-icon>
+                            <span class="ml-2">Archived</span>
                         </button>
 
-                        <mat-menu #actionsMenu="matMenu">
-                            <button mat-menu-item (click)="toggleArchived()">
-                                <mat-icon class="icon-size-20" [color]="showArchived ? 'primary' : null" [svgIcon]="'archive'"> </mat-icon>
-                                <span class="ml-2">Archived</span>
+                        <button matTooltip="not yet implemented" class="ml-2 xs:hidden" mat-stroked-button>
+                            <mat-icon class="icon-size-20" [svgIcon]="'save'"></mat-icon>
+                            <span class="ml-2">Export</span>
+                        </button>
+
+                        <button class="ml-2 xs:hidden" mat-stroked-button (click)="openDialog()">
+                            <mat-icon class="icon-size-20 rotate-90 mirror" [svgIcon]="'tune'"> </mat-icon>
+                            <span class="ml-2">Settings</span>
+                        </button>
+
+                        <!-- Run collectors button (Omnibus only) -->
+                        @if (config?.collector_trigger_enabled && !isTriggering) {
+                            <button class="ml-2" mat-flat-button color="primary" (click)="runCollectors()">
+                                <mat-icon class="icon-size-20" [svgIcon]="'play_arrow'"> </mat-icon>
+                                <span class="ml-2">Run collectors</span>
+                            </button>
+                        }
+
+                        <!-- Collector run progress -->
+                        @if (isTriggering) {
+                            <div class="ml-4 flex items-center text-secondary font-medium" role="status">
+                                <mat-progress-spinner class="mr-2" [diameter]="20" [mode]="'indeterminate'" aria-hidden="true"> </mat-progress-spinner>
+                                {{ collectorRunMessage }}
+                            </div>
+                        }
+
+                        <!-- Actions menu (mobile) -->
+                        <div class="hidden xs:flex">
+                            <button mat-icon-button [matMenuTriggerFor]="actionsMenu">
+                                <mat-icon [svgIcon]="'more_vert'"></mat-icon>
                             </button>
 
-                            <button mat-menu-item matTooltip="not yet implemented">
-                                <mat-icon class="icon-size-20" [svgIcon]="'save'"></mat-icon>
-                                <span class="ml-2">Export</span>
-                            </button>
+                            <mat-menu #actionsMenu="matMenu">
+                                <button mat-menu-item (click)="toggleArchived()">
+                                    <mat-icon class="icon-size-20" [color]="showArchived ? 'primary' : null" [svgIcon]="'archive'"> </mat-icon>
+                                    <span class="ml-2">Archived</span>
+                                </button>
 
-                            <button mat-menu-item (click)="openDialog()">
-                                <mat-icon class="icon-size-20 rotate-90 mirror" [svgIcon]="'tune'"> </mat-icon>
-                                <span class="ml-2">Settings</span>
-                            </button>
-                        </mat-menu>
+                                <button mat-menu-item matTooltip="not yet implemented">
+                                    <mat-icon class="icon-size-20" [svgIcon]="'save'"></mat-icon>
+                                    <span class="ml-2">Export</span>
+                                </button>
+
+                                <button mat-menu-item (click)="openDialog()">
+                                    <mat-icon class="icon-size-20 rotate-90 mirror" [svgIcon]="'tune'"> </mat-icon>
+                                    <span class="ml-2">Settings</span>
+                                </button>
+                            </mat-menu>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <form class="flex flex-wrap items-center gap-3 w-full px-4 mb-4" (ngSubmit)="applyHostSearch()">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full max-w-80">
-                    <mat-label>Search hosts</mat-label>
-                    <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-                    <input matInput type="search" name="hostSearch" [(ngModel)]="hostSearch" autocomplete="off" />
-                </mat-form-field>
-                <button mat-flat-button color="primary" type="submit">Search</button>
-                @if (hostSearch || appliedHostSearch) {
-                <button mat-button type="button" (click)="clearHostSearch()">Clear</button>
-                }
-            </form>
-
-            <!-- Device Groups -->
-            @for (hostId of hostGroups | keyvalue; track hostId) {
-            <div class="flex flex-wrap w-full mb-6">
-                @if (hostId.key) {
-                <div class="flex items-center ml-4 gap-3">
-                    <h3 class="m-0">{{ hostId.key }}</h3>
-                    @if (getCollectorVersionForHost(hostId.value); as version) {
-                    @if (getReleaseUrl(version); as releaseUrl) {
-                    <a
-                        class="text-sm px-2 py-0.5 rounded-full text-white cursor-pointer no-underline hover:underline"
-                        [class.bg-yellow-600]="isHostCollectorOutdated(hostId.value)"
-                        [class.bg-gray-500]="!isHostCollectorOutdated(hostId.value)"
-                        [href]="releaseUrl"
-                        target="_blank"
-                        rel="noopener"
-                    >
-                        collector v{{ version }}
-                    </a>
-                    } @else {
-                    <span
-                        class="text-sm px-2 py-0.5 rounded-full text-white"
-                        [class.bg-yellow-600]="isHostCollectorOutdated(hostId.value)"
-                        [class.bg-gray-500]="!isHostCollectorOutdated(hostId.value)"
-                    >
-                        collector v{{ version }}
-                    </span>
-                    }
-                    } @if (config?.server_version) {
-                    @if (getReleaseUrl(config.server_version); as releaseUrl) {
-                    <a
-                        class="gt-sm:hidden text-sm px-2 py-0.5 rounded-full text-white bg-gray-500 cursor-pointer no-underline hover:underline"
-                        [href]="releaseUrl"
-                        target="_blank"
-                        rel="noopener"
-                    > server v{{ config.server_version }} </a>
-                    } @else {
-                    <span class="gt-sm:hidden text-sm px-2 py-0.5 rounded-full text-white bg-gray-500"> server v{{ config.server_version }} </span>
-                    }
-                    }
-                </div>
+                @let multipleHosts = (pagination.unfiltered_host_count ?? pagination.total_items) > 1;
+                @if (multipleHosts || appliedHostSearch || hostSearch) {
+                    <form class="flex flex-wrap items-center gap-3 w-full px-4 mb-4" (ngSubmit)="applyHostSearch()">
+                        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full max-w-80">
+                            <mat-label>Search hosts</mat-label>
+                            <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+                            <input matInput type="search" name="hostSearch" [(ngModel)]="hostSearch" autocomplete="off" />
+                        </mat-form-field>
+                        <button mat-flat-button color="primary" type="submit">Search</button>
+                        @if (hostSearch || appliedHostSearch) {
+                            <button mat-button type="button" (click)="clearHostSearch()">Clear</button>
+                        }
+                    </form>
                 }
 
-                <div class="dashboard-device-grid" [class.dashboard-device-grid--compact]="isCompactDashboard()" [ngClass]="dashboardGridClass()">
-                    @for ( deviceSummary of ( deviceSummariesForHostGroup(hostId.value) | deviceSort:config.dashboard_sort:config.dashboard_display:config.metrics?.status_threshold ); track deviceSummary ) { @if
-                    (showArchived ? $any(deviceSummary).device.archived : !$any(deviceSummary).device.archived) {
-                    <app-dashboard-device
-                        class="dashboard-device-grid__item"
-                        [deviceSummary]="deviceSummary"
-                        [compact]="isCompactDashboard()"
-                        (deviceArchived)="onDeviceArchived($event)"
-                        (deviceUnarchived)="onDeviceUnarchived($event)"
-                        (deviceDeleted)="onDeviceDeleted($event)"
-                    >
-                    </app-dashboard-device>
-                    } }
-                </div>
-            </div>
-            }
-
-            <div class="flex w-full justify-end px-4 mb-6">
-                <mat-paginator
-                    [length]="pagination.total_items"
-                    [pageIndex]="pagination.page - 1"
-                    [pageSize]="pagination.page_size"
-                    [pageSizeOptions]="pageSizeOptions"
-                    [showFirstLastButtons]="true"
-                    aria-label="Select SMART host page"
-                    (page)="onPageChange($event)"
-                >
-                </mat-paginator>
-            </div>
-
-            @if (hasFilesystemData()) {
-            <div class="flex flex-col w-full mb-6 px-4">
-                <div class="mb-4">
-                    <div class="font-bold text-md text-secondary uppercase tracking-wider">Filesystem Capacity</div>
-                    <div class="text-sm text-hint font-medium">Logical filesystem free space reported by the collector</div>
-                </div>
-
-                @for (hostId of filesystemHosts(); track hostId) {
-                <div class="flex flex-col bg-card shadow-md rounded p-6 mb-4">
-                    <div class="flex items-center justify-between mb-4">
-                        <div>
-                            <div class="font-bold text-md">{{ hostId }}</div>
-                            @if (filesystemStatusForHost(hostId)?.updated_at) {
-                            <div class="text-sm text-hint">
-                                Updated
-                                {{
-                                    $safeNavigationMigration(filesystemStatusForHost(hostId)?.updated_at)
-                                        | date : (config?.time_format === '12' ? 'MMMM dd, yyyy - h:mm a' : 'MMMM dd, yyyy - HH:mm')
-                                }}
+                <!-- Device Groups -->
+                @for (hostId of hostGroups | keyvalue; track hostId) {
+                    <div class="flex flex-wrap w-full mb-6">
+                        @if (hostId.key) {
+                            <div class="flex items-center ml-4 gap-3">
+                                <h3 class="m-0">{{ hostId.key }}</h3>
+                                @if (getCollectorVersionForHost(hostId.value); as version) {
+                                    @if (getReleaseUrl(version); as releaseUrl) {
+                                        <a
+                                            class="text-sm px-2 py-0.5 rounded-full text-white cursor-pointer no-underline hover:underline"
+                                            [class.bg-yellow-600]="isHostCollectorOutdated(hostId.value)"
+                                            [class.bg-gray-500]="!isHostCollectorOutdated(hostId.value)"
+                                            [href]="releaseUrl"
+                                            target="_blank"
+                                            rel="noopener"
+                                        >
+                                            collector v{{ version }}
+                                        </a>
+                                    } @else {
+                                        <span
+                                            class="text-sm px-2 py-0.5 rounded-full text-white"
+                                            [class.bg-yellow-600]="isHostCollectorOutdated(hostId.value)"
+                                            [class.bg-gray-500]="!isHostCollectorOutdated(hostId.value)"
+                                        >
+                                            collector v{{ version }}
+                                        </span>
+                                    }
+                                }
+                                @if (config?.server_version) {
+                                    @if (getReleaseUrl(config.server_version); as releaseUrl) {
+                                        <a
+                                            class="gt-sm:hidden text-sm px-2 py-0.5 rounded-full text-white bg-gray-500 cursor-pointer no-underline hover:underline"
+                                            [href]="releaseUrl"
+                                            target="_blank"
+                                            rel="noopener"
+                                        >
+                                            server v{{ config.server_version }}
+                                        </a>
+                                    } @else {
+                                        <span class="gt-sm:hidden text-sm px-2 py-0.5 rounded-full text-white bg-gray-500"> server v{{ config.server_version }} </span>
+                                    }
+                                }
                             </div>
+                        }
+
+                        <div class="dashboard-device-grid" [class.dashboard-device-grid--compact]="isCompactDashboard()" [ngClass]="dashboardGridClass()">
+                            @for (
+                                deviceSummary of deviceSummariesForHostGroup(hostId.value)
+                                    | deviceSort: config.dashboard_sort : config.dashboard_display : config.metrics?.status_threshold;
+                                track deviceSummary
+                            ) {
+                                @if (showArchived ? $any(deviceSummary).device.archived : !$any(deviceSummary).device.archived) {
+                                    <app-dashboard-device
+                                        class="dashboard-device-grid__item"
+                                        [deviceSummary]="deviceSummary"
+                                        [compact]="isCompactDashboard()"
+                                        (deviceArchived)="onDeviceArchived($event)"
+                                        (deviceUnarchived)="onDeviceUnarchived($event)"
+                                        (deviceDeleted)="onDeviceDeleted($event)"
+                                    >
+                                    </app-dashboard-device>
+                                }
                             }
                         </div>
-                        <div
-                            class="text-sm px-2 py-0.5 rounded-full text-white"
-                            [class.bg-gray-500]="filesystemStatusForHost(hostId)?.status === 'available'"
-                            [class.bg-yellow-600]="filesystemStatusForHost(hostId)?.status === 'unavailable'"
-                        >
-                            {{ $safeNavigationMigration(filesystemStatusForHost(hostId)?.status) | titlecase }}
-                        </div>
                     </div>
-
-                    @if (filesystemStatusForHost(hostId)?.status === 'unavailable') {
-                    <div class="text-sm text-hint">
-                        {{ filesystemStatusForHost(hostId)?.reason || 'Collector cannot inspect host mounts for this host.' }}
-                    </div>
-                    } @else if (filesystemsForHost(hostId).length === 0) {
-                    <div class="text-sm text-hint">No eligible filesystems were reported for this host.</div>
-                    } @else {
-                    <div class="flex flex-wrap -mx-3">
-                        @for (filesystem of filesystemsForHost(hostId); track filesystem.mount_point) {
-                        <div class="flex gt-sm:w-1/2 w-full p-3">
-                            <div class="w-full border rounded p-4">
-                                <div class="flex items-start justify-between">
-                                    <div>
-                                        <div class="font-semibold text-base">{{ filesystem.mount_point }}</div>
-                                        <div class="text-sm text-hint">{{ filesystem.source_device }} · {{ filesystem.filesystem_type }}</div>
-                                    </div>
-                                    <div class="text-right">
-                                        <div class="font-semibold text-lg">
-                                            {{ filesystem.available_bytes | fileSize : $safeNavigationMigration(config?.file_size_si_units) }}
-                                        </div>
-                                        <div class="text-sm text-hint">free</div>
-                                    </div>
-                                </div>
-
-                                <div class="mt-4">
-                                    <div class="flex justify-between text-sm mb-1">
-                                        <span>{{ filesystem.used_percent | number : '1.0-1' }}% used</span>
-                                        <span>{{ filesystem.total_bytes | fileSize : $safeNavigationMigration(config?.file_size_si_units) }} total</span>
-                                    </div>
-                                    <div class="h-2 w-full bg-gray-200 rounded overflow-hidden">
-                                        <div class="h-full" [ngClass]="filesystemUsageClass(filesystem)" [style.width.%]="filesystem.used_percent"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        }
-                    </div>
-                    }
-                </div>
                 }
-            </div>
-            }
 
-            <!-- Drive Temperatures -->
-            <div class="flex flex-auto w-full min-w-80 h-90 min-h-0 p-4">
-                <div class="temperature-card flex flex-col flex-auto min-h-0 bg-card shadow-md rounded overflow-visible">
-                    <div class="flex flex-col flex-none p-6 pr-4 pb-4">
-                        <div class="flex items-center justify-between">
-                            <div class="flex flex-col">
-                                <div class="font-bold text-md text-secondary uppercase tracking-wider mr-4">Temperature</div>
-                                <div class="text-sm text-hint font-medium">Temperature history for each device</div>
-                            </div>
+                @if (multipleHosts) {
+                    <div class="flex w-full justify-end px-4 mb-6">
+                        <mat-paginator
+                            [length]="pagination.total_items"
+                            [pageIndex]="pagination.page - 1"
+                            [pageSize]="pagination.page_size"
+                            [pageSizeOptions]="pageSizeOptions"
+                            [showFirstLastButtons]="true"
+                            aria-label="Select SMART host page"
+                            (page)="onPageChange($event)"
+                        >
+                        </mat-paginator>
+                    </div>
+                }
 
-                            <div class="flex items-center">
-                                <button class="h-8 min-h-8 px-3" mat-stroked-button [matMenuTriggerFor]="tempRangeMenu">
-                                    <span class="font-medium text-sm capitalize">
-                                        {{ tempDurationKey }}
-                                    </span>
-                                    <mat-icon class="icon-size-4 ml-1" [svgIcon]="'expand_more'"></mat-icon>
-                                </button>
+                @if (hasFilesystemData()) {
+                    <div class="flex flex-col w-full mb-6 px-4">
+                        <div class="mb-4">
+                            <div class="font-bold text-md text-secondary uppercase tracking-wider">Filesystem Capacity</div>
+                            <div class="text-sm text-hint font-medium">Logical filesystem free space reported by the collector</div>
+                        </div>
 
-                                <mat-menu #tempRangeMenu="matMenu">
-                                    <button mat-menu-item (click)="changeSummaryTempDuration('forever')">forever</button>
-                                    <button mat-menu-item (click)="changeSummaryTempDuration('year')">year</button>
-                                    <button mat-menu-item (click)="changeSummaryTempDuration('month')">month</button>
-                                    <button mat-menu-item (click)="changeSummaryTempDuration('week')">week</button>
-                                    <button mat-menu-item (click)="changeSummaryTempDuration('day')">day</button>
-                                </mat-menu>
-
-                                <button class="h-8 min-h-8 px-3 ml-2" mat-stroked-button [matMenuTriggerFor]="driveFilterMenu">
-                                    <mat-icon class="icon-size-4" [svgIcon]="'filter_list'"></mat-icon>
-                                    <span class="font-medium text-sm ml-1">Drives ({{ temperatureSelection.ids.length }}/{{ temperatureDevices.length }})</span>
-                                    <mat-icon class="icon-size-4 ml-1" [svgIcon]="'expand_more'"></mat-icon>
-                                </button>
-
-                                <mat-menu #driveFilterMenu="matMenu">
-                                    <div class="px-3 py-2" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-                                        <input matInput type="search" placeholder="Search host, drive, model, or serial" [(ngModel)]="temperatureDeviceSearch" />
+                        @for (hostId of filesystemHosts(); track hostId) {
+                            <div class="flex flex-col bg-card shadow-md rounded p-6 mb-4">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div>
+                                        <div class="font-bold text-md">{{ hostId }}</div>
+                                        @if (filesystemStatusForHost(hostId)?.updated_at) {
+                                            <div class="text-sm text-hint">
+                                                Updated
+                                                {{
+                                                    $safeNavigationMigration(filesystemStatusForHost(hostId)?.updated_at)
+                                                        | date: (config?.time_format === '12' ? 'MMMM dd, yyyy - h:mm a' : 'MMMM dd, yyyy - HH:mm')
+                                                }}
+                                            </div>
+                                        }
                                     </div>
-                                    <mat-divider></mat-divider>
-                                    @for (device of filteredTemperatureDevices(); track device.device_id) {
-                                    <button
-                                        mat-menu-item
-                                        [disabled]="temperatureSelectionDisabled(device.device_id)"
-                                        (click)="toggleTemperatureDevice(device.device_id); $event.stopPropagation()"
+                                    <div
+                                        class="text-sm px-2 py-0.5 rounded-full text-white"
+                                        [class.bg-gray-500]="filesystemStatusForHost(hostId)?.status === 'available'"
+                                        [class.bg-yellow-600]="filesystemStatusForHost(hostId)?.status === 'unavailable'"
                                     >
-                                        <mat-checkbox
-                                            [checked]="isTemperatureDeviceSelected(device.device_id)"
-                                            [disabled]="temperatureSelectionDisabled(device.device_id)"
-                                            (click)="toggleTemperatureDevice(device.device_id); $event.stopPropagation()"
-                                        >
-                                            {{ temperatureDeviceTitle(device) }}
-                                        </mat-checkbox>
+                                        {{ $safeNavigationMigration(filesystemStatusForHost(hostId)?.status) | titlecase }}
+                                    </div>
+                                </div>
+
+                                @if (filesystemStatusForHost(hostId)?.status === 'unavailable') {
+                                    <div class="text-sm text-hint">
+                                        {{ filesystemStatusForHost(hostId)?.reason || 'Collector cannot inspect host mounts for this host.' }}
+                                    </div>
+                                } @else if (filesystemsForHost(hostId).length === 0) {
+                                    <div class="text-sm text-hint">No eligible filesystems were reported for this host.</div>
+                                } @else {
+                                    <div class="flex flex-wrap -mx-3">
+                                        @for (filesystem of filesystemsForHost(hostId); track filesystem.mount_point) {
+                                            <div class="flex gt-sm:w-1/2 w-full p-3">
+                                                <div class="w-full border rounded p-4">
+                                                    <div class="flex items-start justify-between">
+                                                        <div>
+                                                            <div class="font-semibold text-base">{{ filesystem.mount_point }}</div>
+                                                            <div class="text-sm text-hint">{{ filesystem.source_device }} · {{ filesystem.filesystem_type }}</div>
+                                                        </div>
+                                                        <div class="text-right">
+                                                            <div class="font-semibold text-lg">
+                                                                {{ filesystem.available_bytes | fileSize: $safeNavigationMigration(config?.file_size_si_units) }}
+                                                            </div>
+                                                            <div class="text-sm text-hint">free</div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="mt-4">
+                                                        <div class="flex justify-between text-sm mb-1">
+                                                            <span>{{ filesystem.used_percent | number: '1.0-1' }}% used</span>
+                                                            <span>{{ filesystem.total_bytes | fileSize: $safeNavigationMigration(config?.file_size_si_units) }} total</span>
+                                                        </div>
+                                                        <div class="h-2 w-full bg-gray-200 rounded overflow-hidden">
+                                                            <div class="h-full" [ngClass]="filesystemUsageClass(filesystem)" [style.width.%]="filesystem.used_percent"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                <!-- Drive Temperatures -->
+                <div class="flex flex-auto w-full min-w-80 h-90 min-h-0 p-4">
+                    <div class="temperature-card flex flex-col flex-auto min-h-0 bg-card shadow-md rounded overflow-visible">
+                        <div class="flex flex-col flex-none p-6 pr-4 pb-4">
+                            <div class="flex items-center justify-between">
+                                <div class="flex flex-col">
+                                    <div class="font-bold text-md text-secondary uppercase tracking-wider mr-4">Temperature</div>
+                                    <div class="text-sm text-hint font-medium">Temperature history for each device</div>
+                                </div>
+
+                                <div class="flex items-center">
+                                    <button class="h-8 min-h-8 px-3" mat-stroked-button [matMenuTriggerFor]="tempRangeMenu">
+                                        <span class="font-medium text-sm capitalize">
+                                            {{ tempDurationKey }}
+                                        </span>
+                                        <mat-icon class="icon-size-4 ml-1" [svgIcon]="'expand_more'"></mat-icon>
                                     </button>
-                                    }
-                                </mat-menu>
+
+                                    <mat-menu #tempRangeMenu="matMenu">
+                                        <button mat-menu-item (click)="changeSummaryTempDuration('forever')">forever</button>
+                                        <button mat-menu-item (click)="changeSummaryTempDuration('year')">year</button>
+                                        <button mat-menu-item (click)="changeSummaryTempDuration('month')">month</button>
+                                        <button mat-menu-item (click)="changeSummaryTempDuration('week')">week</button>
+                                        <button mat-menu-item (click)="changeSummaryTempDuration('day')">day</button>
+                                    </mat-menu>
+
+                                    <button class="h-8 min-h-8 px-3 ml-2" mat-stroked-button [matMenuTriggerFor]="driveFilterMenu">
+                                        <mat-icon class="icon-size-4" [svgIcon]="'filter_list'"></mat-icon>
+                                        <span class="font-medium text-sm ml-1">Drives ({{ temperatureSelection.ids.length }}/{{ temperatureDevices.length }})</span>
+                                        <mat-icon class="icon-size-4 ml-1" [svgIcon]="'expand_more'"></mat-icon>
+                                    </button>
+
+                                    <mat-menu #driveFilterMenu="matMenu">
+                                        <div class="px-3 py-2" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                                            <input matInput type="search" placeholder="Search host, drive, model, or serial" [(ngModel)]="temperatureDeviceSearch" />
+                                        </div>
+                                        <mat-divider></mat-divider>
+                                        @for (device of filteredTemperatureDevices(); track device.device_id) {
+                                            <button
+                                                mat-menu-item
+                                                [disabled]="temperatureSelectionDisabled(device.device_id)"
+                                                (click)="toggleTemperatureDevice(device.device_id); $event.stopPropagation()"
+                                            >
+                                                <mat-checkbox
+                                                    [checked]="isTemperatureDeviceSelected(device.device_id)"
+                                                    [disabled]="temperatureSelectionDisabled(device.device_id)"
+                                                    (click)="toggleTemperatureDevice(device.device_id); $event.stopPropagation()"
+                                                >
+                                                    {{ temperatureDeviceTitle(device) }}
+                                                </mat-checkbox>
+                                            </button>
+                                        }
+                                    </mat-menu>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="flex flex-col flex-auto min-h-0 temp-chart-wrapper">
-                        @if (temperatureSelection.ids.length === 0) {
-                        <div class="flex flex-auto items-center justify-center text-secondary p-8">Select up to 20 drives to load temperature history.</div>
-                        } @else if (temperatureOptions) {
-                        <apx-chart
-                            #tempChart
-                            class="flex-auto w-full min-h-0"
-                            [chart]="temperatureOptions.chart"
-                            [colors]="temperatureOptions.colors"
-                            [dataLabels]="temperatureOptions.dataLabels"
-                            [fill]="temperatureOptions.fill"
-                            [legend]="temperatureOptions.legend"
-                            [markers]="temperatureOptions.markers"
-                            [series]="temperatureOptions.series"
-                            [stroke]="temperatureOptions.stroke"
-                            [tooltip]="temperatureOptions.tooltip"
-                            [xaxis]="temperatureOptions.xaxis"
-                            [yaxis]="temperatureOptions.yaxis"
-                            [grid]="temperatureOptions.grid"
-                        >
-                        </apx-chart>
-                        }
+                        <div class="flex flex-col flex-auto min-h-0 temp-chart-wrapper">
+                            @if (temperatureSelection.ids.length === 0) {
+                                <div class="flex flex-auto items-center justify-center text-secondary p-8">Select up to 20 drives to load temperature history.</div>
+                            } @else if (temperatureOptions) {
+                                <apx-chart
+                                    #tempChart
+                                    class="flex-auto w-full min-h-0"
+                                    [chart]="temperatureOptions.chart"
+                                    [colors]="temperatureOptions.colors"
+                                    [dataLabels]="temperatureOptions.dataLabels"
+                                    [fill]="temperatureOptions.fill"
+                                    [legend]="temperatureOptions.legend"
+                                    [markers]="temperatureOptions.markers"
+                                    [series]="temperatureOptions.series"
+                                    [stroke]="temperatureOptions.stroke"
+                                    [tooltip]="temperatureOptions.tooltip"
+                                    [xaxis]="temperatureOptions.xaxis"
+                                    [yaxis]="temperatureOptions.yaxis"
+                                    [grid]="temperatureOptions.grid"
+                                >
+                                </apx-chart>
+                            }
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 } @else {
-<div class="dashboard-placeholder content-layout fullwidth-basic-content-scroll">
-    <img class="image" src="assets/images/dashboard-placeholder.png" />
+    <div class="dashboard-placeholder content-layout fullwidth-basic-content-scroll">
+        <img class="image" src="assets/images/dashboard-placeholder.png" />
 
-    <h1>No Devices Detected!</h1>
+        <h1>No Devices Detected!</h1>
 
-    <p style="max-width: 700px">
-        Scrutiny includes a Collector agent that you must run on all of your systems. The Collector is responsible for detecting connected storage devices and collecting S.M.A.R.T
-        data on a configurable schedule.
-    </p>
+        <p style="max-width: 700px">
+            Scrutiny includes a Collector agent that you must run on all of your systems. The Collector is responsible for detecting connected storage devices and collecting
+            S.M.A.R.T data on a configurable schedule.
+        </p>
 
-    <p>
-        <br />
-        You can trigger the Collector manually by running the following command, then refreshing this page:
-    </p>
+        <p>
+            <br />
+            You can trigger the Collector manually by running the following command, then refreshing this page:
+        </p>
 
-    <code>scrutiny-collector-metrics run</code>
-</div>
+        <code>scrutiny-collector-metrics run</code>
+    </div>
 }

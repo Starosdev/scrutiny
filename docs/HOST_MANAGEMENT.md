@@ -6,9 +6,11 @@ The host page does not include ZFS pools, MDADM arrays, Btrfs filesystems, files
 
 ## SMART dashboard navigation
 
-The SMART dashboard pages by host instead of by device. All SMART devices assigned to one host remain together on the same page. Dashboard Settings provides 5, 10, 25, and 50 hosts-per-page options; the default is 10.
+The SMART dashboard keeps all devices from each host on the same page. It shows host search and page controls when the current view has more than one SMART host group. Active and archived views count groups separately. Devices without a host ID share one group.
 
-Use **Search hosts** on the SMART dashboard to filter host IDs across the full active or archived result set. Search is case-insensitive and runs before pagination.
+Use **Search hosts** to filter host IDs across all pages. Search is case-insensitive. The search field and **Clear** remain available even when no hosts match.
+
+Dashboard Settings shows **Hosts Per Page** when there are multiple active SMART host groups. Choose 5, 10, 25, or 50 hosts per page. The default is 10. Scrutiny keeps your selection when the field is hidden.
 
 Archiving, unarchiving, or deleting a device reloads the current page. If that page no longer exists, Scrutiny loads the last valid page. MDADM arrays remain on the dedicated MDADM page.
 

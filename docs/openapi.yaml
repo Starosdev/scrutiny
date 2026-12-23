@@ -897,6 +897,7 @@ paths:
     post:
       tags: [Settings]
       summary: Save application settings
+      description: Settings that are missing from the request keep their saved values.
       requestBody:
         required: true
         content:
@@ -2491,13 +2492,13 @@ components:
               minimum: 1
               maximum: 150
               default: 55
-              description: Inclusive Celsius threshold; defaults to 55 when omitted. Range is validated even when temperature notifications are disabled; explicit zero is rejected.
+              description: Inclusive Celsius threshold; keeps the saved value when omitted. Range is validated even when temperature notifications are disabled; explicit zero is rejected.
             temperature_duration_minutes:
               type: integer
               minimum: 0
               maximum: 153722867
               default: 30
-              description: Sustained hot duration in whole minutes; defaults to 30 when omitted. Explicit 0 alerts on the first hot reading. Range is validated even when notifications are disabled. Restart history seeding is limited to 24 hours.
+              description: Sustained hot duration in whole minutes; keeps the saved value when omitted. Explicit 0 alerts on the first hot reading. Range is validated even when notifications are disabled. Restart history seeding is limited to 24 hours.
             filesystem_usage_threshold_percent:
               type: integer
               minimum: 0
@@ -2556,6 +2557,17 @@ components:
               type: string
             report_pdf_enabled:
               type: boolean
+    UptimeKumaConfig:
+      type: object
+      description: Uptime Kuma values from the configuration file or environment. They take precedence over the saved settings.
+      properties:
+        enabled:
+          type: boolean
+          nullable: true
+          description: Null when the configuration does not set it.
+        push_url_set:
+          type: boolean
+          description: True when the configuration sets the push URL. The URL itself is not returned.
     SettingsResponse:
       type: object
       properties:
@@ -2569,6 +2581,8 @@ components:
           type: boolean
         zfs_pool_modifications_allowed:
           type: boolean
+        uptime_kuma_config:
+          $ref: "#/components/schemas/UptimeKumaConfig"
     SaveSettingsResponse:
       type: object
       properties:
@@ -2582,6 +2596,8 @@ components:
           type: boolean
         zfs_pool_modifications_allowed:
           type: boolean
+        uptime_kuma_config:
+          $ref: "#/components/schemas/UptimeKumaConfig"
     AttributeOverride:
       type: object
       properties:
@@ -3480,7 +3496,7 @@ components:
               $ref: "#/components/schemas/PaginationMetadata"
     PaginationMetadata:
       type: object
-      required: [page, page_size, total_items, total_pages, attention_count]
+      required: [page, page_size, total_items, unfiltered_host_count, total_pages, attention_count]
       properties:
         page:
           type: integer
@@ -3491,6 +3507,10 @@ components:
         total_items:
           type: integer
           minimum: 0
+        unfiltered_host_count:
+          type: integer
+          minimum: 0
+          description: Distinct SMART host groups in the selected active or archived view before host search and pagination. Devices without a host ID share one group.
         total_pages:
           type: integer
           minimum: 0

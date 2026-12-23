@@ -209,6 +209,22 @@ var ScsiMetadata = map[string]ScsiAttributeMetadata{
 		Critical:    false,
 		Description: "Cumulative amount of data processed by verify commands, taken from the SCSI Verify Error Counter log page's \"gigabytes processed\" field. It typically covers only host-issued verify commands, so a drive can report 0 here while its verify error counters still move, and VERIFY is rare in normal use. It is reported at ~1 GB granularity and is not part of host workload (read/write) totals.",
 	},
+	"number_of_read_commands": {
+		ID:          "number_of_read_commands",
+		DisplayName: "Read Commands",
+		Description: "Cumulative number of read commands reported by the drive. Each command can transfer multiple logical blocks.",
+	},
+	"number_of_write_commands": {
+		ID:          "number_of_write_commands",
+		DisplayName: "Write Commands",
+		Description: "Cumulative number of write commands reported by the drive. Each command can transfer multiple logical blocks.",
+	},
+	"idle_time_seconds": {
+		ID:                 "idle_time_seconds",
+		DisplayName:        "Idle Time (seconds)",
+		TransformValueUnit: "s",
+		Description:        "Cumulative time the drive spent with no commands to process, in whole seconds. Scrutiny uses the interval length reported by the drive.",
+	},
 	"background_scans_performed": {
 		ID:          "background_scans_performed",
 		DisplayName: "Background Scans Performed",

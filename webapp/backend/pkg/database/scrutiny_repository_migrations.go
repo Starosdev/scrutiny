@@ -1253,6 +1253,37 @@ func migrateFilesystemUsageThresholdSetting(tx *gorm.DB) error {
 	return tx.Where("setting_key_name = ?", entry.SettingKeyName).FirstOrCreate(&entry).Error
 }
 
+// migrateMissingSettings seeds the settings that shipped without a row.
+// SaveSettings only updates existing rows, so changes to them were lost on restart.
+func migrateMissingSettings(tx *gorm.DB) error {
+	entries := []models.SettingEntry{
+		{
+			SettingKeyName:        "time_format",
+			SettingKeyDescription: "Time format (12 | 24)",
+			SettingDataType:       "string",
+			SettingValueString:    "24",
+		},
+		{
+			SettingKeyName:        "metrics.notify_on_replacement_risk",
+			SettingKeyDescription: "Notify when a drive reaches the replacement risk category (true | false)",
+			SettingDataType:       "bool",
+			SettingValueBool:      false,
+		},
+		{
+			SettingKeyName:        "metrics.replacement_risk_notify_category",
+			SettingKeyDescription: "Lowest replacement risk category that triggers a notification",
+			SettingDataType:       "string",
+			SettingValueString:    "replace_soon",
+		},
+	}
+	for i := range entries {
+		if err := tx.Where("setting_key_name = ?", entries[i].SettingKeyName).FirstOrCreate(&entries[i]).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // schemaMigrations is the full relational migration history, in order.
 func (sr *scrutinyRepository) schemaMigrations(ctx context.Context) []*gormigrate.Migration {
 	return []*gormigrate.Migration{
@@ -1744,6 +1775,7 @@ func (sr *scrutinyRepository) schemaMigrations(ctx context.Context) []*gormigrat
 		{ID: "m20261013000001", Migrate: m20261013000001.Migrate},                // add devices.auto_archived (#965)
 		{ID: "m20261027000000", Migrate: m20261027000000.Migrate},                // add filesystem_devices table (#470)
 		{ID: "m20261105000000", Migrate: migrateFilesystemUsageThresholdSetting}, // seed the Btrfs/ZFS usage alert threshold (#1132)
+		{ID: "m20261222000000", Migrate: migrateMissingSettings},                 // seed time format and replacement risk settings (#1220)
 	}
 }
 

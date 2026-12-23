@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
     AppConfig,
@@ -13,6 +13,7 @@ import {
     AttributeOverride,
     DashboardDisplay,
     DashboardSort,
+    normalizeDashboardSort,
     MetricsNotifyLevel,
     MetricsStatusFilterAttributes,
     MetricsStatusThreshold,
@@ -95,6 +96,7 @@ export class DashboardSettingsComponent implements OnInit {
     private readonly _configService = inject(ScrutinyConfigService);
     private readonly _overrideService = inject(AttributeOverrideService);
     private readonly _dashboardService = inject(DashboardService);
+    private readonly _changeDetectorRef = inject(ChangeDetectorRef);
     private readonly _notifyUrlService = inject(NotifyUrlService);
     private readonly _httpClient = inject(HttpClient);
 
@@ -103,6 +105,7 @@ export class DashboardSettingsComponent implements OnInit {
     dashboardColumns: DashboardColumns;
     dashboardDensity: DashboardDensity;
     dashboardHostPageSize: DashboardHostPageSize;
+    hasMultipleActiveHosts = false;
     temperatureUnit: string;
     fileSizeSIUnits: boolean;
     poweredOnHoursUnit: string;
@@ -210,6 +213,7 @@ export class DashboardSettingsComponent implements OnInit {
     heartbeatIntervalHours: number;
 
     // Uptime Kuma settings
+    uptimeKumaConfig: AppConfig['uptime_kuma_config'];
     uptimeKumaEnabled: boolean;
     uptimeKumaPushURL: string;
     uptimeKumaIntervalSeconds: number;
@@ -299,7 +303,7 @@ export class DashboardSettingsComponent implements OnInit {
         this._configService.config$.pipe(takeUntil(this._unsubscribeAll)).subscribe((config: AppConfig) => {
             // Store the config
             this.dashboardDisplay = config.dashboard_display;
-            this.dashboardSort = config.dashboard_sort;
+            this.dashboardSort = normalizeDashboardSort(config.dashboard_sort);
             this.dashboardColumns = config.dashboard_columns;
             this.dashboardDensity = config.dashboard_density;
             this.dashboardHostPageSize = config.dashboard_host_page_size ?? 10;
@@ -344,6 +348,7 @@ export class DashboardSettingsComponent implements OnInit {
             this.heartbeatIntervalHours = config.metrics.heartbeat_interval_hours ?? 24;
 
             // Uptime Kuma settings
+            this.uptimeKumaConfig = config.uptime_kuma_config;
             this.uptimeKumaEnabled = config.metrics.uptime_kuma_enabled ?? false;
             this.uptimeKumaPushURL = config.metrics.uptime_kuma_push_url ?? '';
             this.uptimeKumaIntervalSeconds = config.metrics.uptime_kuma_interval_seconds ?? 60;
@@ -392,6 +397,8 @@ export class DashboardSettingsComponent implements OnInit {
             .pipe(takeUntil(this._unsubscribeAll))
             .subscribe((summary) => {
                 this.overrideDevices = Object.values(summary).map((entry) => entry.device);
+                this.hasMultipleActiveHosts = new Set(this.overrideDevices.filter((device) => !device.archived).map((device) => device.host_id)).size > 1;
+                this._changeDetectorRef.markForCheck();
             });
     }
 

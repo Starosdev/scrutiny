@@ -6,12 +6,8 @@ import test from 'node:test';
 const script = new URL('./audit-release-tooling.mjs', import.meta.url).href;
 const bundled = 'node_modules/npm/node_modules/';
 const advisories = [
-  ['ip-address', 'GHSA-rxp7-6hxx-x8q5'],
-  ['undici', 'GHSA-4qv8-2p9j-2685'],
-  ['undici', 'GHSA-xjj6-f33q-929c'],
-  ['undici', 'GHSA-2m5v-pch6-74hx'],
-  ['undici', 'GHSA-qrxm-fqhp-jwvm'],
-  ['undici', 'GHSA-9fm3-97px-rjf6'],
+  ['promzard', 'GHSA-fc4x-77cm-c82f'],
+  ['postcss-selector-parser', 'GHSA-67xj-gfww-g738'],
   ['glob', 'GHSA-3g3m-2fjr-6pw4'],
   ['minimatch', 'GHSA-g3hv-75wg-m249'],
   ['glob', 'GHSA-qxr8-q827-836c'],
@@ -84,7 +80,7 @@ for (const [name, id] of advisories) {
 }
 
 test('bundled exceptions expire without extending the deadline', () => {
-  const result = audit('undici', advisories[1][1], [`${bundled}undici`], '2027-01-16');
+  const result = audit('promzard', advisories[0][1], [`${bundled}promzard`], '2027-01-16');
   assert.equal(result.status, 1);
   assert.match(result.stderr, /allowlist expired on 2027-01-15/);
 });

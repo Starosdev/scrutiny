@@ -1,12 +1,18 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
+	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func TestBuildPushMessage_AllHealthy(t *testing.T) {
@@ -87,4 +93,40 @@ func TestBuildPushMessage_AllArchivedOrMuted(t *testing.T) {
 
 	require.Equal(t, "up", status)
 	require.Equal(t, "No monitored drives found", msg)
+}
+
+func TestUptimeKumaEnabledConfigOverridesSavedSetting(t *testing.T) {
+	for _, tc := range []struct {
+		name, env   string
+		saved, push bool
+	}{
+		{"not set, saved off", "", false, false},
+		{"not set, saved on", "", true, true},
+		{"on, saved off", "true", false, true},
+		{"off, saved on", "false", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pushed := false
+			server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { pushed = true }))
+			defer server.Close()
+			t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_ENABLED", tc.env)
+			t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL", server.URL)
+			appConfig, err := config.Create()
+			require.NoError(t, err)
+
+			settings := &models.Settings{}
+			settings.Metrics.UptimeKumaEnabled = tc.saved
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(settings, nil)
+			if tc.push {
+				repo.EXPECT().GetDevices(gomock.Any()).Return(nil, nil)
+			}
+
+			monitor := NewUptimeKumaMonitor(&AppEngine{Config: appConfig, Logger: logrus.WithField("test", t.Name())})
+			monitor.deviceRepo = repo
+			monitor.checkAndPush()
+
+			require.Equal(t, tc.push, pushed)
+		})
+	}
 }

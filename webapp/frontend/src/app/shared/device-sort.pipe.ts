@@ -1,5 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { MetricsStatusThreshold } from 'app/core/config/app.config';
+import { DashboardSort, MetricsStatusThreshold, normalizeDashboardSort } from 'app/core/config/app.config';
 import { DeviceTitlePipe } from 'app/shared/device-title.pipe';
 
 @Pipe({ name: 'deviceSort' })
@@ -67,13 +67,7 @@ export class DeviceSortPipe implements PipeTransform {
         dashboardDisplay = 'name',
         statusThreshold: MetricsStatusThreshold = MetricsStatusThreshold.Both
     ): Array<unknown> {
-        // Map legacy values to new format for backward compatibility
-        const legacyMap: Record<string, string> = {
-            status: 'status_desc',
-            title: 'title_asc',
-            age: 'age_asc',
-        };
-        const normalizedSort = legacyMap[sortBy] || sortBy;
+        const normalizedSort = normalizeDashboardSort(sortBy as DashboardSort);
 
         // Parse sort field and direction
         const isDesc = normalizedSort.endsWith('_desc');
