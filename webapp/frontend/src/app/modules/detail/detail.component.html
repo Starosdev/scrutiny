@@ -1138,11 +1138,11 @@
                         <!-- Charts (only show when 2+ samples exist and data is non-zero) -->
                         @if (hasEnoughSamplesForCharts) {
                             @if (throughputChartOptions && hasThroughputData) {
-                                <treo-card class="p-6 mb-4">
+                                <treo-card class="flex-col p-6 mb-4">
                                     <div class="font-semibold text-lg mb-4">Sequential Throughput</div>
                                     <div class="h-64">
                                         <apx-chart
-                                            class="flex-auto w-full h-full"
+                                            class="block w-full h-full"
                                             [chart]="throughputChartOptions.chart"
                                             [colors]="throughputChartOptions.colors"
                                             [fill]="throughputChartOptions.fill"
@@ -1159,11 +1159,11 @@
                                 </treo-card>
                             }
                             @if (iopsChartOptions && hasIopsData) {
-                                <treo-card class="p-6 mb-4">
+                                <treo-card class="flex-col p-6 mb-4">
                                     <div class="font-semibold text-lg mb-4">Random IOPS</div>
                                     <div class="h-64">
                                         <apx-chart
-                                            class="flex-auto w-full h-full"
+                                            class="block w-full h-full"
                                             [chart]="iopsChartOptions.chart"
                                             [colors]="iopsChartOptions.colors"
                                             [fill]="iopsChartOptions.fill"
@@ -1180,11 +1180,11 @@
                                 </treo-card>
                             }
                             @if (latencyChartOptions && hasLatencyData) {
-                                <treo-card class="p-6">
+                                <treo-card class="flex-col p-6">
                                     <div class="font-semibold text-lg mb-4">Read Latency</div>
                                     <div class="h-64">
                                         <apx-chart
-                                            class="flex-auto w-full h-full"
+                                            class="block w-full h-full"
                                             [chart]="latencyChartOptions.chart"
                                             [colors]="latencyChartOptions.colors"
                                             [fill]="latencyChartOptions.fill"
