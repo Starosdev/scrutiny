@@ -1060,7 +1060,9 @@ describe('DetailComponent', () => {
                 expect(component.getAttributeValue(attr)).withContext(mode).toBe(0);
             }
             component.displayMode = 'scrutiny';
-            expect(component.getAttributeValue({ ...attr, transformed_value: undefined })).toBe(100);
+            // Samples stored before an ID was converted also carry 0, but with a raw value.
+            component.metadata[9] = { ...generic, display_name: 'Power-On Hours', display_type: 'transformed' };
+            expect(component.getAttributeValue({ ...attr, attribute_id: 9, name: 'Power_On_Hours', raw_value: 41579 })).toBe(100);
         });
 
         it('keeps transformed values outside Raw and handles device statistics and other protocols', () => {

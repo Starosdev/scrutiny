@@ -458,7 +458,9 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         // The conversion is chosen by ID, so it does not apply when the drive reports a different counter there.
         const isTransformed = attributeMetadata?.display_type === 'transformed';
         const isOtherCounter = isTransformed && !!this.ataNameOverride(attributeData);
-        if (isTransformed && !isOtherCounter && attributeData.transformed_value != null) {
+        // Samples stored before the conversion existed carry 0 with a nonzero raw value.
+        const isConverted = attributeData.transformed_value || (attributeData.transformed_value === 0 && attributeData.raw_value === 0);
+        if (isTransformed && !isOtherCounter && isConverted) {
             return attributeData.transformed_value;
         }
 
