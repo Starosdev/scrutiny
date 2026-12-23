@@ -1444,6 +1444,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.throughputChartOptions = {
             chart: baseChart,
+            dataLabels: { enabled: false },
             colors: ['#667eea', '#e66a7a'],
             fill: { colors: ['#b2bef4', '#f4b2ba'], opacity: 0.5, type: 'gradient' },
             series: [
@@ -1499,6 +1500,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.iopsChartOptions = {
             chart: baseChart,
+            dataLabels: { enabled: false },
             colors: iopsColors,
             fill: { colors: iopsFillColors, opacity: 0.5, type: 'gradient' },
             series: iopsSeries,
@@ -1537,6 +1539,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.latencyChartOptions = {
             chart: baseChart,
+            dataLabels: { enabled: false },
             colors: ['#667eea', '#e6a23c', '#e66a7a'],
             fill: { colors: ['#b2bef4', '#f4dbb2', '#f4b2ba'], opacity: 0.5, type: 'gradient' },
             series: [

@@ -76,6 +76,7 @@
                 <div class="flex-auto h-80">
                     @if (chartOptions && history?.length > 0) {
                     <apx-chart
+                        class="block w-full h-full"
                         [chart]="chartOptions.chart"
                         [colors]="chartOptions.colors"
                         [series]="chartOptions.series"
