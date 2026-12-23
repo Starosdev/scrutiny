@@ -133,7 +133,7 @@ devices:
 # Emulated disks (QEMU HARDDISK, VBOX HARDDISK, Virtual Disk, Msft Virtual Disk) return no
 # SMART data and are skipped by default (case-insensitive), unless the device is named in the
 # 'devices' section or in allow_listed_devices. Set to false to register them anyway.
-#exclude_virtual_disks: true
+exclude_virtual_disks: true
 
 # Valid log levels (case-insensitive, highest to lowest severity):
 #   PANIC, FATAL, ERROR, WARN, INFO (default), DEBUG, TRACE
@@ -143,19 +143,20 @@ devices:
 #  file: '' #absolute or relative paths allowed, eg. web.log
 #  level: INFO
 #
-#api:
-#  endpoint: 'http://localhost:8080'
+api:
+  endpoint: 'http://localhost:8080'
 #  endpoint: 'http://localhost:8080/custombasepath'
 # if you need to use a custom base path (for a reverse proxy), you can add a suffix to the endpoint.
 #  See docs/TROUBLESHOOTING_REVERSE_PROXY.md for more info,
-#  timeout: 60 # HTTP timeout in seconds for API requests (default: 60)
+  timeout: 60 # HTTP timeout in seconds for API requests (default: 60)
 #  token: ''   # API token for authenticating with the Scrutiny server.
-               # Required when web.auth.enabled is true on the server.
-               # Must match the web.auth.token value in scrutiny.yaml.
+               # For a separate collector, use a named collector token or the server token.
+               # Omnibus uses SCRUTINY_WEB_AUTH_TOKEN or the generated .auth-token by default.
                # Environment variable: COLLECTOR_API_TOKEN
 
 # example to show how to override the smartctl command args globally
-#commands:
+commands:
+#  performance_fio_bin: 'fio'  # Path to fio binary
 #  metrics_smartctl_bin: 'smartctl' # change to provide custom `smartctl` binary path, eg. `/usr/sbin/smartctl`
 #  metrics_scan_args: '--scan --json' # used to detect devices
 #  metrics_info_args: '--info --json' # used to determine device unique ID & register device with Scrutiny
@@ -165,7 +166,7 @@ devices:
 #                                      # A drive in standby is skipped (logged at INFO, no collector
 #                                      # error or notification) and keeps its last collected data.
 #  metrics_smartctl_wait: 0 # time in seconds each worker waits after finishing a disk (see metrics_parallelism)
-#  metrics_parallelism: 1 # number of disks whose SMART data is collected at the same time. The default of 1
+  metrics_parallelism: 1 # number of disks whose SMART data is collected at the same time. The default of 1
 #                         # collects one disk after another. Raise it for hosts with many slow drives; some
 #                         # USB bridges and RAID controllers fail when queried concurrently. Environment
 #                         # variable: COLLECTOR_COMMANDS_METRICS_PARALLELISM
@@ -202,8 +203,6 @@ devices:
 #  mount_points:              # Mount point per device, required for write tests in containers.
 #    sda: '/mnt/data'         # Key: device name or WWN. See docs/TROUBLESHOOTING_PERFORMANCE_COLLECTOR.md
 
-#commands:
-#  performance_fio_bin: 'fio'  # Path to fio binary
 
 ########################################################################################################################
 # MDADM RAID Monitoring (collector-mdadm binary)

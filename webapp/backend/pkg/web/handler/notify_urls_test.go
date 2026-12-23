@@ -66,6 +66,34 @@ func TestGetNotifyUrls_IncludesHeartbeatEnabled(t *testing.T) {
 	require.False(t, resp.Data[0].HeartbeatEnabled)
 }
 
+func TestGetNotifyUrls_FlagsOnlySkippedDatabaseTargets(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := mock_database.NewMockDeviceRepo(ctrl)
+	cfg := mock_config.NewMockInterface(ctrl)
+	cfg.EXPECT().GetStringSlice("notify.urls").Return([]string{"script:///configured"})
+	repo.EXPECT().GetNotifyUrls(gomock.Any()).Return([]models.NotifyUrl{
+		{ID: 1, URL: "script:///private-path", Source: "ui", HeartbeatEnabled: true},
+		{ID: 2, URL: "apprise+ -c private-path", Source: "ui"},
+		{ID: 3, URL: "apprise+mailto://test@example.org", Source: "ui"},
+	}, nil)
+
+	w := httptest.NewRecorder()
+	setupNotifyUrlsRouter(t, repo, cfg).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/settings/notify-urls", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	var response struct {
+		Data []map[string]any
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
+	require.Len(t, response.Data, 4)
+	require.NotContains(t, response.Data[0], "skip_reason")
+	require.Contains(t, response.Data[1]["skip_reason"], "notify.urls")
+	require.Contains(t, response.Data[2]["skip_reason"], "Apprise")
+	for _, row := range response.Data[1:3] {
+		require.NotContains(t, row["skip_reason"], "private-path")
+	}
+	require.NotContains(t, response.Data[3], "skip_reason")
+}
+
 func TestSaveNotifyUrl_PersistsHeartbeatEnabled(t *testing.T) {
 	mockCtrl := gomock.NewController(t)
 	t.Cleanup(mockCtrl.Finish)

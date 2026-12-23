@@ -2652,6 +2652,12 @@ components:
           type: string
         source:
           type: string
+        heartbeat_enabled:
+          type: boolean
+          description: Saved heartbeat preference. Skipped targets receive no heartbeats.
+        skip_reason:
+          type: string
+          description: Present only for a stored target that Scrutiny skips. Explains how to restore delivery.
       required: [url, source]
     GenerateReportResponse:
       type: object

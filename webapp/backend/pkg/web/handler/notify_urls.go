@@ -21,6 +21,7 @@ const errInvalidIDFormat = "Invalid ID format"
 const errScriptUrlConfigOnly = "script:// notification URLs cannot be added through the UI or API. Configure script targets in the notify.urls setting of scrutiny.yaml."
 
 type notifyUrlResponse struct {
+	SkipReason       string `json:"skip_reason,omitempty"`
 	URL              string `json:"url"`
 	Label            string `json:"label,omitempty"`
 	Source           string `json:"source"`
@@ -60,6 +61,7 @@ func GetNotifyUrls(c *gin.Context) {
 			URL:              notify.MaskNotifyUrl(u.URL),
 			Label:            u.Label,
 			Source:           u.Source,
+			SkipReason:       notify.DatabaseURLSkipReason(u.URL),
 			HeartbeatEnabled: u.HeartbeatEnabled,
 		})
 	}

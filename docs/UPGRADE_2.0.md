@@ -1,15 +1,20 @@
 # Upgrading to Scrutiny 2.0
 
-Status: skeleton. Each section names the work package that owns it. Replace each TODO with
-the final behaviour, the exact setting names, and the steps an operator must take before the
-2.0.0 release is announced. The 2.0.0 release commit must carry a real `BREAKING CHANGE:`
-footer for every item below.
+## Before you upgrade
 
-## Opt-out for the whole release: the `:1` image tag
+1. Record the image versions, device mappings and collector schedules that work today.
+2. Check the minimum version below. Stop Scrutiny and take a consistent backup of the
+   configuration, generated secrets, SQL database and InfluxDB data. Verify the backup
+   before you start the new version.
+3. Review authentication and notification channels below. Start the web server before
+   separate collectors. Keep the backup until you have verified new readings.
 
-TODO (WP-F): confirm a `:1` tag is published for every image in `docker/image-matrix.json`
-(see the `{{major}}` patterns in `docker-build.yaml`) before announcing 2.0. Operators who
-cannot adopt 2.0 yet stay on the frozen `:1` tag.
+If you need to stay on 1.x, replace the `latest` tag on `ghcr.io/starosdev/scrutiny`
+with `1`. For a specific image, keep its suffix. The available tags are `1-omnibus`,
+`1-web`, `1-collector`, `1-collector-omnibus`, `1-collector-zfs`, `1-collector-mdadm`,
+`1-collector-btrfs` and `1-collector-performance`. Pin each service before pulling.
+Changing the image tag cannot reverse a database migration. For rollback, stop the new
+services and restore the matching data, configuration and previous images together.
 
 ## Minimum upgrade-from version
 
@@ -47,7 +52,7 @@ Two schema changes run on upgrade:
 
 ## Authentication is enabled by default
 
-`web.auth.enabled` now defaults to `true`. Every API endpoint except `/api/health`, `/api/auth/status`, and `/api/auth/login` requires a Bearer token. Full reference: [AUTH.md](AUTH.md).
+`web.auth.enabled` now defaults to `true`. Protected endpoints require a Bearer token. Health, version, auth status and login stay public. Full reference: [AUTH.md](AUTH.md).
 
 | Deployment | What happens at first start | What you do |
 |---|---|---|
@@ -57,9 +62,9 @@ Two schema changes run on upgrade:
 
 The JWT signing secret is also saved (`/opt/scrutiny/config/.jwt-secret`) when `web.auth.jwt_secret` is empty, so logged-in sessions survive restarts.
 
-To run without authentication, set `SCRUTINY_WEB_AUTH_ENABLED=false` (or `web.auth.enabled: false`). The server logs a warning at every start. Operators who cannot adopt 2.0 yet stay on the frozen `:1` tag.
+To run without authentication, set `SCRUTINY_WEB_AUTH_ENABLED=false` (or `web.auth.enabled: false`). The server logs a warning at every start. Operators who cannot adopt 2.0 yet stay on the `:1` tag.
 
-If you set your own `SCRUTINY_WEB_AUTH_TOKEN` on an omnibus container, also set `COLLECTOR_API_TOKEN` to the same value.
+If you set your own `SCRUTINY_WEB_AUTH_TOKEN` on an omnibus container, the bundled collectors use it automatically unless you set a separate collector token. For remote collectors you can use a named token with the `collector` scope.
 
 Related changes in the same release:
 
@@ -67,15 +72,22 @@ Related changes in the same release:
 - `web.listen.max_body_bytes` (new, default 16 MiB): larger request bodies get HTTP 413.
 - `web.secrets.dir` (new, default `/opt/scrutiny/config`): where generated secrets are saved.
 
-## `script://` notification URLs are config-file only
+## Check inactive notification channels
+
+Open **Settings > Notification Channels**. Inactive database entries show **Delivery disabled**
+and a reason. The list API includes `skip_reason` for those entries. Scrutiny skips them for
+alerts and heartbeats. For an `apprise+` target that starts with a dash after the prefix,
+add and test a valid replacement URL before you remove the old entry.
+
+### Script URLs are config-file only
 
 `script://` notification URLs can no longer be added through the UI or API. `POST /api/settings/notify-urls` returns HTTP 400 for them, and the per-URL test endpoint refuses a stored one. A script URL runs a program on the host, so it is now accepted only from the `notify.urls` setting in `scrutiny.yaml` (or `SCRUTINY_NOTIFY_URLS`).
 
-Script URLs already stored in the database are skipped when notifications are sent. The server logs a warning each time it skips one, and the row is left in place so you can read the value. To keep using a script target:
+Script URLs already stored in the database are skipped when notifications are sent. The server logs a warning each time it skips one, and keeps the row until you remove it. To keep using a script target:
 
-1. Open Settings, Notification URLs, and note the stored `script://` URL.
+1. Verify the original script path and arguments from a trusted source. The UI can mask parts of the URL.
 2. Add it to `notify.urls` in `scrutiny.yaml`.
-3. Delete the stored entry.
+3. Restart Scrutiny. Verify delivery, then delete the stored entry.
 
 ## Report PDF directory is config-only
 
@@ -124,7 +136,7 @@ Removed:
 - The `report_pdf_path` setting (see above).
 - The startup check that `web.auth.token` is non-empty whenever auth is enabled moved from config validation to server startup, where the omnibus image can generate one. Hub/spoke behavior (refuse to start) is unchanged in effect.
 
-TODO (WP-F): regenerate `example.scrutiny.yaml` and `example.collector.yaml` from `Init()` defaults with a drift test. This package updated the auth, listen, secrets, and reports entries by hand.
+Compare your settings with [example.scrutiny.yaml](../example.scrutiny.yaml) and [example.collector.yaml](../example.collector.yaml). Keep your site-specific values.
 
 ## The web image runs as an unprivileged user
 
@@ -151,8 +163,16 @@ Added, with no breaking change:
 - Routes are now grouped by minimum scope. The master token, session JWTs, and auth-disabled mode behave as before (full access), so no existing client changes. The only way to get a 403 for scope is to use a new named token above its scope.
 - A Go test now fails when a registered route and `docs/openapi.yaml` disagree.
 
-Follow-up outside this change: the settings page needs a token management UI, and the frontend can read the capability flags from `/api/version` instead of copying them from the settings response.
+## Verify collection after upgrade
 
-## Other operator-visible changes
-
-TODO (owning work packages): anything else the 2.0 breaking-change list adds.
+- Check `GET /api/health` and `GET /api/version`. Sign in and confirm your saved settings.
+- After a collection run, check `GET /api/summary` for each expected disk and a fresh
+  reading. Repeat after the next run. If a disk is missing, check device mappings,
+  `exclude` patterns and `exclude_virtual_disks` (default `true`). The collector reads
+  one disk at a time unless you increase `commands.metrics_parallelism`.
+- Check drive details for new warnings. ATA attributes distinguish a current failure
+  (`when_failed: now`) from a past threshold crossing (`past`). For NVMe drives, inspect
+  the reason for each critical warning. A healthy drive needs no test failure.
+- Automatic archiving of silent devices is off by default. Review
+  `web.devices.auto_archive_stale_days` before you enable it.
+- Test your active notification channels and confirm receipt.
