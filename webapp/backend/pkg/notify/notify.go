@@ -873,11 +873,9 @@ func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
 		senderUrl = appendQueryParam(senderUrl, "usehtml=Yes")
 	}
 
-	// Audited with Shoutrrr v0.17.0: router sends time out after 10s. Sender
-	// construction is synchronous; only Matrix initializes over the network,
-	// using up to two HTTP requests with 10s deadlines. Re-audit initialization
-	// and send bounds on dependency upgrades (including the v0.19.0 update).
-	// Do not wrap construction in a timeout goroutine that abandons live work.
+	// Shoutrrr v0.27.0 uses a 10s minimum send budget. Services can request
+	// longer budgets. Matrix logs in during send. Recheck these bounds on
+	// upgrades and keep construction synchronous to avoid abandoned work.
 	sender, err := shoutrrr.CreateSender(senderUrl)
 	if err != nil {
 		n.Logger.Errorf("An error occurred while sending notifications %v: %v", shoutrrrUrl, err)
