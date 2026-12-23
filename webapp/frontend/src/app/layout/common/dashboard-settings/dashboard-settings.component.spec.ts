@@ -7,7 +7,7 @@ import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { AttributeOverrideService } from 'app/core/config/attribute-override.service';
 import { DashboardService } from 'app/modules/dashboard/dashboard.service';
 import { NotifyUrlService } from 'app/core/config/notify-url.service';
-import { AppConfig, appConfig, DEFAULT_TEMPERATURE_THRESHOLD_CELSIUS, DEFAULT_TEMPERATURE_DURATION_MINUTES } from 'app/core/config/app.config';
+import { AppConfig, appConfig, DashboardSort, DEFAULT_TEMPERATURE_THRESHOLD_CELSIUS, DEFAULT_TEMPERATURE_DURATION_MINUTES } from 'app/core/config/app.config';
 
 describe('DashboardSettingsComponent', () => {
     let component: DashboardSettingsComponent;
@@ -53,6 +53,58 @@ describe('DashboardSettingsComponent', () => {
         component.loadOverrideDevices();
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Hosts Per Page');
+    });
+
+    it('shows Uptime Kuma values from the configuration without changing the saved ones', async () => {
+        const metrics = { ...appConfig.metrics, uptime_kuma_enabled: false, uptime_kuma_push_url: 'https://kuma.example.com/api/push/saved' };
+        const field = (label: string): HTMLElement =>
+            Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-form-field')).find((el) => el.querySelector('mat-label')?.textContent.trim() === label);
+        const show = async (config: Partial<AppConfig>): Promise<void> => {
+            configService.config$.next({ ...appConfig, ...config });
+            fixture.changeDetectorRef.markForCheck();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        };
+
+        await show({ metrics, uptime_kuma_config: { enabled: true, push_url_set: true } });
+        expect(field('Uptime Kuma Push Monitor').textContent).toContain('Enabled');
+        expect(field('Uptime Kuma Push Monitor').textContent).toContain('Set by the Scrutiny configuration');
+        expect(field('Uptime Kuma Push Monitor').querySelector('mat-select').getAttribute('aria-disabled')).toBe('true');
+        expect(field('Push URL').querySelector('input').disabled).toBeTrue();
+        expect(field('Push URL').querySelector('input').value).toBe('Set by the Scrutiny configuration');
+        component.saveSettings();
+        expect(configService.config.metrics.uptime_kuma_enabled).toBeFalse();
+        expect(configService.config.metrics.uptime_kuma_push_url).toBe(metrics.uptime_kuma_push_url);
+
+        await show({ metrics: { ...metrics, uptime_kuma_enabled: true }, uptime_kuma_config: { enabled: false, push_url_set: false } });
+        expect(field('Uptime Kuma Push Monitor').textContent).toContain('Disabled');
+        expect(field('Push URL')).toBeUndefined();
+
+        await show({ metrics: { ...metrics, uptime_kuma_enabled: true }, uptime_kuma_config: { enabled: null, push_url_set: false } });
+        expect(field('Uptime Kuma Push Monitor').querySelector('mat-select').getAttribute('aria-disabled')).toBe('false');
+        expect(field('Push URL').querySelector('input').disabled).toBeFalse();
+        expect(field('Push URL').querySelector('input').value).toBe(metrics.uptime_kuma_push_url);
+    });
+
+    it('shows the active sort for saved values without a direction', async () => {
+        const labels: Array<[DashboardSort, string]> = [
+            ['status', 'Status (Failed First)'],
+            ['title', 'Title (A-Z)'],
+            ['age', 'Age (Newest First)'],
+            ['capacity_desc', 'Capacity (Largest First)'],
+        ];
+        for (const [dashboard_sort, label] of labels) {
+            configService.config$.next({ ...appConfig, dashboard_sort });
+            fixture.changeDetectorRef.markForCheck();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const field = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-form-field')).find((el) =>
+                el.querySelector('mat-label')?.textContent.includes('Sort By')
+            );
+            expect(field.querySelector('.mat-mdc-select-value').textContent.trim()).toBe(label);
+        }
     });
 
     it('loads defaults and preserves an immediate duration', () => {

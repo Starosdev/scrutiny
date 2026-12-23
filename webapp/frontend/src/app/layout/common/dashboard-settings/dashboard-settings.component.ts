@@ -13,6 +13,7 @@ import {
     AttributeOverride,
     DashboardDisplay,
     DashboardSort,
+    normalizeDashboardSort,
     MetricsNotifyLevel,
     MetricsStatusFilterAttributes,
     MetricsStatusThreshold,
@@ -212,6 +213,7 @@ export class DashboardSettingsComponent implements OnInit {
     heartbeatIntervalHours: number;
 
     // Uptime Kuma settings
+    uptimeKumaConfig: AppConfig['uptime_kuma_config'];
     uptimeKumaEnabled: boolean;
     uptimeKumaPushURL: string;
     uptimeKumaIntervalSeconds: number;
@@ -301,7 +303,7 @@ export class DashboardSettingsComponent implements OnInit {
         this._configService.config$.pipe(takeUntil(this._unsubscribeAll)).subscribe((config: AppConfig) => {
             // Store the config
             this.dashboardDisplay = config.dashboard_display;
-            this.dashboardSort = config.dashboard_sort;
+            this.dashboardSort = normalizeDashboardSort(config.dashboard_sort);
             this.dashboardColumns = config.dashboard_columns;
             this.dashboardDensity = config.dashboard_density;
             this.dashboardHostPageSize = config.dashboard_host_page_size ?? 10;
@@ -346,6 +348,7 @@ export class DashboardSettingsComponent implements OnInit {
             this.heartbeatIntervalHours = config.metrics.heartbeat_interval_hours ?? 24;
 
             // Uptime Kuma settings
+            this.uptimeKumaConfig = config.uptime_kuma_config;
             this.uptimeKumaEnabled = config.metrics.uptime_kuma_enabled ?? false;
             this.uptimeKumaPushURL = config.metrics.uptime_kuma_push_url ?? '';
             this.uptimeKumaIntervalSeconds = config.metrics.uptime_kuma_interval_seconds ?? 60;

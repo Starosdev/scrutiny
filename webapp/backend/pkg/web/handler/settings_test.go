@@ -1,8 +1,8 @@
 package handler_test
 
 import (
-	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -42,6 +42,7 @@ func TestSaveSettingsTemperatureValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
 			if tc.status == http.StatusOK {
 				repo.EXPECT().SaveSettings(gomock.Any(), gomock.Any()).Return(nil)
 			}
@@ -70,6 +71,7 @@ func TestSaveSettingsFilesystemUsageThresholdValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
 			if tc.status == http.StatusOK {
 				repo.EXPECT().SaveSettings(gomock.Any(), gomock.Any()).Return(nil)
 			}
@@ -84,22 +86,31 @@ func TestSaveSettingsFilesystemUsageThresholdValidation(t *testing.T) {
 	}
 }
 
-func TestSaveSettingsDefaultsOmittedTemperatureValues(t *testing.T) {
+func TestSaveSettingsKeepsOmittedValues(t *testing.T) {
+	saved := func() *models.Settings {
+		settings := defaultSettings()
+		settings.Theme = "dark"
+		settings.Metrics.UptimeKumaEnabled = true
+		settings.Metrics.TemperatureThresholdCelsius = 60
+		settings.Metrics.TemperatureDurationMinutes = 45
+		settings.Navigation.ShowZFSPools = true
+		return settings
+	}
 	for _, tc := range []struct {
 		name, body string
-		duration   int
+		change     func(*models.Settings)
 	}{
-		{"both omitted", `{"metrics":{"notify_on_temperature":true}}`, models.DefaultTemperatureDurationMinutes},
-		{"explicit immediate", `{"metrics":{"notify_on_temperature":true,"temperature_duration_minutes":0}}`, 0},
-		{"disabled omitted", `{"metrics":{"notify_on_temperature":false}}`, models.DefaultTemperatureDurationMinutes},
+		{"empty object", `{}`, func(*models.Settings) {}},
+		{"one metric", `{"metrics":{"notify_on_temperature":true}}`, func(s *models.Settings) { s.Metrics.NotifyOnTemperature = true }},
+		{"explicit false", `{"navigation":{"show_zfs_pools":false}}`, func(s *models.Settings) { s.Navigation.ShowZFSPools = false }},
+		{"explicit zero", `{"metrics":{"temperature_duration_minutes":0}}`, func(s *models.Settings) { s.Metrics.TemperatureDurationMinutes = 0 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			expected := saved()
+			tc.change(expected)
 			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
-			repo.EXPECT().SaveSettings(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, settings models.Settings) error {
-				require.Equal(t, models.DefaultTemperatureThresholdCelsius, settings.Metrics.TemperatureThresholdCelsius)
-				require.Equal(t, tc.duration, settings.Metrics.TemperatureDurationMinutes)
-				return nil
-			})
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(saved(), nil)
+			repo.EXPECT().SaveSettings(gomock.Any(), *expected).Return(nil)
 			response := httptest.NewRecorder()
 			request := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(tc.body))
 			request.Header.Set("Content-Type", "application/json")
@@ -107,6 +118,23 @@ func TestSaveSettingsDefaultsOmittedTemperatureValues(t *testing.T) {
 			require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 		})
 	}
+}
+
+func TestSaveSettingsStopsWhenSavedSettingsCannotBeLoaded(t *testing.T) {
+	repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(nil, errors.New("database unavailable"))
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"theme":"dark"}`))
+	request.Header.Set("Content-Type", "application/json")
+	setupSettingsRouter(t, repo, false).ServeHTTP(response, request)
+	require.Equal(t, http.StatusInternalServerError, response.Code)
+}
+
+// defaultSettings mirrors LoadSettings, which always applies the defaults.
+func defaultSettings() *models.Settings {
+	settings := &models.Settings{}
+	settings.ApplyDefaults()
+	return settings
 }
 
 // setupSettingsRouter creates a minimal Gin router wired to the settings handlers.
@@ -163,6 +191,7 @@ func TestSaveSettings_PreservesServerCapabilityFlags(t *testing.T) {
 	mockCtrl := gomock.NewController(t)
 	t.Cleanup(mockCtrl.Finish)
 	mockRepo := mock_database.NewMockDeviceRepo(mockCtrl)
+	mockRepo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
 	mockRepo.EXPECT().SaveSettings(gomock.Any(), gomock.Any()).Return(nil)
 
 	router := setupSettingsRouter(t, mockRepo, false)
@@ -190,6 +219,7 @@ func TestSaveSettingsRejectsUnsupportedDashboardPageSize(t *testing.T) {
 	mockCtrl := gomock.NewController(t)
 	t.Cleanup(mockCtrl.Finish)
 	mockRepo := mock_database.NewMockDeviceRepo(mockCtrl)
+	mockRepo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
 	router := setupSettingsRouter(t, mockRepo, true)
 
 	body := strings.NewReader(`{"dashboard_page_size": 10}`)
@@ -206,6 +236,7 @@ func TestSaveSettingsRejectsUnsupportedDashboardHostPageSize(t *testing.T) {
 	mockCtrl := gomock.NewController(t)
 	t.Cleanup(mockCtrl.Finish)
 	mockRepo := mock_database.NewMockDeviceRepo(mockCtrl)
+	mockRepo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
 	router := setupSettingsRouter(t, mockRepo, true)
 
 	body := strings.NewReader(`{"dashboard_host_page_size": 100}`)
@@ -216,4 +247,58 @@ func TestSaveSettingsRejectsUnsupportedDashboardHostPageSize(t *testing.T) {
 
 	require.Equal(t, http.StatusBadRequest, response.Code)
 	require.Contains(t, response.Body.String(), "dashboard_host_page_size")
+}
+
+func TestSettingsResponsesReportUptimeKumaConfiguration(t *testing.T) {
+	for _, tc := range []struct{ name, enabled, url, expected string }{
+		{"not set", "", "", `{"enabled":null,"push_url_set":false}`},
+		{"on with a URL", "true", "https://kuma.example.com/api/push/secret-token", `{"enabled":true,"push_url_set":true}`},
+		{"off", "false", "", `{"enabled":false,"push_url_set":false}`},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			t.Run(tc.name+" "+method, func(t *testing.T) {
+				t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_ENABLED", tc.enabled)
+				t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL", tc.url)
+				repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+				repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+				if method == http.MethodPost {
+					// The configured values must not replace the saved ones.
+					repo.EXPECT().SaveSettings(gomock.Any(), *defaultSettings()).Return(nil)
+				}
+				response := httptest.NewRecorder()
+				request := httptest.NewRequest(method, "/api/settings", strings.NewReader(`{}`))
+				request.Header.Set("Content-Type", "application/json")
+				setupSettingsRouter(t, repo, false).ServeHTTP(response, request)
+
+				require.Equal(t, http.StatusOK, response.Code)
+				require.NotContains(t, response.Body.String(), "secret-token")
+				var body map[string]json.RawMessage
+				require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+				require.JSONEq(t, tc.expected, string(body["uptime_kuma_config"]))
+			})
+		}
+	}
+}
+
+func TestUptimeKumaPushErrorsDoNotExposeConfiguredURL(t *testing.T) {
+	for _, tc := range []struct {
+		name, url string
+		status    int
+	}{
+		{"unreachable", "http://127.0.0.1:1/api/push/secret-token", http.StatusBadGateway},
+		{"invalid", "http://127.0.0.1:port/api/push/secret-token", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL", tc.url)
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+			router := setupSettingsRouter(t, repo, false)
+			router.POST("/api/health/uptime-kuma-test", handler.TestUptimeKumaPush)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/health/uptime-kuma-test", nil))
+
+			require.Equal(t, tc.status, response.Code)
+			require.NotContains(t, response.Body.String(), "secret-token")
+		})
+	}
 }

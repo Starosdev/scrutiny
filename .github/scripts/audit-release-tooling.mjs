@@ -47,29 +47,15 @@ const BUNDLED_NPM_PREFIX = 'node_modules/npm/node_modules/';
 // that package's paths were all bundled, which is wider than any evidence here
 // supports.
 const ALLOWED_ADVISORIES = new Map([
-  // npm bundles ip-address 10.7.2 and undici 6.29.0, unchanged from 11.21.1
-  // through 12.2.1, the latest release as of 2026-10-30. No released npm fixes
-  // them, and the nested copies cannot be overridden: raising the npm override
-  // to ^12.2.1 and regenerating the lockfile reported the same two packages.
-  //
-  // The fix is imminent rather than distant. npm/cli's default branch already
-  // bundles undici 6.29.1 and ip-address 10.7.5, which patch every advisory
-  // here, and npm ships every few weeks. That is why the expiry is December
-  // rather than months out, and why removal needs the npm override in
-  // package.json raised past 11.x once the release lands.
-  //
-  // GHSA-2m5v-pch6-74hx is a TLS certificate validation bypass, not the
-  // denial-of-service class every earlier entry in this list held. The
-  // exception rests entirely on the bundled npm never executing, so the cost of
-  // that argument being wrong is now confidentiality, which argues for the
-  // short expiry above. The configured release plugins do not execute npm.
-  // See docs/DEPENDENCIES.md for the audit and upstream release evidence.
-  ['GHSA-rxp7-6hxx-x8q5', 'ip-address'], // zone parsing
-  ['GHSA-4qv8-2p9j-2685', 'undici'], // EventSource parser
-  ['GHSA-xjj6-f33q-929c', 'undici'], // content encodings
-  ['GHSA-2m5v-pch6-74hx', 'undici'], // TLS certificate validation bypass
-  ['GHSA-qrxm-fqhp-jwvm', 'undici'], // proxy authorization header leak
-  ['GHSA-9fm3-97px-rjf6', 'undici'], // PONG frame memory use
+  // npm bundles promzard 3.0.1 in 11.21.3 and 4.0.0 in 12.2.3, the latest
+  // release as of 2026-12-22. The advisory covers every version up to 4.0.0 and
+  // no patched release exists. promzard only runs for `npm init`, which nothing
+  // in this repository calls, and the bundled npm never executes.
+  ['GHSA-fc4x-77cm-c82f', 'promzard'], // code injection through context property names
+  // npm 11.21.3 and 12.2.3, the latest release as of 2026-12-22, both bundle
+  // postcss-selector-parser 7.1.6. The advisory is patched in 7.1.8, so an npm
+  // release that updates the bundled copy removes the need for this entry.
+  ['GHSA-67xj-gfww-g738', 'postcss-selector-parser'], // quadratic selector parsing
   // npm bundles glob 13.x and minimatch 10.x. Both advisories below are patched
   // only in a major the bundled range cannot reach: glob 14.0.2 and minimatch
   // 11.0.1, both published 2026-10-27. npm 11.21.1 and 12.2.1, the latest

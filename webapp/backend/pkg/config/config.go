@@ -15,6 +15,12 @@ const DB_USER_SETTINGS_SUBKEY = "user"
 // WebZFSAllowPoolModificationsKey controls whether user-facing ZFS pool mutation endpoints are enabled.
 const WebZFSAllowPoolModificationsKey = "web.zfs.allow_pool_modifications"
 
+// WebUptimeKumaEnabledKey overrides the saved Uptime Kuma setting. It has no default, so IsSet reports whether the user set it.
+const WebUptimeKumaEnabledKey = "web.uptime_kuma.enabled"
+
+// WebUptimeKumaPushURLKey overrides the saved Uptime Kuma push URL.
+const WebUptimeKumaPushURLKey = "web.uptime_kuma.push_url"
+
 // WebZFSPoolStaleAfterMinutesKey controls when a ZFS pool host is considered stale.
 const WebZFSPoolStaleAfterMinutesKey = "web.zfs.pool_stale_after_minutes"
 
