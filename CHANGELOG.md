@@ -2,6 +2,21 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [1.82.0](https://github.com/Starosdev/scrutiny/compare/v1.81.0...v1.82.0) (2026-12-23)
+
+### Features
+
+* **uptime-kuma:** enable the push monitor from the configuration ([#1241](https://github.com/Starosdev/scrutiny/issues/1241)) ([3bcfa64](https://github.com/Starosdev/scrutiny/commit/3bcfa648ab2a175ce64a06b8030252a8d4f0168b)), closes [#1233](https://github.com/Starosdev/scrutiny/issues/1233)
+
+### Bug Fixes
+
+* **frontend:** load the new frontend after an upgrade and keep two Crucial SMART labels ([#1240](https://github.com/Starosdev/scrutiny/issues/1240)) ([8375fba](https://github.com/Starosdev/scrutiny/commit/8375fbaf87c1adcefbd82fd967ba35d4901dfa75)), closes [#1238](https://github.com/Starosdev/scrutiny/issues/1238) [#1239](https://github.com/Starosdev/scrutiny/issues/1239)
+* **frontend:** show smartctl names and formatted ATA raw values ([#1218](https://github.com/Starosdev/scrutiny/issues/1218)) ([aee6d2a](https://github.com/Starosdev/scrutiny/commit/aee6d2a0759a2ccbb626262b59ef27c3a26950ba)), closes [#1217](https://github.com/Starosdev/scrutiny/issues/1217)
+* **settings:** keep saved settings when one setting changes ([#1235](https://github.com/Starosdev/scrutiny/issues/1235)) ([15fb870](https://github.com/Starosdev/scrutiny/commit/15fb87086fa5be0447dc9c796d8afb2dc895045a)), closes [#1234](https://github.com/Starosdev/scrutiny/issues/1234) [#351](https://github.com/Starosdev/scrutiny/issues/351)
+* **settings:** keep settings that an API request does not send ([#1237](https://github.com/Starosdev/scrutiny/issues/1237)) ([22a6f27](https://github.com/Starosdev/scrutiny/commit/22a6f27bd9d69229428d57d6329eaad9df59e5d9)), closes [#1236](https://github.com/Starosdev/scrutiny/issues/1236) [#351](https://github.com/Starosdev/scrutiny/issues/351)
+* **settings:** persist time format and replacement risk settings ([#1228](https://github.com/Starosdev/scrutiny/issues/1228)) ([5393b2b](https://github.com/Starosdev/scrutiny/commit/5393b2bd89a46471485287d3f112057799c69d86)), closes [#351](https://github.com/Starosdev/scrutiny/issues/351)
+* **settings:** show the active sort in dashboard settings ([#1231](https://github.com/Starosdev/scrutiny/issues/1231)) ([cd9b968](https://github.com/Starosdev/scrutiny/commit/cd9b9683fd469a422ce4ef4d8700944747225b91)), closes [#1230](https://github.com/Starosdev/scrutiny/issues/1230)
+
 ## [1.81.0](https://github.com/Starosdev/scrutiny/compare/v1.80.8...v1.81.0) (2026-12-13)
 
 ### Features
