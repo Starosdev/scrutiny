@@ -19,6 +19,8 @@ import { LOCALE_ID } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { SmartModel } from 'app/core/models/measurements/smart-model';
 import { SmartAttributeModel } from 'app/core/models/measurements/smart-attribute-model';
+import { PerformanceModel } from 'app/core/models/measurements/performance-model';
+import { waitFor } from 'app/shared/testing/wait-for';
 import { DeviceModel } from 'app/core/models/device-model';
 import { AppConfig, AttributeOverride } from 'app/core/config/app.config';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
@@ -1243,6 +1245,38 @@ describe('DetailComponent', () => {
         it('distinguishes acknowledge from the permanent force_status override', () => {
             expect(component.overrideDescription({ protocol: 'NVMe', attribute_id: 'media_errors', action: 'force_status', status: 'passed' })).toBe('Forced passed');
             expect(component.overrideDescription({ protocol: 'NVMe', attribute_id: 'media_errors', action: 'ignore' })).toBe('Ignored');
+        });
+    });
+
+    describe('performance charts', () => {
+        it('do not print raw values on the points', async () => {
+            const sample = {
+                seq_read_bw_bytes: 3e9,
+                seq_write_bw_bytes: 2e9,
+                rand_read_iops: 4e5,
+                rand_write_iops: 3e5,
+                rand_read_lat_ns_avg: 8e4,
+                rand_read_lat_ns_p95: 12e4,
+                rand_read_lat_ns_p99: 2e5,
+            } as PerformanceModel;
+            const history = ['2026-12-19', '2026-12-20', '2026-12-21'].map((date) => ({ ...sample, date: `${date}T08:00:00Z` }));
+            mockDetailService.getPerformanceData.and.returnValue(of({ success: true, data: { history, baseline: null } }));
+
+            component.ngOnInit();
+            dataSubject.next({
+                data: {
+                    device: { device_id: 'device-1', device_protocol: 'NVMe', smart_display_mode: 'scrutiny' },
+                    smart_results: [],
+                },
+                metadata: {},
+            });
+            fixture.detectChanges();
+            const element: HTMLElement = fixture.nativeElement;
+            const charts = Array.from(element.querySelectorAll('apx-chart'));
+            expect(charts.length).toBe(3);
+            await waitFor(() => charts.every((chart) => chart.querySelector('.apexcharts-area')));
+
+            expect(element.querySelectorAll('.apexcharts-datalabel').length).toBe(0);
         });
     });
 });
