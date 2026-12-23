@@ -16,11 +16,12 @@ type DeviceSummaryWrapper struct {
 }
 
 type PaginationMetadata struct {
-	Page           int `json:"page"`
-	PageSize       int `json:"page_size"`
-	TotalItems     int `json:"total_items"`
-	TotalPages     int `json:"total_pages"`
-	AttentionCount int `json:"attention_count"`
+	Page                int `json:"page"`
+	PageSize            int `json:"page_size"`
+	TotalItems          int `json:"total_items"`
+	UnfilteredHostCount int `json:"unfiltered_host_count"`
+	TotalPages          int `json:"total_pages"`
+	AttentionCount      int `json:"attention_count"`
 }
 
 type DeviceSummaryPageOptions struct {

@@ -336,15 +336,19 @@ func (ae *AppEngine) registerRoutes(r *gin.Engine, logger *logrus.Entry) {
 	// Create file server - it will automatically use the MIME types registered globally above
 	fileServer := http.FileServer(http.Dir(actualFrontendPath))
 
-	// Serve static files with proper MIME types and SPA routing support
-	base.GET("/web", func(c *gin.Context) {
+	// index.html names the hashed script files, so browsers must revalidate it or they keep the old frontend after an upgrade.
+	serveIndex := func(c *gin.Context) {
+		c.Header("Cache-Control", "no-cache")
 		c.File(filepath.Join(actualFrontendPath, indexFile))
-	})
+	}
+
+	// Serve static files with proper MIME types and SPA routing support
+	base.GET("/web", serveIndex)
 
 	base.GET("/web/*filepath", func(c *gin.Context) {
 		file := c.Param("filepath")
 		if file == "" || file == "/" {
-			c.File(filepath.Join(actualFrontendPath, indexFile))
+			serveIndex(c)
 			return
 		}
 
@@ -357,7 +361,7 @@ func (ae *AppEngine) registerRoutes(r *gin.Engine, logger *logrus.Entry) {
 		fullPath := filepath.Join(actualFrontendPath, file)
 		if !utils.FileExists(fullPath) {
 			// For SPA routing, serve index.html for non-existent files
-			c.File(filepath.Join(actualFrontendPath, indexFile))
+			serveIndex(c)
 			return
 		}
 
@@ -373,9 +377,7 @@ func (ae *AppEngine) registerRoutes(r *gin.Engine, logger *logrus.Entry) {
 	})
 
 	//catch-all, serve index page for any unmatched routes
-	r.NoRoute(func(c *gin.Context) {
-		c.File(filepath.Join(actualFrontendPath, indexFile))
-	})
+	r.NoRoute(serveIndex)
 }
 
 // configureTrustedProxies sets which peers may supply X-Forwarded-For. An empty list trusts none, and an

@@ -39,12 +39,17 @@ func (sr *scrutinyRepository) GetSummaryPage(ctx context.Context, options models
 func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models.DeviceSummaryPageOptions) *models.DeviceSummaryPage {
 	ordered := make([]*models.DeviceSummary, 0, len(summaries))
 	attentionCount := 0
+	viewHosts := make(map[string]struct{})
 	hostSearch := strings.ToLower(strings.TrimSpace(options.HostSearch))
 	for _, summary := range summaries {
 		if !summary.Device.Archived && summaryNeedsAttention(summary, options.StatusThreshold) {
 			attentionCount++
 		}
-		if summary.Device.Archived == options.Archived && (hostSearch == "" || strings.Contains(strings.ToLower(summary.Device.HostId), hostSearch)) {
+		if summary.Device.Archived != options.Archived {
+			continue
+		}
+		viewHosts[summary.Device.HostId] = struct{}{}
+		if hostSearch == "" || strings.Contains(strings.ToLower(summary.Device.HostId), hostSearch) {
 			ordered = append(ordered, summary)
 		}
 	}
@@ -56,13 +61,12 @@ func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models
 	totalItems := len(ordered)
 	if options.GroupByHost {
 		hosts := make([]string, 0)
-		seenHosts := make(map[string]struct{})
+		// compareDeviceSummaries sorts by host first, so each group is contiguous.
 		for _, summary := range ordered {
-			if _, seen := seenHosts[summary.Device.HostId]; seen {
-				continue
+			host := summary.Device.HostId
+			if len(hosts) == 0 || hosts[len(hosts)-1] != host {
+				hosts = append(hosts, host)
 			}
-			seenHosts[summary.Device.HostId] = struct{}{}
-			hosts = append(hosts, summary.Device.HostId)
 		}
 
 		totalItems = len(hosts)
@@ -92,11 +96,12 @@ func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models
 	return &models.DeviceSummaryPage{
 		Summary: pageSummaries,
 		Pagination: models.PaginationMetadata{
-			Page:           options.Page,
-			PageSize:       options.PageSize,
-			TotalItems:     totalItems,
-			TotalPages:     totalPages,
-			AttentionCount: attentionCount,
+			Page:                options.Page,
+			PageSize:            options.PageSize,
+			TotalItems:          totalItems,
+			UnfilteredHostCount: len(viewHosts),
+			TotalPages:          totalPages,
+			AttentionCount:      attentionCount,
 		},
 	}
 }

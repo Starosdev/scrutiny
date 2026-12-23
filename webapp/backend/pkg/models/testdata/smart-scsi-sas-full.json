@@ -90,6 +90,20 @@
       "phy_reset_problem_count": 0
     }
   },
+  "scsi_general_statistics_and_performance_log": {
+    "general_access": {
+      "number_of_read_commands": 75340091,
+      "number_of_write_commands": 43935445,
+      "number_of_logical_blocks_received": 71380014733,
+      "number_of_logical_blocks_transmitted": 147581114644,
+      "read_command_processing_intervals": 0,
+      "write_command_processing_intervals": 0,
+      "weighted_number_of_read_commands_plus_write_commands": 0,
+      "weighted_read_command_processing_plus_write_command_processing": 0
+    },
+    "idle_time": {"idle_time_intervals": 303241293},
+    "time_interval": {"exponent": 2, "integer": 5}
+  },
   "scsi_background_scan": {
     "status": {
       "value": 8,

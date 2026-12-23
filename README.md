@@ -140,7 +140,7 @@ These S.M.A.R.T hard drive self-tests can help you detect and replace failing ha
 - **Per-Device Notification Muting** - Control which drives trigger alerts
 - **Custom Device Labels** - Add meaningful names via UI or set persistent labels in collector config
 - **Day-Resolution Graphs** - View temperature trends at daily granularity
-- **SAS Drive Support** - Full temperature support for SAS devices
+- **SAS Drive Support** - Temperature monitoring and history for read commands, write commands, and idle time on drives that report these counters
 - **S.M.A.R.T Attribute Overrides** - Override thresholds per device via UI
 - **API Authentication** - Token and password login, collector auth, independent metrics auth
 - **Improved UI Layout** - Top navigation for better S.M.A.R.T attribute visibility
@@ -346,7 +346,7 @@ After the first collector run, you'll be greeted with a list of all your hard dr
 
 ### SMART Dashboard Navigation
 
-The SMART dashboard paginates by host so every device reported by one host stays on the same page. Open Dashboard Settings to select 5, 10, 25, or 50 hosts per page; the default is 10. Use **Search hosts** to filter host IDs across all pages before pagination.
+The SMART dashboard keeps all devices from each host on the same page. **Search hosts** and page controls appear when the active or archived view has multiple hosts. Search covers all pages. With multiple active hosts, you can choose 5, 10, 25, or 50 hosts per page in Dashboard Settings. The default is 10.
 
 Archiving, unarchiving, or deleting a device reloads the current page. Scrutiny moves to the last valid page only when the current page no longer exists. MDADM arrays remain available from the dedicated MDADM page and do not appear among SMART device cards.
 
@@ -569,6 +569,8 @@ Scrutiny computes drive workload statistics from existing S.M.A.R.T attribute an
 - **ATA**: Uses SMART attributes 241/242 (Total LBAs Written/Read) or DeviceStats 1.24/1.40 (Logical Sectors Written/Read)
 - **NVMe**: Uses Data Units Written/Read counters
 - **SCSI/SAS**: Uses the "gigabytes processed" fields from the SCSI Read/Write Error Counter log pages as cumulative read/write counters. SAS SSDs that report the Solid State Media log page's "Percentage used endurance indicator" (`endurance_used`) also get endurance/percentage-used tracking, matching NVMe. Not all SAS drives report these fields, in which case workload/endurance data is unavailable for that device.
+
+On SCSI/SAS drives that report the General Statistics and Performance log, the device detail page also tracks cumulative read commands, write commands, and idle time. Scrutiny converts idle intervals to whole seconds using the drive's interval descriptor (`integer × 10^(-exponent)` seconds per interval). These activity counters have no default failure thresholds and do not affect workload or TBW estimates.
 
 ### Viewing Workload Data
 
@@ -849,6 +851,8 @@ Dots and dashes in key names become underscores.
 | `web.influxdb.retention.monthly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY` | `65318400` (25 months) |
 | `web.metrics.enabled` | `SCRUTINY_WEB_METRICS_ENABLED` | `true` |
 | `web.metrics.token` | `SCRUTINY_WEB_METRICS_TOKEN` | `` |
+| `web.uptime_kuma.enabled` | `SCRUTINY_WEB_UPTIME_KUMA_ENABLED` | Not set (uses the saved setting). Use `true` or `false`; other text counts as `false` |
+| `web.uptime_kuma.push_url` | `SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL` | Not set (uses the saved setting) |
 | `web.uptime_kuma.insecure_skip_verify` | `SCRUTINY_WEB_UPTIME_KUMA_INSECURE_SKIP_VERIFY` | `false` |
 | `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `true` |
 | `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | `` |
