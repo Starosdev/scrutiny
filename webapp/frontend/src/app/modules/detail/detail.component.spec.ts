@@ -1005,6 +1005,64 @@ describe('DetailComponent', () => {
             expect(component.getAttributeValueType(row)).toBe('raw');
         });
 
+        it('labels power-on time and temperature by the converted unit whatever smartctl calls them', () => {
+            component.metadata[9] = { ...generic, display_name: 'Power-On Hours', display_type: 'transformed' };
+            const labels = [
+                [9, 'Power_On_Minutes', 'Power-On Hours'],
+                [9, 'Power_On_Half_Minutes', 'Power-On Hours'],
+                [9, 'Power_On_Seconds', 'Power-On Hours'],
+                [9, 'Power_On_Hours_and_Msec', 'Power-On Hours'],
+                [194, 'Temperature_Internal', 'Temperature'],
+                [194, 'Drive_Temperature', 'Temperature'],
+                [194, 'Device_Temperature', 'Temperature'],
+            ] as const;
+            for (const [id, name, displayName] of labels) {
+                const attr = { ...erase, attribute_id: id, name, raw_value: 103805, raw_string: '1730h+05m', transformed_value: 1730 };
+                for (const mode of ['normalized', 'scrutiny'] as const) {
+                    component.displayMode = mode;
+                    expect(component.getAttributeName(attr)).withContext(name).toBe(displayName);
+                    expect(component.getDisplayValue(attr)).withContext(name).toBe(1730);
+                    expect(component.getAttributeValueType(attr)).withContext(name).toBe('transformed');
+                }
+                component.displayMode = 'raw';
+                expect(component.getDisplayValue(attr)).toBe('1730h+05m');
+            }
+        });
+
+        it('does not convert an unrelated counter that shares the ID of a converted attribute', () => {
+            component.metadata[9] = { ...generic, display_name: 'Power-On Hours', display_type: 'transformed' };
+            component.metadata[188] = { ...generic, display_name: 'Command Timeout', display_type: 'transformed' };
+            const labels = [
+                [9, 'Proprietary_9', 'Proprietary 9'],
+                [188, 'Vendor_Counter', 'Vendor Counter'],
+                [194, 'Temperature_Celsius_x10', 'Temperature Celsius x10'],
+            ] as const;
+            for (const [id, name, displayName] of labels) {
+                const attr = { ...erase, attribute_id: id, name, raw_value: 325, raw_string: undefined, transformed_value: 69 };
+                expect(component.getAttributeName(attr)).toBe(displayName);
+                for (const [mode, expected] of [
+                    ['scrutiny', 325],
+                    ['raw', 325],
+                    ['normalized', 100],
+                ] as const) {
+                    component.displayMode = mode;
+                    expect(component.getDisplayValue(attr)).withContext(`${name} ${mode}`).toBe(expected);
+                    expect(component.getAttributeValue(attr)).withContext(`${name} ${mode} chart`).toBe(expected);
+                }
+            }
+        });
+
+        it('shows a converted value of zero instead of the normalized value', () => {
+            component.metadata[188] = { ...generic, display_name: 'Command Timeout', display_type: 'transformed' };
+            const attr = { ...erase, attribute_id: 188, name: 'Command_Timeout', raw_value: 0, raw_string: '0', transformed_value: 0 };
+            for (const mode of ['normalized', 'scrutiny', 'raw'] as const) {
+                component.displayMode = mode;
+                expect(component.getAttributeValue(attr)).withContext(mode).toBe(0);
+            }
+            component.displayMode = 'scrutiny';
+            expect(component.getAttributeValue({ ...attr, transformed_value: undefined })).toBe(100);
+        });
+
         it('keeps transformed values outside Raw and handles device statistics and other protocols', () => {
             const temp = { ...erase, attribute_id: 194, name: 'Temperature_Celsius', raw_string: '32 (Min/Max 20/47)', transformed_value: 32 };
             expect(component.getDisplayValue({ ...erase, attribute_id: 'devstat_7_8', raw_string: undefined, raw_value: undefined })).toBe(100);
