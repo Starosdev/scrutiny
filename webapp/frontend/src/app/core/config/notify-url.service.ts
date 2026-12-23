@@ -36,7 +36,8 @@ export class NotifyUrlService {
                             label: e.label,
                             source: e.source,
                             heartbeatEnabled: e.heartbeat_enabled,
-                        } as NotifyUrlEntry)
+                            skipReason: e.skip_reason,
+                        }) as NotifyUrlEntry
                 )
             )
         );
@@ -58,7 +59,7 @@ export class NotifyUrlService {
                             label: response.data.label,
                             source: response.data.source,
                             heartbeatEnabled: response.data.heartbeat_enabled,
-                        } as NotifyUrlEntry)
+                        }) as NotifyUrlEntry
                 )
             );
     }

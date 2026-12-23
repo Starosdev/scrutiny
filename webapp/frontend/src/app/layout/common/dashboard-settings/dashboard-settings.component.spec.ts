@@ -348,6 +348,26 @@ describe('DashboardSettingsComponent notification URL errors', () => {
         await fixture.whenStable();
     });
 
+    it('warns before expansion and keeps inactive channels removable', async () => {
+        component.notifyUrls = [{ id: 7, source: 'ui', url: 'script://masked', heartbeatEnabled: true, skipReason: 'Move this script to notify.urls.' }];
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        expect(root.querySelector('mat-expansion-panel-header [role="status"]').textContent).toContain('inactive');
+        const row = root.querySelector('tr.mat-mdc-row');
+        expect(row.textContent).toContain('Delivery disabled.');
+        expect(row.textContent).toContain('Move this script to notify.urls.');
+        expect(row.querySelector<HTMLButtonElement>('button[aria-label="Send test notification"]').disabled).toBeTrue();
+        expect(row.querySelector<HTMLButtonElement>('button[role="switch"]').disabled).toBeTrue();
+        expect(row.querySelector<HTMLButtonElement>('button[aria-label="Remove notification channel"]').disabled).toBeFalse();
+        component.notifyUrls = [];
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        expect(root.textContent).not.toContain('Some notification channels are inactive');
+    });
+
     it('shows the server message when saving a rejected URL returns 400', () => {
         notifyService.addNotifyUrl.and.returnValue(throwError(() => ({ status: 400, error: { success: false, error: 'script:// URLs can only be set in the config file.' } })));
         component.selectedEngine = 'shoutrrr';

@@ -532,18 +532,25 @@ func IsScriptURL(rawURL string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(rawURL)), "script://")
 }
 
+// DatabaseURLSkipReason explains why a stored target is inactive without exposing its URL.
+func DatabaseURLSkipReason(rawURL string) string {
+	if IsScriptURL(rawURL) {
+		return "Move this script to notify.urls in scrutiny.yaml, then remove the stored entry."
+	}
+	if IsUnsafeAppriseTarget(rawURL) {
+		return "Replace this Apprise target with a URL that does not start with a dash after apprise+."
+	}
+	return ""
+}
+
 // excludeUnsafeUrls drops script:// and option-like apprise+ entries from urls that did not come from the config file. Script
 // targets execute programs, so they are accepted only from notify.urls; a script URL stored in the
 // database (added through the UI or API by an older release) is skipped with a warning and never runs.
 func (n *Notify) excludeUnsafeUrls(urls []string) []string {
 	kept := make([]string, 0, len(urls))
 	for _, u := range urls {
-		if IsScriptURL(u) {
-			n.Logger.Warn("Skipping a script:// notification URL stored in the database: script targets are only allowed in the notify.urls config setting. Move it to scrutiny.yaml and delete the stored entry.")
-			continue
-		}
-		if IsUnsafeAppriseTarget(u) {
-			n.Logger.Warn("Skipping an apprise+ notification URL stored in the database whose target starts with \"-\": apprise would read it as a command line option.")
+		if reason := DatabaseURLSkipReason(u); reason != "" {
+			n.Logger.Warn("Skipping a stored notification URL. " + reason)
 			continue
 		}
 		kept = append(kept, u)

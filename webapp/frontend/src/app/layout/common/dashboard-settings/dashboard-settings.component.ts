@@ -476,12 +476,17 @@ export class DashboardSettingsComponent implements OnInit {
 
     // Notification URL methods
 
+    get hasSkippedTargets(): boolean {
+        return this.notifyUrls.some((entry) => !!entry.skipReason);
+    }
+
     loadNotifyUrls(): void {
         this._notifyUrlService
             .getNotifyUrls()
             .pipe(takeUntil(this._unsubscribeAll))
             .subscribe((urls) => {
                 this.notifyUrls = urls;
+                this._changeDetectorRef.markForCheck();
             });
     }
 
@@ -494,6 +499,7 @@ export class DashboardSettingsComponent implements OnInit {
             .pipe(takeUntil(this._unsubscribeAll))
             .subscribe(() => {
                 this.notifyUrls = this.notifyUrls.filter((u) => u.id !== entry.id);
+                this._changeDetectorRef.markForCheck();
                 this.notifyUrlError = '';
             });
     }

@@ -111,6 +111,7 @@ export interface NotifyUrlEntry {
     label?: string;
     source: NotifyUrlSource;
     heartbeatEnabled?: boolean;
+    skipReason?: string;
 }
 
 /**

@@ -89,12 +89,11 @@ web:
     # Reverse proxies whose X-Forwarded-For header is trusted for the client IP (used by the login
     # rate limiter and the logs). Default: none, so the TCP peer address is always used. Behind a
     # reverse proxy, list its address or CIDR range, otherwise every client appears as the proxy.
-    # trusted_proxies:
-    #   - 172.18.0.0/16
+    trusted_proxies: [] # Example: ["172.18.0.0/16"]
 
     # Largest accepted request body in bytes (default 16 MiB). Larger requests get HTTP 413.
     # A smartctl report is tens of KiB; a FARM-merged report is a few hundred KiB. 0 disables the limit.
-    # max_body_bytes: 16777216
+    max_body_bytes: 16777216
   devices:
     # Archive a device automatically once it has not reported for this many days (default 0 = off).
     # Archived devices drop out of the dashboard and missed-ping alerts and can be unarchived later.
@@ -102,13 +101,13 @@ web:
     # this value and its own missed-ping timeout. A notification is sent when devices are archived.
     # Auto-archived devices stay archived until you unarchive them manually; nothing unarchives them
     # when they report again. Env: SCRUTINY_WEB_DEVICES_AUTO_ARCHIVE_STALE_DAYS
-    # auto_archive_stale_days: 0
+    auto_archive_stale_days: 0
   reports:
     # Directory for generated PDF reports. Not settable through the API.
-    # path: /opt/scrutiny/reports
+    path: /opt/scrutiny/reports
   secrets:
     # Directory where generated secrets (.auth-token, .jwt-secret) are saved with mode 0600.
-    # dir: /opt/scrutiny/config
+    dir: /opt/scrutiny/config
   database:
     # can also set absolute path here
     location: /opt/scrutiny/config/scrutiny.db
@@ -143,7 +142,7 @@ web:
   # If you 're re-using an existing influxdb installation, you'll need to provide the `token`
   influxdb:
 #    scheme: 'http'
-    host: 0.0.0.0
+    host: localhost
     port: 8086
 #    token: 'my-token'
 #    org: 'my-org'
@@ -153,15 +152,15 @@ web:
     # These control how long metrics data is kept in each downsampling bucket
     # See docs/DOWNSAMPLING.md for details on the bucket structure
     #
-    # retention:
-    #   daily: 1814400    # 21 days (default) - raw metrics bucket
-    #   weekly: 7862400   # 13 weeks (default) - weekly aggregated data
-    #   monthly: 65318400 # 25 months (default) - monthly aggregated data
+    retention:
+      daily: 1814400    # 21 days (default) - raw metrics bucket
+      weekly: 7862400   # 13 weeks (default) - weekly aggregated data
+      monthly: 65318400 # 25 months (default) - monthly aggregated data
     #   # yearly bucket has infinite retention (not configurable)
 
   # Authentication settings
-  # Enabled by default. All API endpoints (except /api/health and /api/auth/*) require a valid
-  # Bearer token in the Authorization header. The omnibus image generates a token at first start
+  # Enabled by default. Protected API routes require a Bearer token. Health, version,
+  # auth status and login stay public. The omnibus image generates a token at first start
   # and saves it to /opt/scrutiny/config/.auth-token. Hub/spoke web containers must set token
   # (or enabled: false), otherwise they refuse to start. See docs/AUTH.md.
   #
@@ -176,7 +175,7 @@ web:
   auth:
     # API authentication (default: true). Set false to run with every endpoint open;
     # the server logs a warning at every start.
-    # enabled: true
+    enabled: true
 
     # Master API token for collector and programmatic access.
     # Required when auth is enabled, except in the omnibus image, which generates one.
