@@ -1,3 +1,4 @@
+import { InterfaceService } from 'app/core/interface.service';
 import { AsyncPipe } from '@angular/common';
 import { Component, ViewEncapsulation, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -20,7 +21,28 @@ export class MobileSettingsComponent {
 
     readonly config$ = inject(ScrutinyConfigService).config$;
 
-    openSettings(): void {
+    readonly ui = inject(InterfaceService);
+    readonly sections = [
+        ['Display', 'Appearance, units and card layout'],
+        ['Health and alerts', 'Status thresholds, collectors, notifications and quiet hours'],
+        ['Scheduled reports', 'Delivery times and exports'],
+        ['SMART overrides', 'Exceptions for individual attributes'],
+        ['Notification channels', 'Destinations and test messages'],
+        ['Navigation', 'Storage and workload links'],
+    ];
+
+    openSettings(section = ''): void {
+        if (section) {
+            this.dialog.open(DashboardSettingsComponent, {
+                data: { section },
+                width: '860px',
+                maxWidth: '100vw',
+                maxHeight: '100dvh',
+                panelClass: 'register-settings',
+            });
+
+            return;
+        }
         this.dialog.open(DashboardSettingsComponent, {
             width: '100vw',
             maxWidth: '100vw',

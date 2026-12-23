@@ -207,6 +207,22 @@ paths:
             type: integer
             enum: [5, 10, 25, 50, 100, 250]
           description: Hosts per page when `group_by=host` (5, 10, 25, or 50); otherwise devices per page (25, 50, 100, or 250). Defaults to the matching saved dashboard setting.
+        - name: view
+          in: query
+          schema: {type: string, enum: [register]}
+          description: With page, sort across hosts and include register metadata. Omit group_by and host.
+        - name: health
+          in: query
+          schema: {type: string, enum: [failed, unknown, passed]}
+          description: Filter the register before pagination. An enabled retained failure takes precedence over missing readings.
+        - name: search
+          in: query
+          schema: {type: string}
+          description: Case-insensitive register search across host, label, model, name and device identifiers.
+        - name: exact_host
+          in: query
+          schema: {type: string}
+          description: Exact host ID for the register, or empty for all hosts.
         - name: group_by
           in: query
           schema:
@@ -3520,6 +3536,32 @@ components:
         total_pages:
           type: integer
           minimum: 0
+        register:
+          type: object
+          description: Counts cover the entire active or archived scope before filters.
+          required: [order, hosts, failed, passed, unknown]
+          properties:
+            order:
+              type: array
+              description: Device IDs on the requested page in display order.
+              items: {type: string}
+            failed: {type: integer}
+            passed: {type: integer}
+            unknown: {type: integer}
+            hosts:
+              type: array
+              items:
+                type: object
+                required: [host, failed, passed, unknown]
+                properties:
+                  host: {type: string}
+                  failed: {type: integer}
+                  passed: {type: integer}
+                  unknown: {type: integer}
+                  marks:
+                    type: array
+                    description: Health in label order for groups of up to 20 drives.
+                    items: {type: string, enum: [failed, unknown, passed]}
         attention_count:
           type: integer
           minimum: 0
@@ -3556,6 +3598,11 @@ components:
     SmartSummary:
       type: object
       properties:
+        reallocated: {type: integer, format: int64}
+        pending: {type: integer, format: int64}
+        uncorrectable: {type: integer, format: int64}
+        media_errors: {type: integer, format: int64}
+        grown_defects: {type: integer, format: int64}
         collector_date:
           type: string
           format: date-time

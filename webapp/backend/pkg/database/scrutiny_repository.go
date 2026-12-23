@@ -777,6 +777,12 @@ func (sr *scrutinyRepository) applySummaryRecord(summaries map[string]*models.De
 	}
 	smartSummary.PercentageUsed = extractPercentageUsed(values)
 	smartSummary.WearoutValue = extractWearoutValue(values)
+	// Reuse the counters already returned for risk. No additional series queries.
+	smartSummary.Reallocated = asInt64Ptr(values["attr.5.raw_value"])
+	smartSummary.Pending = asInt64Ptr(values["attr.197.raw_value"])
+	smartSummary.Uncorrectable = asInt64Ptr(values["attr.198.raw_value"])
+	smartSummary.MediaErrors = asInt64Ptr(values["attr.media_errors.value"])
+	smartSummary.GrownDefects = asInt64Ptr(values["attr.scsi_grown_defect_list.value"])
 
 	// Compute simplified replacement risk from the fetched counter attrs.
 	protocol := summaries[devID].Device.DeviceProtocol

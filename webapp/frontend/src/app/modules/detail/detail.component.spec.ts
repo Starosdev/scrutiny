@@ -1,3 +1,7 @@
+import { RegisterState } from '../dashboard/register/register-state.service';
+import { provideRouter } from '@angular/router';
+import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
+import { InterfaceService } from 'app/core/interface.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { DetailComponent } from './detail.component';
@@ -90,6 +94,10 @@ describe('DetailComponent', () => {
                 DetailComponent,
             ],
             providers: [
+                RegisterState,
+                provideRouter([]),
+                { provide: DashboardDeviceArchiveDialogService, useValue: {} },
+                { provide: InterfaceService, useValue: { classic: true } },
                 { provide: DetailService, useValue: mockDetailService },
                 { provide: ScrutinyConfigService, useValue: mockConfigService },
                 { provide: MatDialog, useValue: mockDialog },
@@ -328,7 +336,13 @@ describe('DetailComponent', () => {
 
         beforeEach(() => {
             component.config = { metrics: { status_threshold: 3 } } as AppConfig;
+            component.smart_results = [{ date: '2026-01-01' }] as SmartModel[];
+        });
+
+        it('keeps a failure even when reports have expired', () => {
+            component.device = { device_status: 1 } as DeviceModel;
             component.smart_results = [];
+            expect(component.displayedStatus).toBe('failed');
         });
 
         it('shows passed for a passing drive', () => {
@@ -353,7 +367,7 @@ describe('DetailComponent', () => {
         });
 
         it('shows unknown without SMART results', () => {
-            component.device = { device_status: 1 } as DeviceModel;
+            component.device = { device_status: 0 } as DeviceModel;
             component.smart_results = null as any;
             expect(component.displayedStatus).toBe('unknown');
         });

@@ -268,7 +268,7 @@ docker run -it --rm \
 
 Open http://localhost:8080 and verify:
 1. The dashboard loads without errors
-2. Navigation works (Dashboard, ZFS, Workload, Settings)
+2. Navigation works (Drives, Storage, Workload, Hosts, Settings)
 3. The collector runs and populates drives (check container logs)
 
 **Trigger a manual collection run** (don't wait for cron):
@@ -534,9 +534,17 @@ go run webapp/backend/cmd/scrutiny/scrutiny.go start --config ./scrutiny.yaml
 
 ### Frontend Verification Checklist
 
-- [ ] Dashboard loads and displays device cards with status indicators
-- [ ] Device detail page shows SMART attribute table with history charts
-- [ ] Temperature history chart renders on dashboard
+Use a disposable backend or intercept requests locally with synthetic records. Cancel destructive dialogs. Use a fake settings endpoint for save and retry checks.
+
+- [ ] A fresh browser opens Drives. Switch to Classic, reload, then select Use new UI. Repeat on a phone and a device deep link under a subpath. Check the query string and confirm the switch sends no settings request. Block storage and verify the explanation.
+- [ ] Seed 120 drives across hosts. Put a retained failure on the last host and include a forced failure, a stale reading, zero counters and one missing report. Check failure order, totals and filters, including archived scope. Check for 25 rows per full page and no per-row detail requests. Remove register metadata and check the page-only notice.
+- [ ] Select two to four drives across pages. Check measurement times and missing values. Open detail by keyboard, move to the next drive, then return to the filtered list and check focus.
+- [ ] Try ATA, NVMe and SCSI. Check source, reason, prior and latest values, raw ATA deltas, an absent prior report and history gaps. Exercise SMART, tests, temperature, benchmarks, filesystems, identity, risk and settings. Confirm the phone section menu stays readable.
+- [ ] Open Cards and Temperature. Check the grouped host pager, drive selection, units and chart. Open Storage, the three storage lists, details and host management. Delay a source and fail another. Check that Retry restores only the failed source. Fail initial device navigation and retry.
+- [ ] Check all six settings panels. Saving a single panel must preserve unrelated server settings. Test the appearance menu, a system theme change, sign-in by each configured method, and disabled actions.
+- [ ] Test token-only login, then enable password login and verify both tabs. Check that inactive channels show the delivery reason and disable tests and heartbeats in both layouts. Confirm Scheduled reports has no PDF directory field.
+- [ ] Compare the age warning on a SMART reading older than 14 days with the optional `stale` flag in the summary API. Disable missed-ping monitoring and verify that the flag disappears while the reading age remains visible.
+- [ ] Check 360, 390, 768, 1024, 1440 and 1920 px in light and dark, phone landscape and 200% zoom. Check keyboard order, menu focus return, reduced motion, text and control contrast, and local asset loading without network access to other origins.
 - [ ] ZFS pools page loads (even if empty)
 - [ ] Workload page loads (even if empty)
 - [ ] Settings page opens, changes save and persist across reload

@@ -1,3 +1,4 @@
+import { hasReading } from '../dashboard/register/drive-health';
 import { Component, OnDestroy, OnInit, ViewEncapsulation, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { combineLatest, Subject } from 'rxjs';
@@ -40,6 +41,7 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
     private readonly _router = inject(Router);
     private readonly _configService = inject(ScrutinyConfigService);
 
+    missingReports = 0;
     driveCounts: HealthCounts = { healthy: 0, warning: 0, critical: 0 };
     zfsCounts: HealthCounts = { healthy: 0, warning: 0, critical: 0 };
     attentionItems: AttentionItem[] = [];
@@ -79,6 +81,7 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
     }
 
     private _processDriveData(data: { [key: string]: DeviceSummaryModel }, threshold: MetricsStatusThreshold): void {
+        this.missingReports = 0;
         this.driveCounts = { healthy: 0, warning: 0, critical: 0 };
         const driveAttention: AttentionItem[] = [];
 
@@ -95,11 +98,14 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
             // it has no SMART results, even though its badge reads "unknown".
             // tslint:disable-next-line:no-bitwise
             const status = (device.device.device_status ?? 0) & threshold;
-            if (!device.device.has_forced_failure && status === 0) {
+            const missing = !device.device.has_forced_failure && status === 0 && !hasReading(device.smart);
+            if (!missing && !device.device.has_forced_failure && status === 0) {
                 this.driveCounts.healthy++;
             } else {
-                const severity = device.device.has_forced_failure || status === MetricsStatusThreshold.Both ? 'critical' : 'warning';
-                if (severity === 'critical') {
+                const severity = missing ? 'no data' : device.device.has_forced_failure || status === MetricsStatusThreshold.Both ? 'critical' : 'warning';
+                if (missing) {
+                    this.missingReports++;
+                } else if (severity === 'critical') {
                     this.driveCounts.critical++;
                 } else {
                     this.driveCounts.warning++;
@@ -120,6 +126,7 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
         this.attentionItems = [
             ...driveAttention.filter((i) => i.status === 'critical'),
             ...driveAttention.filter((i) => i.status === 'warning'),
+            ...driveAttention.filter((i) => i.status === 'no data'),
             ...this.attentionItems.filter((i) => i.type === 'zfs'),
         ];
     }
@@ -135,9 +142,9 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
             }
 
             // status: 'ONLINE' = healthy, 'DEGRADED' = warning, others = critical
-            if (pool.status === 'ONLINE') {
+            if (pool.status === 'ONLINE' && (!pool.presence || pool.presence === 'present')) {
                 this.zfsCounts.healthy++;
-            } else if (pool.status === 'DEGRADED') {
+            } else if (pool.status === 'DEGRADED' || pool.status === 'ONLINE') {
                 this.zfsCounts.warning++;
                 zfsAttention.push({
                     type: 'zfs',

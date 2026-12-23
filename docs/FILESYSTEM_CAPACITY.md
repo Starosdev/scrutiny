@@ -5,8 +5,8 @@ Scrutiny can now collect logical filesystem capacity alongside existing SMART de
 ## Scope
 
 - Filesystem capacity is reported separately from physical drive SMART data.
-- The device detail page reports the free space of every filesystem a drive backs, in addition to the drive's physical capacity.
-- Dashboard device cards report one free-space figure only when the attribution is unambiguous, and a mount count otherwise. See "Per-drive attribution" below.
+- Open a drive and select **Filesystems**. On a phone, use **More > Filesystems** in the drive section bar. This view reports the free space of every filesystem a drive backs, in addition to the drive's physical capacity.
+- In **Drives > Cards**, device cards report one free-space figure only when the attribution is unambiguous, and a mount count otherwise. See "Per-drive attribution" below.
 - ZFS pool capacity remains on the existing ZFS dashboard/API path.
 
 ## Collector

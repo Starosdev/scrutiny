@@ -11,6 +11,11 @@ export interface DeviceSummaryModel {
 }
 
 export interface SmartSummary {
+    reallocated?: number;
+    pending?: number;
+    uncorrectable?: number;
+    media_errors?: number;
+    grown_defects?: number;
     collector_date?: string;
     temp?: number;
     power_on_hours?: number;

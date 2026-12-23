@@ -4,3 +4,8 @@
     width: 100%;
     height: 100%;
 }
+.route-error {
+    position: fixed; inset: 0 0 auto; z-index: 1100; background: var(--rg-paper, white); color: var(--rg-ink, #152840);
+    padding: 16px; border-bottom: 2px solid var(--rg-fail, #ae2335);
+    button { margin-left: 12px; min-height: 44px; text-decoration: underline; }
+}

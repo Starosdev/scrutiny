@@ -220,3 +220,24 @@ func TestGetDevicesSummaryOmitsStaleWhenMissedPingMonitoringDisabled(t *testing.
 	require.Contains(t, w.Body.String(), `"last_seen"`)
 	require.NotContains(t, w.Body.String(), `"stale"`)
 }
+
+func TestSummaryRegisterParams(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := mock_database.NewMockDeviceRepo(ctrl)
+	router := setupSummaryRouter(t, repo)
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil)
+	repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(map[string]time.Time{}, nil)
+	for _, param := range []string{"health=bad", "group_by=host", "host=partial"} {
+		rec := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodGet, "/api/summary?page=1&view=register&"+param, nil)
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	}
+	opts := models.DeviceSummaryPageOptions{Register: true, Page: 1, Health: "failed", Search: "data", ExactHost: "a"}
+	repo.EXPECT().GetSummaryPage(gomock.Any(), opts).Return(&models.DeviceSummaryPage{Pagination: models.PaginationMetadata{Register: &models.RegisterMetadata{Order: []string{"sample"}}}}, nil)
+	rec := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodGet, "/api/summary?page=1&view=register&health=failed&exact_host=a&search=data", nil)
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"order":["sample"]`)
+}

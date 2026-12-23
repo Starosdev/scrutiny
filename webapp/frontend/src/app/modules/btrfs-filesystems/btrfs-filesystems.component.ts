@@ -1,3 +1,4 @@
+import { InterfaceService } from 'app/core/interface.service';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -20,9 +21,14 @@ import { KeyValuePipe } from '@angular/common';
     imports: [MatButton, MatIcon, BtrfsFilesystemCardComponent, KeyValuePipe],
 })
 export class BtrfsFilesystemsComponent implements OnInit, OnDestroy {
+    readonly ui = inject(InterfaceService);
     private readonly _btrfsFilesystemsService = inject(BtrfsFilesystemsService);
     private readonly _configService = inject(ScrutinyConfigService);
     private readonly router = inject(Router);
+
+    get matchingCount(): number {
+        return Object.values(this.summaryData || {}).filter((unit) => !!unit.archived === !!this.showArchived).length;
+    }
 
     summaryData: Record<string, BtrfsFilesystemModel>;
     hostGroups: { [hostId: string]: string[] } = {};

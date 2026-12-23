@@ -1,3 +1,4 @@
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { HttpClient } from '@angular/common/http';
@@ -392,4 +393,34 @@ describe('DashboardSettingsComponent notification URL errors', () => {
         expect(component.notifyUrlErrorMessage({ error: { errors: ['boom'] } }, 'x')).toBe('boom');
         expect(component.notifyUrlErrorMessage({}, 'fallback')).toBe('fallback');
     });
+});
+
+describe('Register settings scopes', () => {
+    for (const section of ['Navigation', 'Scheduled reports', 'Health and alerts', 'Display']) {
+        it('saves only the visible section for ' + section, () => {
+            const config = { config$: of(structuredClone(appConfig)), config: undefined as AppConfig };
+            TestBed.configureTestingModule({
+                imports: [DashboardSettingsComponent, MatIconTestingModule],
+                providers: [
+                    { provide: MAT_DIALOG_DATA, useValue: { section } },
+                    { provide: ScrutinyConfigService, useValue: config },
+                    { provide: AttributeOverrideService, useValue: {} },
+                    { provide: DashboardService, useValue: { getSummaryPage: () => of({ pagination: { unfiltered_host_count: 2 } }) } },
+                    { provide: NotifyUrlService, useValue: {} },
+                    { provide: HttpClient, useValue: {} },
+                ],
+            });
+            const fixture = TestBed.createComponent(DashboardSettingsComponent);
+            fixture.detectChanges();
+            const component = fixture.componentInstance;
+            component.saveSettings();
+            const update = config.config;
+            expect(!!update.navigation).toBe(section === 'Navigation');
+            expect(!!update.collector).toBe(section === 'Health and alerts');
+            expect('theme' in update).toBe(section === 'Display');
+            expect('report_enabled' in (update.metrics ?? {})).toBe(section === 'Scheduled reports');
+            expect('status_threshold' in (update.metrics ?? {})).toBe(section === 'Health and alerts');
+            if (section === 'Display') expect(component.hasMultipleActiveHosts).toBeTrue();
+        });
+    }
 });

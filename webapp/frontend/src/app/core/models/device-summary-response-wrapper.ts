@@ -1,6 +1,21 @@
 import { DeviceSummaryModel } from 'app/core/models/device-summary-model';
 
+export type DriveHealth = 'failed' | 'unknown' | 'passed';
+
+export type DriveCounts = Record<DriveHealth, number>;
+
+export interface RegisterHost extends DriveCounts {
+    host: string;
+    marks?: DriveHealth[];
+}
+
+export interface RegisterMetadata extends DriveCounts {
+    hosts: RegisterHost[];
+    order: string[];
+}
+
 export interface DeviceSummaryPagination {
+    register?: RegisterMetadata;
     page: number;
     page_size: number;
     total_items: number;

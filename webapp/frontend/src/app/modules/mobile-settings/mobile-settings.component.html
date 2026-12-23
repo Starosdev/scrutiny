@@ -1,22 +1,47 @@
-<div class="mobile-settings p-4">
-    <h2 class="m-0 mb-4">Settings</h2>
-    <p class="text-secondary mb-4">Application configuration</p>
-
-    <button mat-stroked-button class="settings-button" (click)="openSettings()">
-        <mat-icon svgIcon="tune" class="icon-size-20 rotate-90 mirror"></mat-icon>
-        <span class="ml-2">Display & Notifications</span>
-    </button>
-
-    <a mat-stroked-button class="settings-button mt-3" routerLink="/hosts">
-        <mat-icon class="icon-size-20">dns</mat-icon>
-        <span class="ml-2">SMART Host Management</span>
-    </a>
-
-    @if (config$ | async; as config) { @if (config.server_version; as serverVersion) {
-    <div class="mt-6">
-        <a class="version-link text-secondary" href="https://github.com/Staros-Labs/scrutiny" target="_blank" rel="noopener noreferrer">
-            <code>{{ serverVersion }}</code>
-        </a>
+@if (!ui.classic) {
+    <div class="register-page preferences">
+        <div class="rg-heading">
+            <div>
+                <h1>Settings</h1>
+                <p>Shared server settings</p>
+            </div>
+            <a routerLink="/hosts">Manage hosts ›</a>
+        </div>
+        @for (section of sections; track section[0]) {
+            <button (click)="openSettings(section[0])">
+                <strong>{{ section[0] }}</strong><span>{{ section[1] }}</span
+                ><b aria-hidden="true">›</b>
+            </button>
+        }
+        <h2>This browser</h2>
+        <button (click)="ui.switchInterface()">
+            <strong>Switch to Classic</strong><span>Keep your settings and reload this page with the previous layout.</span><b aria-hidden="true">›</b>
+        </button>
+        <small>Scrutiny {{ (config$ | async)?.server_version }}</small>
     </div>
-    } }
-</div>
+} @else {
+    <div class="mobile-settings p-4">
+        <h2 class="m-0 mb-4">Settings</h2>
+        <p class="text-secondary mb-4">Application configuration</p>
+
+        <button mat-stroked-button class="settings-button" (click)="openSettings()">
+            <mat-icon svgIcon="tune" class="icon-size-20 rotate-90 mirror"></mat-icon>
+            <span class="ml-2">Display & Notifications</span>
+        </button>
+
+        <a mat-stroked-button class="settings-button mt-3" routerLink="/hosts">
+            <mat-icon class="icon-size-20">dns</mat-icon>
+            <span class="ml-2">SMART Host Management</span>
+        </a>
+
+        @if (config$ | async; as config) {
+            @if (config.server_version; as serverVersion) {
+                <div class="mt-6">
+                    <a class="version-link text-secondary" href="https://github.com/Staros-Labs/scrutiny" target="_blank" rel="noopener noreferrer">
+                        <code>{{ serverVersion }}</code>
+                    </a>
+                </div>
+            }
+        }
+    </div>
+}

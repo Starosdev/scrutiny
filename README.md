@@ -16,7 +16,11 @@
 
 **Hard Drive Health Dashboard & Monitoring for S.M.A.R.T metrics**
 
-[![](docs/dashboard.png)](https://imgur.com/a/5k8qMzS)
+![Sample drive register with one failed drive, one missing report and six passing drives](docs/drive-register.png)
+
+*Sample data, desktop in light mode.* [See the same failed drive on a phone in dark mode](docs/drive-evidence-mobile.png).
+
+New to the drive register? [Find a failing drive or switch to Classic](#smart-dashboard-navigation). Upgrading from 1.x? Read the [2.0 upgrade guide](docs/UPGRADE_2.0.md) before changing images.
 
 # Why This Fork?
 
@@ -27,7 +31,7 @@ Full credit for the original vision and architecture goes to [AnalogJ](https://g
 | | Original | This Fork |
 |---|---|---|
 | **Latest Version** | v0.8.1 (Apr 2024) | [![GitHub release](https://img.shields.io/github/v/release/Staros-Labs/scrutiny?label=&style=flat-square)](https://github.com/Staros-Labs/scrutiny/releases) |
-| **Frontend** | Angular 13 | Angular 21 |
+| **Frontend** | Angular 13 | Angular 22 |
 | **Status** | Minimal updates | Actively maintained |
 | **Community PRs** | Many pending | Merged |
 
@@ -42,16 +46,16 @@ Full credit for the original vision and architecture goes to [AnalogJ](https://g
 - **SAS Temperature Support** - Proper temperature readings for SAS drives
 - **SCT Temperature History Toggle** - Control SCT ERC settings per drive
 - **S.M.A.R.T Attribute Overrides** - Override manufacturer thresholds via UI or config
-- **Improved Dashboard Layout** - Sidebar navigation moved to top for better attribute visibility
-- **Enhanced Mobile UI** - Dedicated mobile layout with bottom tab bar navigation, unified health overview home screen, card-based SMART attributes and workload views, and badge indicators for drives needing attention
+- **Drive register** - Find failures across hosts, compare up to four drives and check what changed between readings.
+- **Desktop and mobile** - Both use the same drive list and evidence view. Choose Classic in your browser to keep the previous layout.
 - **Performance Benchmarking** - Run fio benchmarks and track drive throughput, IOPS, and latency over time
 - **Scheduled Reports** [WIP] - Automated daily/weekly/monthly health reports via email with HTML formatting
-- **API Authentication** - Opt-in token-based auth for API, web UI, and Prometheus metrics
+- **API Authentication** - 2.0 enables authentication by default for the web UI and protected API routes. See [authentication](docs/AUTH.md) for token, password and metrics settings.
 - **Missed Ping Digest** - Consolidated notification when multiple collectors miss pings (instead of one email per device)
 - **HTML Email Notifications** - Rich HTML emails with plain-text fallback for reports, test notifications, collector errors, missed ping digests, and other alert emails over SMTP
 - **Enhanced Seagate Drive Support** - Better timeout handling and FARM log collection for Seagate drives
 - **Workload Insights** - Visualize daily read/write rates, I/O intensity, SSD endurance, and activity spike detection
-- **SMART Host Management** - Search hosts across the SMART dashboard, keep each host's devices together during pagination, and bulk archive, unarchive, or safely purge devices
+- **SMART Host Management** - Search across hosts, keep each host together in Cards, and manage archived drives from Hosts
 - **Home Assistant MQTT Discovery** - Native MQTT integration for automatic device discovery in Home Assistant
 - **UI-Configurable Notification URLs** - Add, edit, test, and delete notification endpoints directly in the web UI
 - **Uptime Kuma Push Monitor** - Dedicated push-based integration for Uptime Kuma status monitoring
@@ -143,8 +147,8 @@ These S.M.A.R.T hard drive self-tests can help you detect and replace failing ha
 - **SAS Drive Support** - Temperature monitoring and history for read commands, write commands, and idle time on drives that report these counters
 - **S.M.A.R.T Attribute Overrides** - Override thresholds per device via UI
 - **API Authentication** - Token and password login, collector auth, independent metrics auth
-- **Improved UI Layout** - Top navigation for better S.M.A.R.T attribute visibility
-- **Mobile-Optimized Interface** - Bottom tab bar (Home, Drives, ZFS, Workload, Settings), health overview home tab, card-based data views, and responsive layouts below 960px
+- **Drive evidence** - Check the reported failure, last reading, raw counter changes and available history.
+- **Phone navigation** - Open Drives, Storage or Workload from the bottom bar. More includes Hosts, Settings and the option to switch to Classic.
 - **API Timeout Configuration** - Adjust timeouts for slow storage systems
 - **Performance Benchmarking** - fio-based benchmarks for throughput, IOPS, and latency with historical tracking
 - **SMART Self-Test History** - Persist and display recent ATA and SCSI/SAS SMART self-test log entries on device detail pages
@@ -336,17 +340,40 @@ see [Standalone Collector Omnibus](docs/INSTALL_COLLECTOR_OMNIBUS.md).
 
 ## Usage
 
-Once scrutiny is running, you can open your browser to `http://localhost:8080` and take a look at the dashboard.
+Open Scrutiny at `http://localhost:8080` or your configured address. For first sign-in, see [2.0 authentication](docs/UPGRADE_2.0.md#authentication-is-enabled-by-default). The password tab appears only when password login is configured.
 
-If you're using the omnibus image, the collector should already have run, and your dashboard should be populate with every
-drive that Scrutiny detected. The collector is configured to run once a day, but you can trigger it manually by running the command below.
-
-For users of the docker Hub/Spoke deployment or manual install: initially the dashboard will be empty.
-After the first collector run, you'll be greeted with a list of all your hard drives and their current smart status.
+The omnibus image normally runs the collector at startup and once a day. A hub with separate collectors stays empty until a collector sends its first report.
 
 ### SMART Dashboard Navigation
 
-The SMART dashboard keeps all devices from each host on the same page. **Search hosts** and page controls appear when the active or archived view has multiple hosts. Search covers all pages. With multiple active hosts, you can choose 5, 10, 25, or 50 hosts per page in Dashboard Settings. The default is 10.
+The drive register opens by default on new and upgraded installations.
+
+| Task | Desktop | Phone |
+| --- | --- | --- |
+| Open settings | **Settings** | **More > Settings** |
+| Return to the previous layout | **More options** (three dots) **> Switch to Classic** | **More > Switch to Classic** |
+| Return from Classic | **Use new UI** in the header | **Use new UI** in the header |
+| Check pools, filesystems and arrays | **Storage > All storage** | **Storage > All storage** |
+
+Save open forms before switching layouts. The page reloads. The choice stays in this browser for this installation and requires local storage. Other browsers keep their own choice. You can also use **Cards** without switching layouts.
+
+#### Find a failing drive
+
+**Drives** lists 25 drives per page, with failures first across hosts. Select a result count or use **Filter** to narrow the list. Counts cover the entire active or archived inventory. Marks beside a host follow label order and appear for groups of up to 20 drives. They do not identify physical slots. When a server lacks register support, a notice explains which filters cover only the current page.
+
+Open a drive to see **Evidence**. A retained failure stays visible if the latest report has expired. **No data** means there is no reading and no enabled failure. An age warning flags SMART readings older than two weeks. The missed-ping monitor uses a separate timeout under **Settings > Health and alerts**. A counter can have a nonzero value without causing a failure. Check the reported reason and timestamp before acting. Verify your backup, drive identity and redundancy before replacement.
+
+For example, [the phone view of Bay 04](docs/drive-evidence-mobile.png) shows 12 reallocated sectors, up from 4. The change is 8. Both SMART and Scrutiny reported a failure in this sample.
+
+#### Other views and settings
+
+- **SMART** opens the full attribute table. Select a reading for history. On a phone use **More** in the drive section bar for temperature, benchmarks, filesystems, identity and risk when available.
+- **Compare** shows two to four drives using the readings captured when you selected them. Clear and reselect to refresh. **Temperature** keeps the existing multi-drive chart. On phones open the three-dot menu beside **Filter** to find these views.
+- **Cards** keeps grouped drives, card density, host paging, filesystem summaries and collector controls on servers that enable them.
+- **Storage** lists ZFS pools, Btrfs filesystems and MDADM arrays. If a link is hidden, check **Settings > Navigation**. A storage warning and a failed SMART check describe different things. If one source fails, retry it independently. Switching to Classic from the combined Storage overview opens its dashboard. Individual storage links work in either layout.
+- **Settings** groups shared preferences by topic. Display, health and alerts, reports and navigation apply on Save. SMART override and notification channel actions apply immediately. The appearance menu changes the shared theme. The public welcome and sign-in screens follow system appearance.
+
+The Classic SMART dashboard keeps all devices from each host on the same page. **Search hosts** and page controls appear when the active or archived view has multiple hosts. Search covers all pages. With multiple active hosts, you can choose 5, 10, 25, or 50 hosts per page in Dashboard Settings. The default is 10.
 
 Archiving, unarchiving, or deleting a device reloads the current page. Scrutiny moves to the last valid page only when the current page no longer exists. MDADM arrays remain available from the dedicated MDADM page and do not appear among SMART device cards.
 
@@ -615,8 +642,8 @@ These quick actions create device-specific overrides. To remove an override, cli
 
 ### From Dashboard Settings (Global)
 
-1. Open Dashboard Settings (gear icon)
-2. Expand **SMART Attribute Overrides**
+1. Open **Settings**. On a phone, select **More > Settings**.
+2. Select **SMART overrides**. In Classic, open Dashboard Settings and expand **SMART Attribute Overrides**.
 3. Fill in the override form:
    - **Protocol**: ATA, NVMe, or SCSI
    - **Attribute ID**: The attribute identifier (e.g., `199` for UltraDMA CRC Error Count, `media_errors` for NVMe)
@@ -644,7 +671,7 @@ Overrides apply at the next SMART data collection. Device status is recalculated
 
 Scrutiny can apply vetted ATA consumer drive model or family overrides when evaluating SMART status and computing replacement risk. These profiles are intended to improve interpretation for common SATA HDD and SSD lines using validated thresholds informed by Backblaze failure data.
 
-The feature is enabled by default and can be disabled globally in Dashboard Settings if you prefer generic ATA rules only. On ATA drive detail pages, Scrutiny also shows which evaluation path was used so the replacement-risk output is transparent:
+The feature is enabled by default and can be disabled under **Settings > Health and alerts > Consumer Drive Profiles** if you prefer generic ATA rules only. On ATA drive detail pages, Scrutiny also shows which evaluation path was used so the replacement-risk output is transparent:
 
 - matched consumer drive profile family
 - generic ATA rules because profiles were disabled
@@ -707,7 +734,7 @@ Scrutiny can generate and email periodic health reports summarizing device statu
 
 > **Note:** This feature is a work in progress. It is functional and tested, but the UI and report content may change based on feedback. We'd appreciate hearing about your experience -- please open an issue with suggestions or bug reports.
 
-**Configuration** is done via the Settings page in the web UI, or via the `/api/settings` API:
+Configure delivery under **Settings > Scheduled reports** or through `/api/settings`. Set the [PDF directory](docs/UPGRADE_2.0.md#report-pdf-directory-is-config-only) in the server configuration.
 
 | Setting | Key | Default | Description |
 | ------- | --- | ------- | ----------- |

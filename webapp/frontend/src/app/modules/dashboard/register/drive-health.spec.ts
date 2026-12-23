@@ -1,0 +1,27 @@
+import { DeviceSummaryModel } from 'app/core/models/device-summary-model';
+import { MetricsStatusThreshold as Threshold } from 'app/core/config/app.config';
+import { driveHealth, hasReading, staleReading } from './drive-health';
+
+describe('Drive register status', () => {
+    const row = (device_status: number, forced = false) => ({ device: { device_status, has_forced_failure: forced } }) as DeviceSummaryModel;
+
+    it('distinguishes empty readings from measured zeroes', () => {
+        expect(hasReading({})).toBeFalse();
+        expect(hasReading({ temp: 0 })).toBeTrue();
+        expect(driveHealth(row(0), Threshold.Both).health).toBe('unknown');
+        expect(driveHealth({ ...row(0), smart: { pending: 0 } }, Threshold.Both).health).toBe('passed');
+    });
+
+    it('keeps retained failures and uses the configured threshold and overrides', () => {
+        expect(driveHealth(row(2), Threshold.Smart).health).toBe('unknown');
+        expect(driveHealth(row(2), Threshold.Scrutiny).health).toBe('failed');
+        expect(driveHealth(row(0, true), Threshold.Smart).health).toBe('failed');
+        expect(driveHealth({ ...row(3), smart: { media_errors: 11 } }, Threshold.Both).evidence).toBe('Media errors · 11');
+    });
+
+    it('flags old evidence separately from the health classification', () => {
+        expect(staleReading(new Date(Date.now() - 15 * 86400000).toISOString())).toBeTrue();
+        expect(staleReading(new Date().toISOString())).toBeFalse();
+        expect(staleReading()).toBeFalse();
+    });
+});

@@ -19,6 +19,7 @@ export interface SummaryPageRequest {
     sort?: DashboardSort;
     display?: DashboardDisplay;
     hostSearch?: string;
+    register?: { search: string; health: string; host: string };
 }
 
 @Injectable({
@@ -93,6 +94,12 @@ export class DashboardService {
         if (request.display) {
             params['display'] = request.display;
         }
+        if (request.register) {
+            params['view'] = 'register';
+            if (request.register.search) params['search'] = request.register.search;
+            if (request.register.health) params['health'] = request.register.health;
+            if (request.register.host) params['exact_host'] = request.register.host;
+        }
         if (request.hostSearch) {
             params['host'] = request.hostSearch;
         }
@@ -105,7 +112,7 @@ export class DashboardService {
                 } as DeviceSummaryPage;
             }),
             tap((response) => {
-                this._pageData.next(response);
+                if (!request.register) this._pageData.next(response);
             })
         );
     }

@@ -15,16 +15,41 @@ type DeviceSummaryWrapper struct {
 	Success bool    `json:"success"`
 }
 
+// Register metadata is opt-in. Totals and host counts span the selected archive
+// scope, before search, health and host filters. Order contains just this page.
+type RegisterCounts struct {
+	Passed  int `json:"passed"`
+	Failed  int `json:"failed"`
+	Unknown int `json:"unknown"`
+}
+
+type RegisterHost struct {
+	Host string `json:"host"`
+	RegisterCounts
+	Marks []string `json:"marks,omitempty"`
+}
+
+type RegisterMetadata struct {
+	RegisterCounts
+	Order []string       `json:"order"`
+	Hosts []RegisterHost `json:"hosts"`
+}
+
 type PaginationMetadata struct {
-	Page                int `json:"page"`
-	PageSize            int `json:"page_size"`
-	TotalItems          int `json:"total_items"`
-	UnfilteredHostCount int `json:"unfiltered_host_count"`
-	TotalPages          int `json:"total_pages"`
-	AttentionCount      int `json:"attention_count"`
+	Register            *RegisterMetadata `json:"register,omitempty"`
+	Page                int               `json:"page"`
+	PageSize            int               `json:"page_size"`
+	TotalItems          int               `json:"total_items"`
+	UnfilteredHostCount int               `json:"unfiltered_host_count"`
+	TotalPages          int               `json:"total_pages"`
+	AttentionCount      int               `json:"attention_count"`
 }
 
 type DeviceSummaryPageOptions struct {
+	Register    bool
+	Health      string
+	Search      string
+	ExactHost   string
 	Sort        string
 	Display     string
 	HostSearch  string
@@ -65,6 +90,11 @@ type DeviceSummary struct {
 	Stale *bool `json:"stale,omitempty"`
 }
 type SmartSummary struct {
+	Reallocated    *int64    `json:"reallocated,omitempty"`
+	Pending        *int64    `json:"pending,omitempty"`
+	Uncorrectable  *int64    `json:"uncorrectable,omitempty"`
+	MediaErrors    *int64    `json:"media_errors,omitempty"`
+	GrownDefects   *int64    `json:"grown_defects,omitempty"`
 	CollectorDate  time.Time `json:"collector_date,omitempty"`
 	PercentageUsed *int64    `json:"percentage_used,omitempty"`
 	WearoutValue   *int64    `json:"wearout_value,omitempty"`

@@ -138,6 +138,21 @@ func parseSummaryPageOptions(c *gin.Context) (models.DeviceSummaryPageOptions, e
 		options.GroupByHost = true
 	}
 
+	if c.Query("view") == "register" {
+		if options.GroupByHost || options.HostSearch != "" {
+			return options, fmt.Errorf("register requires device paging")
+		}
+		options.Register = true
+		options.Health = c.Query("health")
+		switch options.Health {
+		case "", "failed", "unknown", "passed":
+		default:
+			return options, fmt.Errorf("unsupported register health filter")
+		}
+		options.Search = c.Query("search")
+		options.ExactHost = c.Query("exact_host")
+	}
+
 	page, err := strconv.Atoi(c.Query("page"))
 	if err != nil || page < 1 {
 		return options, fmt.Errorf("page must be a positive integer")

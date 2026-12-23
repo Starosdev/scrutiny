@@ -1,3 +1,4 @@
+import { InterfaceService } from 'app/core/interface.service';
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, QueryList, ViewChildren, ViewEncapsulation, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -67,6 +68,8 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
 
     workloadData: Record<string, WorkloadInsightModel>;
     config: AppConfig;
+    readonly ui = inject(InterfaceService);
+    loadFailed = false;
     durationKey = 'week';
     hostGroups: { [hostId: string]: WorkloadInsightModel[] } = {};
     hostDataSources: { [hostId: string]: MatTableDataSource<WorkloadInsightModel> } = {};
@@ -93,7 +96,7 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
 
             if (oldConfig !== newConfig) {
                 this.config = config;
-                if (oldConfig) {
+                if (oldConfig && this.ui.classic) {
                     this.refreshComponent();
                 }
             }
@@ -160,7 +163,16 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
 
     changeDuration(durationKey: string): void {
         this.durationKey = durationKey;
-        this._workloadService.getWorkloadData(durationKey).subscribe();
+        this.loadFailed = false;
+        this._workloadService
+            .getWorkloadData(durationKey)
+            .pipe(takeUntil(this._unsubscribeAll))
+            .subscribe({
+                error: () => {
+                    this.loadFailed = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+            });
     }
 
     navigateToDevice(deviceId: string): void {
@@ -250,6 +262,7 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
             identifier = this.buildNameTitle(insight);
         }
 
+        if (!this.ui.classic && insight.label && insight.label !== identifier) parts.push(insight.label);
         parts.push(identifier);
         return parts.join(' - ');
     }

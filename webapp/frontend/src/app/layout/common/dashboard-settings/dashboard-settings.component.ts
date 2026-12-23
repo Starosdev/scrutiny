@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
     AppConfig,
@@ -35,7 +35,7 @@ import { NotifyUrlService } from 'app/core/config/notify-url.service';
 import { getBasePath } from 'app/app.routing';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel, MatHint } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
@@ -92,7 +92,11 @@ import { TemperaturePipe } from 'app/shared/temperature.pipe';
         HelpLinkIconComponent,
     ],
 })
-export class DashboardSettingsComponent implements OnInit {
+export class DashboardSettingsComponent implements OnInit, OnDestroy {
+    readonly section = inject<{ section?: string }>(MAT_DIALOG_DATA, { optional: true })?.section ?? '';
+    get immediate(): boolean {
+        return this.section === 'SMART overrides' || this.section === 'Notification channels';
+    }
     private readonly _configService = inject(ScrutinyConfigService);
     private readonly _overrideService = inject(AttributeOverrideService);
     private readonly _dashboardService = inject(DashboardService);
@@ -192,6 +196,7 @@ export class DashboardSettingsComponent implements OnInit {
     }
 
     get notificationSettingsInvalid(): boolean {
+        if (this.section && this.section !== 'Health and alerts') return false;
         return this.temperatureSettingsInvalid || this.filesystemUsageThresholdInvalid;
     }
 
@@ -298,6 +303,11 @@ export class DashboardSettingsComponent implements OnInit {
         this._unsubscribeAll = new Subject();
     }
 
+    ngOnDestroy(): void {
+        this._unsubscribeAll.next();
+        this._unsubscribeAll.complete();
+    }
+
     ngOnInit(): void {
         // Subscribe to config changes
         this._configService.config$.pipe(takeUntil(this._unsubscribeAll)).subscribe((config: AppConfig) => {
@@ -375,11 +385,20 @@ export class DashboardSettingsComponent implements OnInit {
         });
 
         // Load attribute overrides
-        this.loadOverrides();
-        this.loadOverrideDevices();
-
-        // Load notification URLs
-        this.loadNotifyUrls();
+        if (!this.section || this.section === 'SMART overrides') {
+            this.loadOverrides();
+            this.loadOverrideDevices();
+        }
+        if (!this.section || this.section === 'Notification channels') this.loadNotifyUrls();
+        if (this.section === 'Display') {
+            this._dashboardService
+                .getSummaryPage({ page: 1, groupBy: 'host' })
+                .pipe(takeUntil(this._unsubscribeAll))
+                .subscribe((page) => {
+                    this.hasMultipleActiveHosts = page.pagination?.unfiltered_host_count > 1;
+                    this._changeDetectorRef.markForCheck();
+                });
+        }
     }
 
     loadOverrides(): void {
@@ -732,7 +751,15 @@ export class DashboardSettingsComponent implements OnInit {
                 report_pdf_enabled: this.reportPDFEnabled,
             },
         };
-        this._configService.config = newSettings;
+        // Send only fields shown in this panel. The service merges them with the latest server settings.
+        const { navigation, metrics, collector, ...display } = newSettings;
+        const report = this.section === 'Scheduled reports';
+        if (this.section === 'Display') this._configService.config = display;
+        else if (this.section === 'Navigation') this._configService.config = { navigation };
+        else if (report || this.section === 'Health and alerts') {
+            const selected = Object.fromEntries(Object.entries(metrics).filter(([key]) => key.startsWith('report_') === report));
+            this._configService.config = report ? { metrics: selected } : { metrics: selected, collector };
+        } else if (!this.section) this._configService.config = newSettings;
     }
 
     testUptimeKuma(): void {

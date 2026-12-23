@@ -72,6 +72,14 @@ Related changes in the same release:
 - `web.listen.max_body_bytes` (new, default 16 MiB): larger request bodies get HTTP 413.
 - `web.secrets.dir` (new, default `/opt/scrutiny/config`): where generated secrets are saved.
 
+## Find your drives after signing in
+
+The [drive register](../README.md#smart-dashboard-navigation) opens by default. **Drives** lists failures across hosts first. Select a drive to check **Evidence**. For the grouped dashboard, select **Cards** from the drive views menu. On a phone, open that menu beside **Filter**.
+
+To keep the previous interface, save open forms and select **Switch to Classic** from the three-dot menu on desktop or **More** on a phone. The page reloads. Select **Use new UI** in the Classic header to return. This preference uses browser storage for the current installation. Clearing site data restores the default. Switching layouts leaves the server version, database and shared settings unchanged.
+
+Existing drive and storage bookmarks still work. The new **Storage > All storage** page has no Classic equivalent, so switching there opens the Classic dashboard. Check **Settings > Navigation** for hidden storage and workload links. Use **More > Settings** on a phone.
+
 ## Check inactive notification channels
 
 Open **Settings > Notification Channels**. Inactive database entries show **Delivery disabled**
@@ -159,6 +167,7 @@ The `collector` image also gained a `HEALTHCHECK` (cron running, optional age li
 Added, with no breaking change:
 
 - `GET /api/version` is a new public endpoint. It returns the server version, `api_version` (`"2"`), and `auth_required` to anyone, plus a `capabilities` object for authenticated requests (`auth_required`, `scoped_tokens`, `collector_trigger_enabled`, `zfs_pool_modifications_allowed`, `metrics_enabled`, `mqtt_enabled`). `docs/openapi.yaml` `info.version` is now `2` instead of `1.0.0`. `server_version`, `collector_trigger_enabled`, and `zfs_pool_modifications_allowed` stay in the `GET`/`POST /api/settings` responses for existing clients.
+- For a failure-first list, request `GET /api/summary?page=1&page_size=25&view=register&sort=status_desc`. Read the device IDs in `data.pagination.register.order`. The counts cover the full active or archived inventory before filters. Existing clients can keep using the unpaginated or host-grouped summary. See [the API schema](openapi.yaml).
 - Named API tokens with `read`, `collector`, and `admin` scopes: `POST`, `GET`, and `DELETE /api/settings/tokens`. See [AUTH.md](AUTH.md#named-api-tokens-and-scopes).
 - Routes are now grouped by minimum scope. The master token, session JWTs, and auth-disabled mode behave as before (full access), so no existing client changes. The only way to get a 403 for scope is to use a new named token above its scope.
 - A Go test now fails when a registered route and `docs/openapi.yaml` disagree.
