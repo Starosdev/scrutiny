@@ -82,6 +82,14 @@ const ataNameAliases = new Map([
     ['reported ue counts', 'reported uncorrectable errors'],
     ['command timeouts', 'command timeout'],
     ['temperature celsius', 'temperature'],
+    ['temperature internal', 'temperature'],
+    ['drive temperature', 'temperature'],
+    ['device temperature', 'temperature'],
+    // Scrutiny converts these to hours.
+    ['power on minutes', 'power on hours'],
+    ['power on half minutes', 'power on hours'],
+    ['power on seconds', 'power on hours'],
+    ['power on hours and msec', 'power on hours'],
     ['reallocated event count', 'reallocation event count'],
     ['current pending sector', 'current pending sector count'],
     ['pending sector count', 'current pending sector count'],
@@ -446,8 +454,13 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         const attributeMetadata = this.metadata[attributeData.attribute_id];
 
         // EXCEPTION: Transformed attributes (like temperature) always use transformed value
-        // because raw value is packed bytes that aren't human-readable
-        if (attributeMetadata?.display_type === 'transformed' && attributeData.transformed_value) {
+        // because raw value is packed bytes that aren't human-readable.
+        // The conversion is chosen by ID, so it does not apply when the drive reports a different counter there.
+        const isTransformed = attributeMetadata?.display_type === 'transformed';
+        const isOtherCounter = isTransformed && !!this.ataNameOverride(attributeData);
+        // Samples stored before the conversion existed carry 0 with a nonzero raw value.
+        const isConverted = attributeData.transformed_value || (attributeData.transformed_value === 0 && attributeData.raw_value === 0);
+        if (isTransformed && !isOtherCounter && isConverted) {
             return attributeData.transformed_value;
         }
 
@@ -461,7 +474,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             case 'scrutiny':
             default:
                 // Current behavior - use metadata display_type
-                if (attributeMetadata?.display_type === 'raw') {
+                if (attributeMetadata?.display_type === 'raw' || isOtherCounter) {
                     return attributeData.raw_value ?? attributeData.value;
                 }
                 return attributeData.value;
