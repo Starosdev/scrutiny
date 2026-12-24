@@ -118,6 +118,7 @@ func PurgeHosts(c *gin.Context) {
 		for i := range devices {
 			if devices[i].HostId == result.HostID {
 				removeMqttDevice(c, &devices[i])
+				removeDeviceMetrics(c, devices[i].DeviceID)
 			}
 		}
 	}
