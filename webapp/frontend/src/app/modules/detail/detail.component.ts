@@ -5,12 +5,11 @@ import { staleReading } from '../dashboard/register/drive-health';
 import { InterfaceService } from 'app/core/interface.service';
 import { RegisterState } from '../dashboard/register/register-state.service';
 import { Router, RouterLink } from '@angular/router';
-import { DatePipe } from '@angular/common';
 import { readingChange } from './reading-change';
 import { ReadingTraceComponent } from './reading-trace.component';
 import humanizeDuration from 'humanize-duration';
 import { AfterViewInit, ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
-import { Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { DatePipe, Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { AppConfig } from 'app/core/config/app.config';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
@@ -36,7 +35,7 @@ import {
     MatFooterRowDef,
     MatFooterRow,
 } from '@angular/material/table';
-import { Subject } from 'rxjs';
+import { Subject, Observable } from 'rxjs';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { TreoMediaWatcherService } from '@treo/services/media-watcher';
@@ -1125,12 +1124,10 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         const d = this.device;
         const data = { deviceId: d.device_id, title: [d.label || d.model_name, d.host_id, d.device_name].filter(Boolean).join(' / ') };
         this.actionFailed = false;
-        const response =
-            action === 'delete'
-                ? this.dialog.open(DashboardDeviceDeleteDialogComponent, { data }).afterClosed()
-                : d.archived
-                  ? this.archive.unarchiveDevice(d.device_id)
-                  : this.dialog.open(DashboardDeviceArchiveDialogComponent, { data }).afterClosed();
+        let response: Observable<{ success: boolean }>;
+        if (action === 'delete') response = this.dialog.open(DashboardDeviceDeleteDialogComponent, { data }).afterClosed();
+        else if (d.archived) response = this.archive.unarchiveDevice(d.device_id);
+        else response = this.dialog.open(DashboardDeviceArchiveDialogComponent, { data }).afterClosed();
         response.pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll)).subscribe({
             next: (result) => {
                 if (result?.success) {
@@ -1273,9 +1270,11 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         const globalMissedPingTimeout = this.config?.metrics?.missed_ping_timeout_minutes || 15;
 
+        const deviceId = this.device.device_id;
         const dialogRef = this.dialog.open(DetailSettingsComponent, {
             width: '600px',
             data: {
+                deviceId,
                 curMuted: this.device.muted,
                 curLabel: this.device.label,
                 curMissedPingTimeoutOverride: this.device.missed_ping_timeout_override || 0,
@@ -1283,30 +1282,19 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             },
         });
 
-        dialogRef.afterClosed().subscribe((result: undefined | null | { muted: boolean; label: string; missedPingTimeoutOverride: number }) => {
-            if (!result || !this.device) return;
-
-            const promises: Promise<any>[] = [];
-
-            if (result.muted !== this.device.muted) {
-                promises.push(this._detailService.setMuted(this.device.device_id, result.muted).toPromise());
-            }
-
-            if (result.label !== this.device.label) {
-                promises.push(this._detailService.setLabel(this.device.device_id, result.label).toPromise());
-            }
-
-            const currentOverride = this.device.missed_ping_timeout_override || 0;
-            if (result.missedPingTimeoutOverride !== currentOverride) {
-                promises.push(this._detailService.setMissedPingTimeout(this.device.device_id, result.missedPingTimeoutOverride).toPromise());
-            }
-
-            if (promises.length > 0) {
-                Promise.all(promises).then(() => {
-                    return this._detailService.getData(this.device.device_id).toPromise();
-                });
-            }
-        });
+        const settings = dialogRef.componentInstance;
+        dialogRef
+            .afterClosed()
+            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .subscribe(() => {
+                if (!settings.changed) return;
+                this._detailService
+                    .getData(deviceId)
+                    .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+                    .subscribe({
+                        error: () => this.reportActionFailure(),
+                    });
+            });
     }
 
     /**

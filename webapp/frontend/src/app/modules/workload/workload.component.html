@@ -23,6 +23,10 @@
                     </div>
                 </div>
 
+                @if (!hasWorkload) {
+                    <p role="status">No workload data for this period. Try a longer period or wait for two SMART reports.</p>
+                }
+
                 <!-- Spike alerts -->
                 @if (spikeDevices.length > 0) {
                     <div class="w-full px-4 mb-4">
@@ -237,7 +241,7 @@
     </div>
 } @else {
     <div class="dashboard-placeholder content-layout fullwidth-basic-content-scroll">
-        <img class="image" src="/assets/images/dashboard-placeholder.png" />
+        <img class="image" src="assets/images/dashboard-placeholder.png" alt="" />
 
         <h1>No Workload Data Available</h1>
 

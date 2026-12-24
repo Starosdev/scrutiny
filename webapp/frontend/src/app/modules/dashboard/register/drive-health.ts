@@ -36,7 +36,10 @@ export function driveHealth({ device, smart }: DeviceSummaryModel, threshold: Me
     const count = counters.find(([key]) => smart?.[key] > 0);
     let evidence = health === 'passed' ? 'Checks passed' : 'Open evidence for reason';
     if (count && !device.has_forced_failure) evidence = count[1] + ' · ' + smart[count[0]];
-    if (!measured) evidence = device.has_forced_failure ? 'Forced failure · No reading' : source ? 'Last known failure · No reading' : 'No SMART reading';
+    if (!measured) {
+        evidence = source ? 'Last known failure · No reading' : 'No SMART reading';
+        if (device.has_forced_failure) evidence = 'Forced failure · No reading';
+    }
     return {
         health,
         evidence,

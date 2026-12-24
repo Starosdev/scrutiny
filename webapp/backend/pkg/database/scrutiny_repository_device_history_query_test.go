@@ -30,12 +30,12 @@ func TestDeviceHistoryQueriesUseDeviceIdentityInsteadOfHostID(t *testing.T) {
 		`|> sort(columns: ["_time"])`,
 		"|> window(every: 1d, createEmpty: false)",
 		`|> last(column: "_time")`,
-		`|> duplicate(column: "_stop", as: "_time")`,
 		"|> group()",
 		"|> tail(n: 1, offset: 0)",
 	}, "\n")
 	require.Contains(t, smartQuery, mergeSeries)
 	require.NotContains(t, smartQuery, "aggregateWindow")
+	require.NotContains(t, smartQuery, `duplicate(column: "_stop", as: "_time")`)
 
 	temperatureQuery := deviceRepo.aggregateTempQuery(DURATION_KEY_FOREVER, []string{"device-1"}, []string{"wwn-1"})
 	require.Contains(t, temperatureQuery, `r["device_wwn"]`)

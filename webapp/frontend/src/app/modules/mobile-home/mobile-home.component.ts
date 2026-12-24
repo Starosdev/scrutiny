@@ -80,6 +80,12 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
         this._router.navigate([item.route]);
     }
 
+    private driveSeverity(row: DeviceSummaryModel, status: number): keyof HealthCounts | 'no data' {
+        if (row.device.has_forced_failure || status === MetricsStatusThreshold.Both) return 'critical';
+        if (status) return 'warning';
+        return hasReading(row.smart) ? 'healthy' : 'no data';
+    }
+
     private _processDriveData(data: { [key: string]: DeviceSummaryModel }, threshold: MetricsStatusThreshold): void {
         this.missingReports = 0;
         this.driveCounts = { healthy: 0, warning: 0, critical: 0 };
@@ -98,18 +104,12 @@ export class MobileHomeComponent implements OnInit, OnDestroy {
             // it has no SMART results, even though its badge reads "unknown".
             // tslint:disable-next-line:no-bitwise
             const status = (device.device.device_status ?? 0) & threshold;
-            const missing = !device.device.has_forced_failure && status === 0 && !hasReading(device.smart);
-            if (!missing && !device.device.has_forced_failure && status === 0) {
+            const severity = this.driveSeverity(device, status);
+            if (severity === 'healthy') {
                 this.driveCounts.healthy++;
             } else {
-                const severity = missing ? 'no data' : device.device.has_forced_failure || status === MetricsStatusThreshold.Both ? 'critical' : 'warning';
-                if (missing) {
-                    this.missingReports++;
-                } else if (severity === 'critical') {
-                    this.driveCounts.critical++;
-                } else {
-                    this.driveCounts.warning++;
-                }
+                if (severity === 'no data') this.missingReports++;
+                else this.driveCounts[severity]++;
                 driveAttention.push({
                     type: 'drive',
                     id: wwn,

@@ -66,6 +66,7 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly _mediaWatcherService = inject(TreoMediaWatcherService);
     private readonly router = inject(Router);
 
+    hasWorkload = false;
     workloadData: Record<string, WorkloadInsightModel>;
     config: AppConfig;
     readonly ui = inject(InterfaceService);
@@ -106,6 +107,7 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
             this.workloadData = data;
             if (data) {
                 const insights = Object.values(data);
+                this.hasWorkload = insights.length > 0;
                 this.spikeDevices = insights.filter((d) => d.spike?.detected);
 
                 this.hostGroups = {};
@@ -285,6 +287,6 @@ export class WorkloadComponent implements OnInit, AfterViewInit, OnDestroy {
         const currentUrl = this.router.url;
         this.router.routeReuseStrategy.shouldReuseRoute = () => false;
         this.router.onSameUrlNavigation = 'reload';
-        this.router.navigate([currentUrl]);
+        this.router.navigateByUrl(currentUrl);
     }
 }

@@ -40,7 +40,7 @@ export class DriveRegisterComponent {
     readonly statuses: DriveHealth[] = ['failed', 'unknown', 'passed'];
     readonly selected = this.state.selected;
     private readonly details = inject(DetailService);
-    // The summary score uses fewer counters and no trend history. Subscribe only in Compare.
+    // Fetch current risk for selected drives only while comparing.
     readonly risks = computed(() =>
         this.selected().map(({ device }) =>
             this.details.getReplacementRisk(device.device_id).pipe(

@@ -75,6 +75,9 @@ func TestSharedWWNHistory_Integration(t *testing.T) {
 		require.NoError(t, err)
 		temps := []int64{}
 		for _, smart := range history {
+			if smart.Temp == 30 {
+				require.True(t, now.Add(-time.Hour).Equal(smart.Date), "history must preserve the collection time, got %v", smart.Date)
+			}
 			temps = append(temps, smart.Temp)
 		}
 		return temps

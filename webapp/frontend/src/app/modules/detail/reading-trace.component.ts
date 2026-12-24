@@ -118,7 +118,8 @@ export class ReadingTraceComponent {
             const x = span ? (600 * (Date.parse(s.date) - start)) / span : 300;
             const y = max === min ? 70 : 136 - (132 * (s.value - min)) / (max - min);
             points.push({ ...s, x, y });
-            path += gap ? 'M' + x + ' ' + y : this.stepped() ? 'H' + x + 'V' + y : 'L' + x + ' ' + y;
+            if (!gap && this.stepped()) path += 'H' + x + 'V' + y;
+            else path += (gap ? 'M' : 'L') + x + ' ' + y;
             gap = false;
         }
         return { points, path, min, max };

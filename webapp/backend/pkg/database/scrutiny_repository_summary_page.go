@@ -345,25 +345,7 @@ func registerSummaries(rows []*models.DeviceSummary, options models.DeviceSummar
 			result.Hosts = append(result.Hosts, models.RegisterHost{Host: d.HostId})
 		}
 		host := &result.Hosts[len(result.Hosts)-1]
-		health := "passed"
-		switch {
-		case summaryNeedsAttention(item, options.StatusThreshold):
-			health = "failed"
-			host.Failed++
-			result.Failed++
-		case item.SmartResults == nil:
-			health = "unknown"
-			host.Unknown++
-			result.Unknown++
-		default:
-			host.Passed++
-			result.Passed++
-		}
-		if host.Passed+host.Failed+host.Unknown <= 20 {
-			host.Marks = append(host.Marks, health)
-		} else {
-			host.Marks = nil
-		}
+		health := countRegisterDrive(item, host, result, options.StatusThreshold)
 		if options.Health != "" && options.Health != health || options.ExactHost != "" && options.ExactHost != d.HostId {
 			continue
 		}
@@ -373,4 +355,27 @@ func registerSummaries(rows []*models.DeviceSummary, options models.DeviceSummar
 		selected = append(selected, item)
 	}
 	return result, selected
+}
+
+func countRegisterDrive(item *models.DeviceSummary, host *models.RegisterHost, result *models.RegisterMetadata, threshold pkg.MetricsStatusThreshold) string {
+	health := "passed"
+	switch {
+	case summaryNeedsAttention(item, threshold):
+		health = "failed"
+		host.Failed++
+		result.Failed++
+	case item.SmartResults == nil:
+		health = "unknown"
+		host.Unknown++
+		result.Unknown++
+	default:
+		host.Passed++
+		result.Passed++
+	}
+	if host.Passed+host.Failed+host.Unknown <= 20 {
+		host.Marks = append(host.Marks, health)
+	} else {
+		host.Marks = nil
+	}
+	return health
 }

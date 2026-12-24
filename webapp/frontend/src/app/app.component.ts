@@ -1,7 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, DOCUMENT } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, DOCUMENT, signal } from '@angular/core';
 import { InterfaceService } from './core/interface.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { signal } from '@angular/core';
 import { NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 
 @Component({

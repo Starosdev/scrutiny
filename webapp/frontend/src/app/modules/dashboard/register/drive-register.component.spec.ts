@@ -80,4 +80,48 @@ describe('Drive register comparison', () => {
         expect(returned.view()).toBe('list');
         expect(state.fromComparison).toBeFalse();
     });
+
+    it('recovers from an unavailable page and clears selection on archive switches', () => {
+        const disk = drive('b');
+        const page = { summary: { b: disk }, pagination: { total_pages: 1, register: { order: ['b'], hosts: [], failed: 1, passed: 0, unknown: 0 } } };
+        const fetch = spyOn(TestBed.inject(DashboardService), 'getSummaryPage').and.returnValues(
+            throwError(() => new Error('unavailable')),
+            of(page as never),
+            of(page as never)
+        );
+        const fixture = TestBed.createComponent(DriveRegisterComponent);
+        const component = fixture.componentInstance;
+        fixture.detectChanges();
+        expect(component.response().error).toBeTrue();
+        component.reload();
+        fixture.detectChanges();
+        expect(component.visible().map((row) => row.id)).toEqual(['b']);
+        component.remember('b');
+        expect(state.order).toEqual(['b']);
+        component.select(disk);
+        component.filter({ archived: true });
+        fixture.detectChanges();
+        expect(component.ids()).toEqual([]);
+        expect(component.query().page).toBe(1);
+        expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('narrows results locally on an older server and resets filters', () => {
+        const disk = drive('b');
+        disk.device.host_id = 'host';
+        const summary = { b: disk, a: drive('a') };
+        spyOn(TestBed.inject(DashboardService), 'getSummaryPage').and.returnValue(of({ summary, pagination: { total_pages: 1 } } as never));
+        const fixture = TestBed.createComponent(DriveRegisterComponent);
+        const component = fixture.componentInstance;
+        fixture.detectChanges();
+        component.filter({ health: 'failed', host: 'host', search: 'HOST' });
+        expect(component.visible().map((row) => row.id)).toEqual(['b']);
+        component.filter({ health: 'passed' });
+        expect(component.visible()).toEqual([]);
+        component.clear();
+        expect(component.visible()).toHaveSize(2);
+        component.select(disk);
+        component.select(disk);
+        expect(component.ids()).toEqual([]);
+    });
 });

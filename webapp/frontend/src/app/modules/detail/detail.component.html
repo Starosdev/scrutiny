@@ -139,7 +139,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <small>Prior {{ (smart_results[1]?.date | date: 'short') || 'unavailable' }} · Latest {{ smart_results[0].date | date: 'short' }}</small>
+                    <small>Daily samples · Prior {{ (smart_results[1]?.date | date: 'short') || 'unavailable' }} · Latest {{ smart_results[0].date | date: 'short' }}</small>
                     @if (reasons.length) {
                         <dl class="reasons" aria-label="Reasons for flagged readings">
                             @for (group of reasons; track group.reason) {

@@ -2272,6 +2272,7 @@ components:
             device:
               $ref: "#/components/schemas/Device"
             smart_results:
+              description: Latest SMART sample per UTC day, newest first. Each date is the sample timestamp.
               type: array
               items:
                 $ref: "#/components/schemas/SmartMeasurement"

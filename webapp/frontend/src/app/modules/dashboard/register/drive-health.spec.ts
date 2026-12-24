@@ -29,5 +29,10 @@ describe('Drive register status', () => {
         expect(staleReading(new Date(Date.now() - 15 * 86400000).toISOString())).toBeTrue();
         expect(staleReading(new Date().toISOString())).toBeFalse();
         expect(staleReading()).toBeFalse();
+        const now = Date.now();
+        spyOn(Date, 'now').and.returnValue(now);
+        const boundary = now - 14 * 86400000;
+        expect(staleReading(new Date(boundary).toISOString())).toBeFalse();
+        expect(staleReading(new Date(boundary - 1).toISOString())).toBeTrue();
     });
 });

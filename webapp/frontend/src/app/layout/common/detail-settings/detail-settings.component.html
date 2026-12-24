@@ -4,7 +4,7 @@
         <div class="flex flex-col gt-xs:flex-row">
             <mat-form-field class="flex-auto gt-xs:pr-3">
                 <mat-label>Custom Label</mat-label>
-                <input matInput [(ngModel)]="label" name="label" placeholder="e.g., Parity 1, Data Drive" />
+                <input [disabled]="saving" matInput [(ngModel)]="label" name="label" placeholder="e.g., Parity 1, Data Drive" />
                 <mat-hint>A friendly name to identify this drive</mat-hint>
             </mat-form-field>
         </div>
@@ -22,7 +22,7 @@
         <div class="flex flex-col gt-xs:flex-row">
             <mat-form-field class="flex-auto gt-xs:pr-3">
                 <mat-label>Notifications</mat-label>
-                <mat-select [(value)]="muted">
+                <mat-select [disabled]="saving" [(value)]="muted">
                     <mat-option [value]="false">Enabled</mat-option>
                     <mat-option [value]="true">Disabled</mat-option>
                 </mat-select>
@@ -32,13 +32,16 @@
         <div class="flex flex-col gt-xs:flex-row">
             <mat-form-field class="flex-auto gt-xs:pr-3">
                 <mat-label>Missed Ping Timeout Override (minutes)</mat-label>
-                <input matInput type="number" [(ngModel)]="missedPingTimeoutOverride" name="missedPingTimeoutOverride" min="0" placeholder="0" />
+                <input [disabled]="saving" matInput type="number" [(ngModel)]="missedPingTimeoutOverride" name="missedPingTimeoutOverride" min="0" placeholder="0" />
                 <mat-hint>Override the global missed ping timeout for this device. 0 = use global ({{ data.globalMissedPingTimeout }} min)</mat-hint>
             </mat-form-field>
         </div>
     </form>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close>Cancel</button>
-    <button mat-button [mat-dialog-close]="{ muted, label, missedPingTimeoutOverride }" cdkFocusInitial>Save</button>
+    @if (failed.length) {
+        <p role="alert">Could not save {{ failed.join(', ') }}. Check the values and try again.</p>
+    }
+    <button mat-button [disabled]="saving" mat-dialog-close>Cancel</button>
+    <button mat-button [disabled]="saving" (click)="save()" cdkFocusInitial>{{ saving ? 'Saving…' : 'Save' }}</button>
 </mat-dialog-actions>

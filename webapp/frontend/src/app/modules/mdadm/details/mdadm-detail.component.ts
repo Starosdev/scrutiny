@@ -124,8 +124,8 @@ export class MDADMDetailComponent implements OnInit, OnDestroy {
                 forceNiceScale: true,
             },
             legend: {
-                position: 'top',
-                horizontalAlign: 'right',
+                position: 'bottom',
+                horizontalAlign: 'center',
             },
         };
     }

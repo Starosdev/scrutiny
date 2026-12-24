@@ -315,13 +315,12 @@ func (sr *scrutinyRepository) generateSmartAttributesSubquery(historyFilter stri
 		// One device's points can sit in several series (device_id-tagged, untagged, or tagged with an
 		// earlier device_id, with any protocol tag). Pivot each point into one row, merge the rows, and
 		// keep the newest whole row of each UTC day, so fields never mix across points and the entry limit
-		// counts rows. _time is the end of the day window, as aggregateWindow reported it.
+		// counts rows. Keep the sample time. The open window ends at query time.
 		"|> schema.fieldsAsCols()",
 		"|> group()",
 		`|> sort(columns: ["_time"])`,
 		fmt.Sprintf(`|> window(every: %s, createEmpty: false)`, RESOLUTION_1_DAY),
 		`|> last(column: "_time")`,
-		`|> duplicate(column: "_stop", as: "_time")`,
 		"|> group()",
 	}
 

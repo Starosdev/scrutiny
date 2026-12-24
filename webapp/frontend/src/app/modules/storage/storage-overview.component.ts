@@ -19,7 +19,7 @@ interface StorageRow {
     used: number;
 }
 
-function source(title: string, route: string, detail: string, request: Observable<StorageRow[]>) {
+function source(flag: string, title: string, route: string, detail: string, request: Observable<StorageRow[]>) {
     const retry = new Subject<void>();
     const result = toSignal(
         retry.pipe(
@@ -33,7 +33,7 @@ function source(title: string, route: string, detail: string, request: Observabl
             )
         )
     );
-    return { title, route, detail, retry, result };
+    return { flag, title, route, detail, retry, result };
 }
 
 @Component({
@@ -48,6 +48,7 @@ export class StorageOverviewComponent {
     readonly config = toSignal(inject(ScrutinyConfigService).config$);
     readonly sources = [
         source(
+            'show_zfs_pools',
             'ZFS pools',
             '/zfs-pools',
             '/zfs-pool',
@@ -69,6 +70,7 @@ export class StorageOverviewComponent {
                 )
         ),
         source(
+            'show_btrfs',
             'Btrfs filesystems',
             '/btrfs-filesystems',
             '/btrfs-filesystem',
@@ -89,6 +91,7 @@ export class StorageOverviewComponent {
                 )
         ),
         source(
+            'show_mdadm',
             'MDADM arrays',
             '/mdadm',
             '/mdadm',
