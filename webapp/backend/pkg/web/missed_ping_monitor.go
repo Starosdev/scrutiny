@@ -431,6 +431,9 @@ func (m *MissedPingMonitor) autoArchiveStaleDevices(now time.Time) {
 		if m.appEngine.MqttPublisher != nil {
 			m.appEngine.MqttPublisher.RemoveDevice(device)
 		}
+		if m.appEngine.MetricsCollector != nil {
+			m.appEngine.MetricsCollector.RemoveDevice(device.DeviceID)
+		}
 		archived = append(archived, notify.MissedPingDigestDevice{
 			DeviceID: device.DeviceID, WWN: device.WWN, DeviceName: device.DeviceName,
 			SerialNumber: device.SerialNumber, HostId: device.HostId, Label: device.Label, LastSeen: lastSeen,

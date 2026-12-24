@@ -8,7 +8,9 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/metrics"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -457,9 +459,14 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
 
 	repo := mock_database.NewMockDeviceRepo(mockCtrl)
 	now := time.Now()
-	repo.EXPECT().GetDevices(gomock.Any()).Return([]models.Device{
+	devices := []models.Device{
 		{DeviceID: "old"}, {DeviceID: "recent"}, {DeviceID: "already", Archived: true}, {DeviceID: "never"},
-	}, nil)
+	}
+	ae.MetricsCollector = metrics.NewCollector(ae.Logger)
+	for i := range devices {
+		ae.MetricsCollector.UpdateDeviceMetrics(&devices[i], &measurements.Smart{}, models.DeviceSelfTestHealth{})
+	}
+	repo.EXPECT().GetDevices(gomock.Any()).Return(devices, nil)
 	repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(map[string]time.Time{
 		"old": now.Add(-8 * 24 * time.Hour), "recent": now.Add(-6 * 24 * time.Hour), "already": now.Add(-30 * 24 * time.Hour),
 	}, nil)
@@ -470,6 +477,23 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
 	monitor := NewMissedPingMonitor(ae)
 	monitor.deviceRepo = repo
 	monitor.autoArchiveStaleDevices(now)
+
+	families, err := ae.MetricsCollector.GetRegistry().Gather()
+	require.NoError(t, err)
+	var exported []string
+	for _, family := range families {
+		if family.GetName() != "scrutiny_device_info" {
+			continue
+		}
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "device_id" {
+					exported = append(exported, label.GetValue())
+				}
+			}
+		}
+	}
+	require.ElementsMatch(t, []string{"recent", "never"}, exported)
 }
 
 func TestMissedPingMonitor_AutoArchiveStaleDevices_DisabledByDefault(t *testing.T) {
