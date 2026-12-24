@@ -372,7 +372,7 @@ const configKeyAutoArchiveStaleDays = "web.devices.auto_archive_stale_days"
 
 // autoArchiveStaleDevices archives devices whose last SMART submission is older than
 // web.devices.auto_archive_stale_days. It archives through AutoArchiveDevice, which also marks the
-// device auto-archived, and removes archived devices from MQTT, matching the archive endpoints. Devices that never
+// device auto-archived, and removes archived devices from MQTT and Prometheus. Devices that never
 // reported are left alone. This includes devices dropped by a failed smartctl --info scan (#969),
 // which stop reporting and so age out like any other silent device.
 func (m *MissedPingMonitor) autoArchiveStaleDevices(now time.Time) {
@@ -428,12 +428,7 @@ func (m *MissedPingMonitor) autoArchiveStaleDevices(now time.Time) {
 		}
 		m.logger.Warnf("Auto-archived device %s (%s): not seen since %s (threshold: %d days)",
 			device.DeviceID, device.DeviceName, lastSeen.Format(time.RFC3339), days)
-		if m.appEngine.MqttPublisher != nil {
-			m.appEngine.MqttPublisher.RemoveDevice(device)
-		}
-		if m.appEngine.MetricsCollector != nil {
-			m.appEngine.MetricsCollector.RemoveDevice(device.DeviceID)
-		}
+		m.removeArchivedDeviceFromExports(device)
 		archived = append(archived, notify.MissedPingDigestDevice{
 			DeviceID: device.DeviceID, WWN: device.WWN, DeviceName: device.DeviceName,
 			SerialNumber: device.SerialNumber, HostId: device.HostId, Label: device.Label, LastSeen: lastSeen,
@@ -441,6 +436,15 @@ func (m *MissedPingMonitor) autoArchiveStaleDevices(now time.Time) {
 	}
 	if len(archived) > 0 {
 		m.sendAutoArchiveNotification(repo, archived, days, settings)
+	}
+}
+
+func (m *MissedPingMonitor) removeArchivedDeviceFromExports(device *models.Device) {
+	if m.appEngine.MqttPublisher != nil {
+		m.appEngine.MqttPublisher.RemoveDevice(device)
+	}
+	if m.appEngine.MetricsCollector != nil {
+		m.appEngine.MetricsCollector.RemoveDevice(device.DeviceID)
 	}
 }
 

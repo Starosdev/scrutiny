@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -460,7 +461,11 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
 	repo := mock_database.NewMockDeviceRepo(mockCtrl)
 	now := time.Now()
 	devices := []models.Device{
-		{DeviceID: "old"}, {DeviceID: "recent"}, {DeviceID: "already", Archived: true}, {DeviceID: "never"},
+		{DeviceID: "old"},
+		{DeviceID: "recent"},
+		{DeviceID: "already", Archived: true},
+		{DeviceID: "never"},
+		{DeviceID: "failed"},
 	}
 	ae.MetricsCollector = metrics.NewCollector(ae.Logger)
 	for i := range devices {
@@ -468,10 +473,14 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
 	}
 	repo.EXPECT().GetDevices(gomock.Any()).Return(devices, nil)
 	repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(map[string]time.Time{
-		"old": now.Add(-8 * 24 * time.Hour), "recent": now.Add(-6 * 24 * time.Hour), "already": now.Add(-30 * 24 * time.Hour),
+		"failed":  now.Add(-9 * 24 * time.Hour),
+		"old":     now.Add(-8 * 24 * time.Hour),
+		"recent":  now.Add(-6 * 24 * time.Hour),
+		"already": now.Add(-30 * 24 * time.Hour),
 	}, nil)
 	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil)
 	repo.EXPECT().AutoArchiveDevice(gomock.Any(), "old").Return(nil).Times(1)
+	repo.EXPECT().AutoArchiveDevice(gomock.Any(), "failed").Return(errors.New("archive failed"))
 	repo.EXPECT().GetNotifyUrls(gomock.Any()).Return(nil, nil).AnyTimes()
 
 	monitor := NewMissedPingMonitor(ae)
@@ -493,7 +502,7 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
 			}
 		}
 	}
-	require.ElementsMatch(t, []string{"recent", "never"}, exported)
+	require.ElementsMatch(t, []string{"recent", "never", "failed"}, exported)
 }
 
 func TestMissedPingMonitor_AutoArchiveStaleDevices_DisabledByDefault(t *testing.T) {
