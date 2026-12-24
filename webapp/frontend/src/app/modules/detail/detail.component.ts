@@ -191,6 +191,8 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     readonly register = inject(RegisterState);
     section = 'Evidence';
     evidence: ReturnType<typeof readingChange>[] = [];
+    longReadings = false;
+    reasons: { reason: string; attributes: string[] }[] = [];
     samples: { date: string; value: number }[] = [];
     temperatures: { date: string; value: number }[] = [];
     private readonly deviceChanged = new Subject<void>();
@@ -453,6 +455,16 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         };
         const keys = Object.keys(attrs).sort((a, b) => rank(a) - rank(b));
         this.evidence = keys.filter((key, index) => index < 3 || rank(key) < 2).map((key) => readingChange(this.smart_results, key, this.isAta()));
+        this.longReadings = this.evidence.some(({ before, latest, change }) => [before, latest, change].some((value) => value != null && String(value).length > 7));
+        const groups = new Map<string, string[]>();
+        for (const { attr } of this.evidence) {
+            const reason = attr.status_reason?.trim();
+            if (!attr.status || !reason) continue;
+            const names = groups.get(reason) ?? [];
+            names.push(this.getAttributeName(attr));
+            groups.set(reason, names);
+        }
+        this.reasons = Array.from(groups, ([reason, attributes]) => ({ reason, attributes }));
         this.temperatures = this.smart_results.map((s) => ({
             date: s.date,
             value: this.config?.temperature_unit === 'fahrenheit' && Number.isFinite(s.temp) ? TemperaturePipe.celsiusToFahrenheit(s.temp) : s.temp,
@@ -1121,8 +1133,10 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                   : this.dialog.open(DashboardDeviceArchiveDialogComponent, { data }).afterClosed();
         response.pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll)).subscribe({
             next: (result) => {
-                if (result?.success) this.router.navigateByUrl(this.register.returnTo);
-                else if (result) this.reportActionFailure();
+                if (result?.success) {
+                    this.register.clearComparison();
+                    this.router.navigateByUrl(this.register.returnTo);
+                } else if (result) this.reportActionFailure();
             },
             error: () => this.reportActionFailure(),
         });
@@ -1155,7 +1169,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
     riskCategoryLabel(category: RiskCategory): string {
         const labels: Record<RiskCategory, string> = {
-            healthy: 'Healthy',
+            healthy: this.classic ? 'Healthy' : 'Low',
             monitor: 'Monitor',
             plan_replacement: 'Plan Replacement',
             replace_soon: 'Replace Soon',

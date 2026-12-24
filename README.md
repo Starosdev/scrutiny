@@ -368,7 +368,9 @@ For example, [the phone view of Bay 04](docs/drive-evidence-mobile.png) shows 12
 #### Other views and settings
 
 - **SMART** opens the full attribute table. Select a reading for history. On a phone use **More** in the drive section bar for temperature, benchmarks, filesystems, identity and risk when available.
-- **Compare** shows two to four drives using the readings captured when you selected them. Clear and reselect to refresh. **Temperature** keeps the existing multi-drive chart. On phones open the three-dot menu beside **Filter** to find these views.
+- **Compare** shows two to four drives. Readings reflect the time of selection. Clear and reselect drives to refresh those readings. Open a drive to move through the selected drives, then use **Back to comparison** to return. Clearing the selection, changing archive scope or reloading the app starts a new comparison.
+- **Replacement risk** uses the same 30-day assessment in Compare and drive detail. Compare requests a fresh score each time you open it. A low score can coexist with a failed check. Check the failed attribute and the latest backup before deciding what to do.
+- **Temperature** shows history for multiple drives. On phones, open the three-dot menu beside **Filter** to find the drive views.
 - **Cards** keeps grouped drives, card density, host paging, filesystem summaries and collector controls on servers that enable them.
 - **Storage** lists ZFS pools, Btrfs filesystems and MDADM arrays. If a link is hidden, check **Settings > Navigation**. A storage warning and a failed SMART check describe different things. If one source fails, retry it independently. Switching to Classic from the combined Storage overview opens its dashboard. Individual storage links work in either layout.
 - **Settings** groups shared preferences by topic. Display, health and alerts, reports and navigation apply on Save. SMART override and notification channel actions apply immediately. The appearance menu changes the shared theme. The public welcome and sign-in screens follow system appearance.

@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { DashboardSort } from 'app/core/config/app.config';
+import { DeviceSummaryModel } from 'app/core/models/device-summary-model';
 import { DriveHealth } from 'app/core/models/device-summary-response-wrapper';
 
 export type RegisterView = 'list' | 'cards' | 'temperature' | 'compare';
@@ -18,8 +19,22 @@ export const defaultQuery: RegisterQuery = { page: 1, search: '', host: '', heal
 export class RegisterState {
     readonly query = signal(defaultQuery);
     readonly view = signal<RegisterView>('list');
+    readonly selected = signal<DeviceSummaryModel[]>([]);
+    readonly comparing = signal(false);
+    fromComparison = false;
     order: string[] = [];
     returnTo = '/dashboard';
     focusId = '';
     scroll = 0;
+
+    clearComparison(): void {
+        this.selected.set([]);
+        this.comparing.set(false);
+        if (this.view() === 'compare') this.view.set('list');
+        if (this.fromComparison) {
+            this.fromComparison = false;
+            this.order = [];
+            this.focusId = '';
+        }
+    }
 }

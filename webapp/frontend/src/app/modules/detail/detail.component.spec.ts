@@ -344,6 +344,42 @@ describe('DetailComponent', () => {
         });
     });
 
+    it('keeps Classic terminology and groups identical reasons with the affected attributes in Evidence', () => {
+        expect(component.riskCategoryLabel('healthy')).toBe('Healthy');
+        fixture.destroy();
+        const ui = TestBed.inject(InterfaceService);
+        Object.assign(ui, { classic: false });
+        fixture = TestBed.createComponent(DetailComponent);
+        component = fixture.componentInstance;
+        component.ngOnInit();
+        dataSubject.next({
+            data: {
+                device: { device_id: 'test', device_protocol: 'ATA', device_status: 2 },
+                smart_results: [
+                    {
+                        date: '2026-01-01',
+                        attrs: {
+                            '5': { attribute_id: 5, name: 'Reallocated', raw_value: 8, status: 4, status_reason: 'Critical' },
+                            '197': { attribute_id: 197, name: 'Pending', raw_value: 12345678901, status: 4, status_reason: 'Critical' },
+                            '198': { attribute_id: 198, name: 'Offline', raw_value: 1, status: 2, status_reason: 'Warning' },
+                        },
+                    },
+                ],
+            },
+            metadata: {},
+        });
+        expect(component.displayedStatus).toBe('failed');
+        expect(component.riskCategoryLabel('healthy')).toBe('Low');
+        expect(component.longReadings).toBeTrue();
+        expect(component.reasons).toEqual([
+            { reason: 'Critical', attributes: ['Reallocated', 'Pending'] },
+            { reason: 'Warning', attributes: ['Offline'] },
+        ]);
+        dataSubject.next({ data: { device: { device_id: 'other', device_protocol: 'NVMe' }, smart_results: [] } });
+        expect(component.longReadings).toBeFalse();
+        expect(component.reasons).toEqual([]);
+    });
+
     describe('displayedStatus', () => {
         const withThreshold = (status_threshold: number): void => {
             component.config = { ...component.config, metrics: { status_threshold } } as AppConfig;
