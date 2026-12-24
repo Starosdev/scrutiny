@@ -255,9 +255,15 @@
                                     labels[row.health]
                                 }}</span
                             >
-                            <span class="evidence"
-                                >{{ row.evidence }}<small>{{ row.source }}</small></span
-                            >
+                            <span class="evidence">
+                                <span>
+                                    {{ row.evidence }}
+                                    @if (row.risk) {
+                                        · <strong [class]="smart.risk_category === 'replace_soon' ? 'rg-failed' : 'rg-unknown'">{{ row.risk }}</strong>
+                                    }
+                                </span>
+                                <small>{{ row.source }}</small>
+                            </span>
                             <code>{{ smart?.temp | temperature: cfg?.temperature_unit : true }}</code>
                             <code>{{ d.capacity | fileSize: cfg?.file_size_si_units }}</code>
                             <span class="date">

@@ -20,7 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { LOCALE_ID } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { SmartModel } from 'app/core/models/measurements/smart-model';
 import { SmartAttributeModel } from 'app/core/models/measurements/smart-attribute-model';
 import { PerformanceModel } from 'app/core/models/measurements/performance-model';
@@ -136,6 +136,21 @@ describe('DetailComponent', () => {
         });
 
         expect(mockDetailService.getSelfTestData).toHaveBeenCalledWith('device-1');
+    });
+
+    it('reports a failed self-test request in Classic', () => {
+        mockDetailService.getSelfTestData.and.returnValue(throwError(() => new Error('unavailable')));
+        fixture.detectChanges();
+        dataSubject.next({
+            data: {
+                device: { device_id: 'device-1', device_protocol: 'ATA', smart_display_mode: 'scrutiny' },
+                smart_results: [],
+            },
+            metadata: {},
+        });
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Self-test history unavailable.');
     });
 
     it('should load self-tests when SCSI device details arrive', () => {

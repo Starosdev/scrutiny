@@ -5,6 +5,12 @@ import { DeviceStatusPipe } from 'app/shared/device-status.pipe';
 
 export const healthLabels: Record<DriveHealth, string> = { failed: 'Failed', passed: 'Passed', unknown: 'No data' };
 
+const riskLabels: Partial<Record<SmartSummary['risk_category'], string>> = {
+    monitor: 'Monitor',
+    plan_replacement: 'Plan Replacement',
+    replace_soon: 'Replace Soon',
+};
+
 export const counters = [
     ['reallocated', 'Reallocated sectors'],
     ['pending', 'Pending sectors'],
@@ -31,5 +37,11 @@ export function driveHealth({ device, smart }: DeviceSummaryModel, threshold: Me
     let evidence = health === 'passed' ? 'Checks passed' : source;
     if (count && !device.has_forced_failure) evidence = count[1] + ' · ' + smart[count[0]];
     if (!measured) evidence = device.has_forced_failure ? 'Forced failure · No reading' : source ? 'Last known failure · No reading' : 'No SMART reading';
-    return { health, evidence, stale: staleReading(smart?.collector_date), source: source || (measured ? device.device_protocol : 'Check collector') };
+    return {
+        health,
+        evidence,
+        risk: riskLabels[smart?.risk_category],
+        stale: staleReading(smart?.collector_date),
+        source: source || (measured ? device.device_protocol : 'Check collector'),
+    };
 }

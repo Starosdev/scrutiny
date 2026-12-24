@@ -50,17 +50,19 @@ import { DatePipe } from '@angular/common';
                 color: var(--rg-link);
                 position: relative;
                 height: 145px;
-                margin: 16px 9px 8px 62px;
+                margin: 28px 9px 24px;
             }
             .plot span {
                 position: absolute;
-                right: calc(100% + 9px);
+                bottom: 100%;
+                left: 0;
                 white-space: nowrap;
                 overflow-wrap: normal;
                 font-size: 12px;
             }
             .plot span:last-child {
-                bottom: 0;
+                top: 100%;
+                bottom: auto;
             }
             svg {
                 width: 100%;
