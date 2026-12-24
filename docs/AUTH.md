@@ -273,7 +273,7 @@ The Prometheus exporter is a current-state surface for scraping and alerting. Hi
 
 The `/api/metrics` endpoint now exposes:
 
-- Existing SMART and device inventory metrics.
+- Existing SMART and device inventory metrics, except those of archived devices. After you unarchive a device, the endpoint exports its metrics again starting with the next SMART upload.
 - Latest recorded ATA SMART self-test status through `scrutiny_device_self_test_last_passed`; no series means no recorded ATA self-test result.
 - ZFS pool metrics for size, allocated and free bytes, capacity, fragmentation, aggregate error counts, and scrub progress.
 - Workload metrics for daily read and write activity, total read and write bytes, read/write ratio, calculation time span, and data point count.
