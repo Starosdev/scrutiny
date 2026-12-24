@@ -73,11 +73,10 @@ func TestSharedWWNHistory_Integration(t *testing.T) {
 		t.Helper()
 		history, err := repo.GetSmartAttributeHistory(ctx, deviceID, DURATION_KEY_WEEK, 0, 0, nil)
 		require.NoError(t, err)
+		require.NotEmpty(t, history)
+		require.Equal(t, now.Add(-time.Hour).UTC(), history[0].Date.UTC(), "latest sample must retain its collection time")
 		temps := []int64{}
 		for _, smart := range history {
-			if smart.Temp == 30 {
-				require.True(t, now.Add(-time.Hour).Equal(smart.Date), "history must preserve the collection time, got %v", smart.Date)
-			}
 			temps = append(temps, smart.Temp)
 		}
 		return temps
