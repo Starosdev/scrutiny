@@ -35,7 +35,7 @@ import {
     MatFooterRowDef,
     MatFooterRow,
 } from '@angular/material/table';
-import { Subject, Observable } from 'rxjs';
+import { Subject, Observable, Subscription } from 'rxjs';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { TreoMediaWatcherService } from '@treo/services/media-watcher';
@@ -195,6 +195,9 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     samples: { date: string; value: number }[] = [];
     temperatures: { date: string; value: number }[] = [];
     private readonly deviceChanged = new Subject<void>();
+    // Also fires when the same drive reloads, so it must not cancel dialogs or actions.
+    private readonly detailsLoaded = new Subject<void>();
+    private detailsReload = Subscription.EMPTY;
     private readonly _detailService = inject(DetailService);
     dialog = inject(MatDialog);
     private readonly _configService = inject(ScrutinyConfigService);
@@ -325,10 +328,12 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         // Get the data
         this._detailService.data$.pipe(takeUntil(this._unsubscribeAll)).subscribe((respWrapper) => {
             if (!respWrapper?.data?.device) return;
-            this.deviceChanged.next();
+            this.detailsLoaded.next();
             this.changes.markForCheck();
             this.testsError = false;
+            this.reloadFailed = false;
             if (this.device?.device_id !== respWrapper.data.device.device_id) {
+                this.deviceChanged.next();
                 this.actionFailed = false;
                 this.section = 'Evidence';
                 this.expandedAttribute = null;
@@ -405,6 +410,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     ngOnDestroy(): void {
         this.deviceChanged.complete();
+        this.detailsLoaded.complete();
         // Unsubscribe from all subscriptions
         this._unsubscribeAll.next();
         this._unsubscribeAll.complete();
@@ -1119,6 +1125,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly router = inject(Router);
     private readonly archive = inject(DashboardDeviceArchiveDialogService);
     actionFailed = false;
+    reloadFailed = false;
 
     manage(action: 'archive' | 'delete'): void {
         const d = this.device;
@@ -1144,6 +1151,19 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         this.changes.markForCheck();
     }
 
+    reloadDetails(): void {
+        this.detailsReload.unsubscribe();
+        this.detailsReload = this._detailService
+            .getData(this.device.device_id)
+            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .subscribe({
+                error: () => {
+                    this.reloadFailed = true;
+                    this.changes.markForCheck();
+                },
+            });
+    }
+
     confirmReset(): void {
         if (window.confirm('Reset the stored failure for ' + (this.device.label || this.device.device_name) + '? This does not repair the drive.')) this.resetDeviceStatus();
     }
@@ -1151,15 +1171,12 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     resetDeviceStatus(): void {
         if (!this.device) return;
 
+        this.actionFailed = false;
         this._detailService
             .resetStatus(this.device.device_id)
             .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
             .subscribe({
-                next: () =>
-                    this._detailService
-                        .getData(this.device.device_id)
-                        .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
-                        .subscribe({ error: () => this.reportActionFailure() }),
+                next: () => this.reloadDetails(),
                 error: () => this.reportActionFailure(),
             });
     }
@@ -1222,7 +1239,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         this.riskError = false;
         this._detailService
             .getReplacementRisk(deviceId)
-            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
             .subscribe({
                 next: (resp) => {
                     this.changes.markForCheck();
@@ -1243,7 +1260,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this._detailService
             .getSelfTestData(deviceId)
-            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
             .subscribe({
                 next: (resp) => {
                     this.changes.markForCheck();
@@ -1287,13 +1304,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             .afterClosed()
             .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
             .subscribe(() => {
-                if (!settings.changed) return;
-                this._detailService
-                    .getData(deviceId)
-                    .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
-                    .subscribe({
-                        error: () => this.reportActionFailure(),
-                    });
+                if (settings.changed) this.reloadDetails();
             });
     }
 
@@ -1490,7 +1501,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         this.performanceLoading = true;
         this._detailService
             .getPerformanceData(wwn, duration)
-            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
             .subscribe({
                 next: (resp: PerformanceResponseWrapper) => {
                     this.changes.markForCheck();

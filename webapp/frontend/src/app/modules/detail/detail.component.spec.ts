@@ -443,15 +443,46 @@ describe('DetailComponent', () => {
         mockDetailService.getData.and.returnValue(throwError(() => new Error('offline')));
         component.openSettingsDialog();
         expect(mockDetailService.getData).toHaveBeenCalledOnceWith('disk');
-        expect(component.actionFailed).toBeTrue();
-        component.actionFailed = false;
+        expect(component.actionFailed).toBeFalse();
+        expect(component.reloadFailed).toBeTrue();
+        component.reloadFailed = false;
         spyOn(window, 'confirm').and.returnValues(false, true);
         mockDetailService.resetStatus.and.returnValue(of({ success: true } as never));
         component.confirmReset();
         expect(mockDetailService.resetStatus).not.toHaveBeenCalled();
         component.confirmReset();
         expect(mockDetailService.resetStatus).toHaveBeenCalledOnceWith('disk');
+        expect(component.actionFailed).toBeFalse();
+        expect(component.reloadFailed).toBeTrue();
+        mockDetailService.resetStatus.and.returnValue(throwError(() => new Error('offline')));
+        component.resetDeviceStatus();
         expect(component.actionFailed).toBeTrue();
+    });
+
+    it('keeps an open dialog working when the same drive reloads, but not when the drive changes', () => {
+        component.ngOnInit();
+        const load = (device_id: string) => dataSubject.next({ data: { device: { device_id, device_protocol: 'ATA' }, smart_results: [] }, metadata: {} });
+        load('disk');
+        component.reloadFailed = true;
+        const closed = new Subject<void>();
+        mockDialog.open.and.returnValue({ componentInstance: { changed: true }, afterClosed: () => closed } as never);
+        const reload = new Subject<never>();
+        mockDetailService.getData.and.returnValue(reload);
+
+        component.openSettingsDialog();
+        load('disk');
+        expect(component.reloadFailed).toBeFalse();
+        closed.next();
+        expect(mockDetailService.getData).toHaveBeenCalledOnceWith('disk');
+
+        component.reloadDetails();
+        expect(reload.observers.length).withContext('a newer reload replaces the older one').toBe(1);
+
+        component.openSettingsDialog();
+        load('other');
+        closed.next();
+        expect(mockDetailService.getData).toHaveBeenCalledTimes(2);
+        expect(reload.observed).toBeFalse();
     });
 
     it('retries only unavailable reports', () => {
