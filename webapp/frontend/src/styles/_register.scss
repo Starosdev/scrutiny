@@ -153,6 +153,7 @@ body.register-ui {
         .grid.mb-8 .text-3xl { font-size: 20px !important; }
         treo-card { max-width: 100%; overflow: auto !important; }
     }
+    :is(.apexcharts-xaxis-label, .apexcharts-yaxis-label) { fill: var(--rg-ink); }
     mdadm-detail .grid > div { min-width: 0; overflow: auto; }
     workload :is(.text-blue-400, .text-gray-400) { color: var(--rg-muted) !important; }
     workload :is(.workload-card,td) button { color: var(--rg-link); min-height: 44px; }

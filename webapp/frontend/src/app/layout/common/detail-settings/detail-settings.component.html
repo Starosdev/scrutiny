@@ -1,16 +1,16 @@
 <h2 mat-dialog-title>Device Settings</h2>
 <mat-dialog-content class="mat-typography">
-    <form class="flex flex-col p-8 pb-0">
+    <form class="flex flex-col gap-4">
         <div class="flex flex-col gt-xs:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3">
+            <mat-form-field subscriptSizing="dynamic" class="flex-auto">
                 <mat-label>Custom Label</mat-label>
                 <input [disabled]="saving" matInput [(ngModel)]="label" name="label" placeholder="e.g., Parity 1, Data Drive" />
-                <mat-hint>A friendly name to identify this drive</mat-hint>
+                <mat-hint>Use a name you recognize.</mat-hint>
             </mat-form-field>
         </div>
 
         <div class="flex flex-col gt-xs:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3">
+            <mat-form-field subscriptSizing="dynamic" class="flex-auto">
                 <mat-label>Threshold Data</mat-label>
                 <mat-select [value]="'scrutiny'">
                     <mat-option value="scrutiny">Scrutiny</mat-option>
@@ -20,7 +20,7 @@
         </div>
 
         <div class="flex flex-col gt-xs:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3">
+            <mat-form-field subscriptSizing="dynamic" class="flex-auto">
                 <mat-label>Notifications</mat-label>
                 <mat-select [disabled]="saving" [(value)]="muted">
                     <mat-option [value]="false">Enabled</mat-option>
@@ -30,10 +30,10 @@
         </div>
 
         <div class="flex flex-col gt-xs:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3">
-                <mat-label>Missed Ping Timeout Override (minutes)</mat-label>
+            <mat-form-field subscriptSizing="dynamic" class="flex-auto">
+                <mat-label>Missed ping timeout (min)</mat-label>
                 <input [disabled]="saving" matInput type="number" [(ngModel)]="missedPingTimeoutOverride" name="missedPingTimeoutOverride" min="0" placeholder="0" />
-                <mat-hint>Override the global missed ping timeout for this device. 0 = use global ({{ data.globalMissedPingTimeout }} min)</mat-hint>
+                <mat-hint>Enter 0 to use the global timeout ({{ data.globalMissedPingTimeout }} min).</mat-hint>
             </mat-form-field>
         </div>
     </form>

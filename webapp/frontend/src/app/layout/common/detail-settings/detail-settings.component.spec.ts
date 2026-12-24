@@ -36,6 +36,17 @@ describe('DetailSettingsComponent', () => {
         fixture.detectChanges();
     });
 
+    it('leaves space for wrapped hints at phone width', () => {
+        const host: HTMLElement = fixture.nativeElement;
+        host.style.display = 'block';
+        host.style.width = '288px';
+        const fields = host.querySelectorAll('mat-form-field');
+        const hints = host.querySelectorAll('mat-hint');
+        expect(hints).toHaveSize(2);
+        expect(hints[0].getBoundingClientRect().bottom).toBeLessThanOrEqual(fields[1].getBoundingClientRect().top);
+        expect(hints[1].getBoundingClientRect().bottom).toBeLessThanOrEqual(host.querySelector('mat-dialog-actions').getBoundingClientRect().top);
+    });
+
     it('retains failed fields and retries only unsaved changes', async () => {
         const service = TestBed.inject(DetailService);
         const dialog = TestBed.inject(MatDialogRef);
