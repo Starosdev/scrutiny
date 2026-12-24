@@ -9,7 +9,7 @@
     scroll-padding-block: 12px 84px;
 }
 header { border-bottom: 1px solid var(--rg-rule); }
-.register-wrap { max-width: 1510px; margin: auto; padding-inline: 3.7%; }
+.register-wrap { padding-inline: min(3.7%, 56px); }
 .toolbar, nav, a, button { display: flex; align-items: center; }
 .toolbar { gap: 18px; height: 70px; }
 .spacer { flex: 1; }

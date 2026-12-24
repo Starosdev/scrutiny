@@ -16,6 +16,8 @@ The age warning in Drives and Evidence follows the SMART reading date. The API a
 
 The register uses bundled fonts and icons. Keep shared template overrides scoped to `body.register-ui` in `src/styles/_register.scss`. The legacy utility sheet uses important declarations. Check actual wrapping, layout and focus after changing shared templates. See [frontend verification](../../TESTING.md#7-frontend-verification).
 
+Resize an open dashboard from 1440 to 1920 to 3440 px and back without reloading. The toolbar and drive list should stay aligned and use the available width. Check Cards and drive detail too. Keep line-length limits on explanatory text so tables and charts can expand.
+
 ## Development server
 
 ```bash
