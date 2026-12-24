@@ -647,7 +647,7 @@
         }
 
         <!-- SMART Self-Tests -->
-        @if ((classic || section === 'Tests') && !testsError && hasSelfTestSupport()) {
+        @if ((classic || (section === 'Tests' && !testsError)) && hasSelfTestSupport()) {
             <div class="flex flex-auto w-full p-4">
                 <treo-card class="flex flex-auto p-4 flex-col">
                     <div class="flex items-center justify-between mb-4">
@@ -662,6 +662,8 @@
 
                     @if (selfTestsLoading) {
                         <div class="text-secondary text-sm">Loading self-test history...</div>
+                    } @else if (testsError) {
+                        <div class="text-secondary text-sm" role="alert">Self-test history unavailable.</div>
                     } @else if (selfTestsLoaded && selfTests.length === 0) {
                         <div class="text-secondary text-sm">No self-test history recorded yet.</div>
                     } @else if (!isMobile) {
