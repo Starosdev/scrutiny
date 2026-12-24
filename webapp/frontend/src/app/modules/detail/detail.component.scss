@@ -164,5 +164,11 @@ tr.attribute-row:not(.attribute-expanded-row):active {
         .diagnosis small { display: inline; margin-left: 6px; }
         > .rg-heading { flex-wrap: nowrap; align-items: flex-start; }
     }
+    @media (max-width: 959px) and (max-height: 480px) {
+        .neighbors { margin-bottom: 0; }
+        > .rg-heading { margin-bottom: 8px; }
+        .diagnosis { padding-block: 8px; }
+        .advice { margin: 8px 0; }
+    }
 }
 .register-sections { padding: 0; color: var(--rg-ink); }
