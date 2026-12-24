@@ -8,10 +8,11 @@ import { AuthService } from 'app/core/auth/auth.service';
 import { InterfaceService } from 'app/core/interface.service';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { Theme } from 'app/core/config/app.config';
+import { MenuTriggerRestoreFocusDirective } from 'app/shared/menu-trigger-restore-focus.directive';
 
 @Component({
     selector: 'register-shell',
-    imports: [RouterOutlet, RouterLink, MatMenuModule, MatIcon],
+    imports: [RouterOutlet, RouterLink, MatMenuModule, MenuTriggerRestoreFocusDirective, MatIcon],
     templateUrl: './register-shell.component.html',
     styleUrl: './register-shell.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
