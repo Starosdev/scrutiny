@@ -43,6 +43,12 @@
         @if (actionFailed) {
             <p role="alert">Could not update the drive. Check your connection and permissions.</p>
         }
+        @if (reloadFailed) {
+            <p role="alert" class="rg-notice">
+                The change was saved, but this page could not reload and may show old values.
+                <button (click)="reloadDetails()">Retry</button>
+            </p>
+        }
         @if (staleReading(smart_results[0]?.date)) {
             <p class="rg-notice">Last reading is over two weeks old. Check the collector before relying on this result.</p>
         }
