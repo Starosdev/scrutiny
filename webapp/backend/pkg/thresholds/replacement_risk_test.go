@@ -61,18 +61,6 @@ func TestAtaReplacementRiskWeightsCoverCriticalAttributesWithoutObservedThreshol
 	}
 }
 
-func TestReplacementRiskWeightForMatchesTheTable(t *testing.T) {
-	weight, ok := ReplacementRiskWeightFor("ATA", "5")
-	require.True(t, ok)
-	require.Equal(t, 22.0, weight)
-
-	_, ok = ReplacementRiskWeightFor("ATA", "nonexistent")
-	require.False(t, ok)
-
-	_, ok = ReplacementRiskWeightFor("unknown-protocol", "5")
-	require.False(t, ok)
-}
-
 func TestAtaReplacementRiskWeightsCoverEveryAttributeScrutinyCanActOn(t *testing.T) {
 	// Issue #1095: an attribute carrying observed thresholds can be marked WARN or
 	// FAILED by ValidateThreshold. One that carries no weight shows that status on

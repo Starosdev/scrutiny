@@ -3614,8 +3614,12 @@ components:
           format: int64
         risk_score:
           type: integer
+          description: >-
+            Replacement risk from 0 to 100, stored at the last SMART upload. It uses the same calculation as
+            /api/device/{id}/replacement-risk over 30 days. Omitted until the device reports.
         risk_category:
           type: string
+          enum: [healthy, monitor, plan_replacement, replace_soon]
         temp:
           type: integer
           format: int64

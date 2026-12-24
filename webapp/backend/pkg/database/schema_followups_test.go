@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/glebarez/sqlite"
@@ -71,6 +72,33 @@ func TestAutoArchivedFlag(t *testing.T) {
 	require.False(t, load("a").AutoArchived, "a host archive is manual")
 }
 
+func TestSummaryUsesTheStoredReplacementRisk(t *testing.T) {
+	ctx := context.Background()
+	repo := openSQLiteRepo(t, filepath.Join(t.TempDir(), "devices.db"))
+	require.NoError(t, repo.Migrate(ctx))
+	require.NoError(t, repo.gormClient.Create(&models.Device{DeviceID: "a", WWN: "wwn-a", DeviceProtocol: "ATA"}).Error)
+	summarize := func() *models.SmartSummary {
+		devices, err := repo.GetDevices(ctx)
+		require.NoError(t, err)
+		summaries := map[string]*models.DeviceSummary{"a": {Device: devices[0]}}
+		repo.applySummaryRecord(summaries, newHistoryOwners(devices), map[string]interface{}{
+			"device_id": "a", "_time": time.Now(), "attr.5.raw_value": int64(500),
+		})
+		return summaries["a"].SmartResults
+	}
+
+	require.Nil(t, summarize().RiskScore, "no level until the drive reports")
+	require.Empty(t, summarize().RiskCategory)
+
+	require.NoError(t, repo.UpdateDeviceReplacementRiskScore(ctx, "a", 41))
+	require.Equal(t, 41, *summarize().RiskScore)
+	require.Equal(t, "monitor", summarize().RiskCategory)
+
+	require.NoError(t, repo.UpdateDeviceReplacementRiskScore(ctx, "a", 0))
+	require.Equal(t, 0, *summarize().RiskScore, "a drive that recovers goes back to zero")
+	require.Equal(t, "healthy", summarize().RiskCategory)
+}
+
 // postgresSchemaDetail describes the current PostgreSQL schema: every column's type, length,
 // nullability, and default; every index definition; and every constraint.
 func postgresSchemaDetail(t *testing.T, db *gorm.DB) []string {
@@ -98,8 +126,8 @@ func postgresSchemaDetail(t *testing.T, db *gorm.DB) []string {
 // 1.76.x and upgraded ends with the same schema as one 2.0 creates. The 1.76.x database is built
 // the way v1.76.5 built it, independently of createBaselineSchema: AutoMigrate of schemaModels
 // plus baselineIndexes, with the only model differences since v1.76.5 undone (the
-// api_tokens.scope default and devices.auto_archived; git diff v1.76.5 -- pkg/models) and every
-// migration but the two that change them recorded as applied.
+// api_tokens.scope default, devices.auto_archived and devices.replacement_risk_score; git diff
+// v1.76.5 -- pkg/models) and every migration but the three that change them recorded as applied.
 func TestPostgres_SchemaDoesNotDependOnCreationVersion(t *testing.T) {
 	ctx := context.Background()
 	created20 := newPostgresTestRepository(t, newPostgresTestConfig(t))
@@ -117,7 +145,8 @@ func TestPostgres_SchemaDoesNotDependOnCreationVersion(t *testing.T) {
 	for _, stmt := range []string{
 		`ALTER TABLE api_tokens ALTER COLUMN scope SET DEFAULT 'full'`,
 		`ALTER TABLE devices DROP COLUMN auto_archived`,
-		`DELETE FROM migrations WHERE id IN ('m20261013000000', 'm20261013000001')`,
+		`ALTER TABLE devices DROP COLUMN replacement_risk_score`,
+		`DELETE FROM migrations WHERE id IN ('m20261013000000', 'm20261013000001', 'm20261223000000')`,
 		`INSERT INTO api_tokens (name, token_hash, created_at, updated_at) VALUES ('legacy', 'legacy-hash', now(), now())`,
 		`INSERT INTO devices (device_id, wwn, archived, created_at, updated_at) VALUES ('d1', 'w1', true, now(), now())`,
 	} {

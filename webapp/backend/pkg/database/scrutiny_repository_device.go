@@ -451,6 +451,11 @@ func (sr *scrutinyRepository) UpdateDeviceHasForcedFailure(ctx context.Context, 
 	return sr.gormClient.WithContext(ctx).Model(&models.Device{}).Where(queryDeviceID, deviceID).Update("has_forced_failure", hasForcedFailure).Error
 }
 
+// UpdateDeviceReplacementRiskScore stores the replacement risk score computed for a SMART upload.
+func (sr *scrutinyRepository) UpdateDeviceReplacementRiskScore(ctx context.Context, deviceID string, score int) error {
+	return sr.gormClient.WithContext(ctx).Model(&models.Device{}).Where(queryDeviceID, deviceID).Update("replacement_risk_score", score).Error
+}
+
 // Update Device Missed Ping Timeout Override (0 = use global setting)
 func (sr *scrutinyRepository) UpdateDeviceMissedPingTimeout(ctx context.Context, deviceID string, timeoutMinutes int) error {
 	var device models.Device

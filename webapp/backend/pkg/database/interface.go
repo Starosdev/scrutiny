@@ -61,6 +61,7 @@ type DeviceRepo interface {
 	UpdateDeviceMaxTBW(ctx context.Context, deviceID string, maxTBW float64) error
 	UpdateDeviceSmartDisplayMode(ctx context.Context, deviceID string, mode string) error
 	UpdateDeviceHasForcedFailure(ctx context.Context, deviceID string, hasForcedFailure bool) error
+	UpdateDeviceReplacementRiskScore(ctx context.Context, deviceID string, score int) error
 	UpdateDeviceMissedPingTimeout(ctx context.Context, deviceID string, timeoutMinutes int) error
 	MergeDevices(ctx context.Context, sourceDeviceID string, destinationDeviceID string) error
 	DeleteDevice(ctx context.Context, deviceID string) error
