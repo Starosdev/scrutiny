@@ -47,43 +47,69 @@ func TestGetHostsReturnsHostInventory(t *testing.T) {
 	require.JSONEq(t, `{"success":true,"data":[{"host_id":"alpha","active_devices":2,"archived_devices":1,"total_devices":3}]}`, response.Body.String())
 }
 
-func TestArchiveHostsRemovesPrometheusMetrics(t *testing.T) {
-	repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+func TestRemovingDevicesRemovesPrometheusMetrics(t *testing.T) {
 	devices := []models.Device{{DeviceID: "a", HostId: "alpha"}, {DeviceID: "b", HostId: "beta"}}
-	repo.EXPECT().GetDevices(gomock.Any()).Return(devices, nil)
-	repo.EXPECT().UpdateHostArchived(gomock.Any(), "alpha", true).Return(int64(1), nil)
-	collector := metrics.NewCollector(logrus.WithField("test", t.Name()))
-	for i := range devices {
-		collector.UpdateDeviceMetrics(&devices[i], &measurements.Smart{}, models.DeviceSelfTestHealth{})
-	}
-	router := gin.New()
-	router.Use(func(c *gin.Context) {
-		c.Set("LOGGER", logrus.WithField("test", t.Name()))
-		c.Set("DEVICE_REPOSITORY", repo)
-		c.Set("METRICS_COLLECTOR", collector)
-	})
-	router.POST("/hosts/archive", ArchiveHosts)
+	for _, tc := range []struct {
+		path, body string
+		expect     func(*mock_database.MockDeviceRepoMockRecorder)
+	}{
+		{"/hosts/archive", `{"host_ids":["alpha"]}`, func(repo *mock_database.MockDeviceRepoMockRecorder) {
+			repo.GetDevices(gomock.Any()).Return(devices, nil)
+			repo.UpdateHostArchived(gomock.Any(), "alpha", true).Return(int64(1), nil)
+		}},
+		{"/hosts/purge", `{"host_ids":["alpha"],"confirmation":"PURGE"}`, func(repo *mock_database.MockDeviceRepoMockRecorder) {
+			repo.GetDevices(gomock.Any()).Return(devices, nil)
+			repo.PurgeHosts(gomock.Any(), []string{"alpha"}).Return([]models.HostActionResult{{HostID: "alpha", Success: true}}, nil)
+		}},
+		{"/device/a/delete", "", func(repo *mock_database.MockDeviceRepoMockRecorder) {
+			repo.GetDeviceDetails(gomock.Any(), "a").Return(devices[0], nil)
+			repo.DeleteDevice(gomock.Any(), "a").Return(nil)
+		}},
+		{"/device/a/merge_into", `{"new_device_id":"b"}`, func(repo *mock_database.MockDeviceRepoMockRecorder) {
+			repo.GetDeviceDetails(gomock.Any(), "a").Return(devices[0], nil)
+			repo.MergeDevices(gomock.Any(), "a", "b").Return(nil)
+		}},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			tc.expect(repo.EXPECT())
+			collector := metrics.NewCollector(logrus.WithField("test", t.Name()))
+			for i := range devices {
+				collector.UpdateDeviceMetrics(&devices[i], &measurements.Smart{}, models.DeviceSelfTestHealth{})
+			}
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set("LOGGER", logrus.WithField("test", t.Name()))
+				c.Set("DEVICE_REPOSITORY", repo)
+				c.Set("METRICS_COLLECTOR", collector)
+			})
+			router.POST("/hosts/archive", ArchiveHosts)
+			router.POST("/hosts/purge", PurgeHosts)
+			router.POST("/device/:id/delete", DeleteDevice)
+			router.POST("/device/:id/merge_into", MergeDeviceInto)
 
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/hosts/archive", bytes.NewBufferString(`{"host_ids":["alpha"]}`)))
-	require.Equal(t, http.StatusOK, response.Code)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, tc.path, bytes.NewBufferString(tc.body)))
+			require.Equal(t, http.StatusOK, response.Code)
 
-	families, err := collector.GetRegistry().Gather()
-	require.NoError(t, err)
-	var exported []string
-	for _, family := range families {
-		if family.GetName() != "scrutiny_device_info" {
-			continue
-		}
-		for _, metric := range family.GetMetric() {
-			for _, label := range metric.GetLabel() {
-				if label.GetName() == "device_id" {
-					exported = append(exported, label.GetValue())
+			families, err := collector.GetRegistry().Gather()
+			require.NoError(t, err)
+			var exported []string
+			for _, family := range families {
+				if family.GetName() != "scrutiny_device_info" {
+					continue
+				}
+				for _, metric := range family.GetMetric() {
+					for _, label := range metric.GetLabel() {
+						if label.GetName() == "device_id" {
+							exported = append(exported, label.GetValue())
+						}
+					}
 				}
 			}
-		}
+			require.Equal(t, []string{"b"}, exported)
+		})
 	}
-	require.Equal(t, []string{"b"}, exported)
 }
 
 func TestArchiveHostsDeduplicatesHostIDsAndReturnsPerHostResults(t *testing.T) {
