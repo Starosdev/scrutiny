@@ -10,16 +10,20 @@ import { DatePipe } from '@angular/common';
         @if (trace.points.length) {
             <figure>
                 <figcaption>{{ label() }} · {{ trace.points.length }} measurements</figcaption>
-                <div class="plot">
-                    <span>{{ trace.max }}</span>
-                    <svg viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true">
-                        <path d="M0 4H600 M0 70H600 M0 136H600" stroke="var(--rg-rule)" />
-                        <path [attr.d]="trace.path" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
-                    </svg>
-                    @for (point of trace.points; track $index) {
-                        <i [style.left.%]="point.x / 6" [style.top.%]="point.y / 1.4"></i>
-                    }
-                    <span>{{ trace.min }}</span>
+                <div class="chart">
+                    <div class="scale">
+                        <span>{{ trace.max }}</span>
+                        <span>{{ trace.min }}</span>
+                    </div>
+                    <div class="plot">
+                        <svg viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true">
+                            <path d="M0 4H600 M0 70H600 M0 136H600" stroke="var(--rg-rule)" />
+                            <path [attr.d]="trace.path" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+                        </svg>
+                        @for (point of trace.points; track $index) {
+                            <i [style.left.%]="point.x / 6" [style.top.%]="point.y / 1.4"></i>
+                        }
+                    </div>
                 </div>
                 <div class="dates">
                     <small>{{ trace.points[0].date | date: 'short' }}</small>
@@ -46,21 +50,23 @@ import { DatePipe } from '@angular/common';
             figcaption {
                 font-weight: 600;
             }
-            .plot {
+            .chart {
+                display: grid;
+                grid-template-columns: max-content minmax(0, 1fr);
+                gap: 9px;
+                margin: 16px 9px 8px 0;
                 color: var(--rg-link);
-                position: relative;
-                height: 145px;
-                margin: 16px 9px 8px 62px;
             }
-            .plot span {
-                position: absolute;
-                right: calc(100% + 9px);
-                white-space: nowrap;
-                overflow-wrap: normal;
+            .scale {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                text-align: right;
                 font-size: 12px;
             }
-            .plot span:last-child {
-                bottom: 0;
+            .plot {
+                position: relative;
+                height: 145px;
             }
             svg {
                 width: 100%;

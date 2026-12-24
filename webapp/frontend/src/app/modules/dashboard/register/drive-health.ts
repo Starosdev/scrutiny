@@ -28,7 +28,7 @@ export function driveHealth({ device, smart }: DeviceSummaryModel, threshold: Me
     const status = device.device_status & (threshold || MetricsStatusThreshold.Both);
     const source = device.has_forced_failure ? 'Forced failure' : ['', 'SMART', 'Scrutiny', 'SMART + Scrutiny'][status];
     const count = counters.find(([key]) => smart?.[key] > 0);
-    let evidence = health === 'passed' ? 'Checks passed' : source;
+    let evidence = health === 'passed' ? 'Checks passed' : 'Open evidence for reason';
     if (count && !device.has_forced_failure) evidence = count[1] + ' · ' + smart[count[0]];
     if (!measured) evidence = device.has_forced_failure ? 'Forced failure · No reading' : source ? 'Last known failure · No reading' : 'No SMART reading';
     return { health, evidence, stale: staleReading(smart?.collector_date), source: source || (measured ? device.device_protocol : 'Check collector') };

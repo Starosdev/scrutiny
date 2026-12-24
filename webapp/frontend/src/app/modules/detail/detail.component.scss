@@ -107,6 +107,25 @@ tr.attribute-row:not(.attribute-expanded-row):active {
         button.rg-failed { color: var(--rg-fail); }
     }
     .advice { margin: 18px 0; }
+    .reasons dt { font-weight: 600; margin-top: 14px; }
+    .reasons dd { margin: 3px 0; color: var(--rg-muted); }
+    .reading-table {
+        overflow-x: auto;
+        th:first-child { min-width: 9em; }
+        td, th:not(:first-child) { white-space: nowrap; }
+        caption, td span { display: none; }
+    }
+    @media (max-width: 540px) {
+        .reading-table.long {
+            table, tbody { display: block; }
+            caption { display: block; color: var(--rg-muted); text-align: left; margin-bottom: 6px; }
+            thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+            tr { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+            th { grid-column: 1 / -1; border: none; padding-bottom: 0; }
+            th small { display: inline; margin-left: 8px; }
+            td span { display: block; font: 500 12px Inter, sans-serif; color: var(--rg-muted); }
+        }
+    }
     .sections {
         display: flex; overflow: auto; gap: 24px; margin-block: 16px; border-bottom: 1px solid var(--rg-rule);
         button { white-space: nowrap; flex: none; color: var(--rg-muted); border-bottom: 3px solid transparent; }

@@ -19,6 +19,12 @@ describe('Drive register status', () => {
         expect(driveHealth({ ...row(3), smart: { media_errors: 11 } }, Threshold.Both).evidence).toBe('Media errors · 11');
     });
 
+    it('directs users to evidence when a failed reading has no summary counter', () => {
+        const result = driveHealth({ ...row(2), smart: { temp: 31 } }, Threshold.Both);
+        expect(result.source).toBe('Scrutiny');
+        expect(result.evidence).toBe('Open evidence for reason');
+    });
+
     it('flags old evidence separately from the health classification', () => {
         expect(staleReading(new Date(Date.now() - 15 * 86400000).toISOString())).toBeTrue();
         expect(staleReading(new Date().toISOString())).toBeFalse();

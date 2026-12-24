@@ -1,9 +1,9 @@
 @if (!classic && device) {
     <div class="register-page device-view">
         <nav class="rg-controls neighbors" aria-label="Drive navigation">
-            <a [routerLink]="register.returnTo">‹ All drives</a>
+            <a [routerLink]="register.returnTo">‹ {{ register.fromComparison ? 'Back to comparison' : 'All drives' }}</a>
             @if (position >= 0) {
-                <small>{{ position + 1 }} of {{ register.order.length }} on page</small>
+                <small>{{ position + 1 }} of {{ register.order.length }} {{ register.fromComparison ? 'selected' : 'on page' }}</small>
                 @if (position > 0) {
                     <a [routerLink]="['/device', register.order[position - 1]]">‹ Previous</a>
                 }
@@ -60,15 +60,10 @@
                             } @else if (displayedStatus === 'failed' && !hasFailureReason) {
                                 <p>No reason reported.</p>
                             }
-                            @for (row of evidence; track row.attr.attribute_id) {
-                                @if (row.attr.status_reason && row.attr.status) {
-                                    <p>{{ row.attr.status_reason }}</p>
-                                }
-                            }
                         </div>
                         @if (replacementRisk && smart_results.length) {
                             <button (click)="section = 'Risk'" [class.rg-failed]="replacementRisk.category === 'replace_soon'">
-                                {{ riskCategoryLabel(replacementRisk.category) }} <small>Risk score {{ replacementRisk.score }}/100</small>
+                                {{ riskCategoryLabel(replacementRisk.category) }} <small>Replacement risk {{ replacementRisk.score }}/100</small>
                             </button>
                         }
                     </section>
@@ -112,32 +107,47 @@
                         <h2>SMART readings</h2>
                         <button (click)="showAll()">All attributes ›</button>
                     </div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>{{ isAta() ? 'Raw count' : 'Attribute' }}</th>
-                                <th>Prior</th>
-                                <th>Latest</th>
-                                <th>Change</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @for (row of evidence; track row.attr.attribute_id) {
-                                <tr [class.hot]="getAttributeStatusName(row.attr.status) === 'failed'">
-                                    <th scope="row">
-                                        <button (click)="openHistoryDialog(row.attr, $event)">{{ getAttributeName(row.attr) }}</button>
-                                        @if (row.attr.status) {
-                                            <small>{{ getAttributeStatusName(row.attr.status) }}</small>
-                                        }
-                                    </th>
-                                    <td>{{ row.before ?? 'N/A' }}</td>
-                                    <td>{{ row.latest ?? '–' }}</td>
-                                    <td>{{ row.change > 0 ? '+' : '' }}{{ row.change ?? '–' }}</td>
-                                </tr>
+                    <div class="reading-table" [class.long]="longReadings">
+                        <table>
+                            @if (isAta() && longReadings) {
+                                <caption>
+                                    Raw counts
+                                </caption>
                             }
-                        </tbody>
-                    </table>
+                            <thead>
+                                <tr>
+                                    <th>{{ isAta() ? 'Raw count' : 'Attribute' }}</th>
+                                    <th>Prior</th>
+                                    <th>Latest</th>
+                                    <th>Change</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (row of evidence; track row.attr.attribute_id) {
+                                    <tr [class.hot]="getAttributeStatusName(row.attr.status) === 'failed'">
+                                        <th scope="row">
+                                            <button (click)="openHistoryDialog(row.attr, $event)">{{ getAttributeName(row.attr) }}</button>
+                                            @if (row.attr.status) {
+                                                <small>{{ getAttributeStatusName(row.attr.status) }}</small>
+                                            }
+                                        </th>
+                                        <td><span aria-hidden="true">Prior</span>{{ row.before ?? 'N/A' }}</td>
+                                        <td><span aria-hidden="true">Latest</span>{{ row.latest ?? '–' }}</td>
+                                        <td><span aria-hidden="true">Change</span>{{ row.change > 0 ? '+' : '' }}{{ row.change ?? '–' }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                     <small>Prior {{ (smart_results[1]?.date | date: 'short') || 'unavailable' }} · Latest {{ smart_results[0].date | date: 'short' }}</small>
+                    @if (reasons.length) {
+                        <dl class="reasons" aria-label="Reasons for flagged readings">
+                            @for (group of reasons; track group.reason) {
+                                <dt>{{ group.attributes.join(', ') }}</dt>
+                                <dd>{{ group.reason }}</dd>
+                            }
+                        </dl>
+                    }
                     <reading-trace [label]="getAttributeName(evidence[0].attr)" [samples]="samples" [stepped]="true" />
                 }
                 @if (section === 'Temperature') {

@@ -10,6 +10,8 @@ The protected layout owns the register state. The dashboard, mobile home and mob
 
 The list requests `GET /api/summary?page=1&page_size=25&view=register&sort=status_desc&display=label`. Use `pagination.register.order` to read the summary map in server order. Counts are independent of search, host and health filters. Register requests never populate the Classic dashboard cache. A response without register metadata uses page-local search and status filtering. Cards retain host paging. The temperature chart loads history only for the selected drives.
 
+Compare keeps selected readings in the protected layout's `RegisterState`. Only the comparison table subscribes to full replacement risk for the selected drives on the dashboard. The summary score uses a smaller set of counters, so it cannot substitute for the detail score. An unavailable assessment affects only its own column.
+
 The age warning in Drives and Evidence follows the SMART reading date. The API also exposes an optional `stale` flag for missed-ping monitoring. Its configured timeout and cached last submission time can differ from the 14-day reading warning. Keep these checks separate when testing the [summary contract](../../docs/openapi.yaml).
 
 The register uses bundled fonts and icons. Keep shared template overrides scoped to `body.register-ui` in `src/styles/_register.scss`. The legacy utility sheet uses important declarations. Check actual wrapping, layout and focus after changing shared templates. See [frontend verification](../../TESTING.md#7-frontend-verification).

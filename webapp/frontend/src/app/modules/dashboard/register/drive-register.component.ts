@@ -1,5 +1,5 @@
 import { Component, inject, signal, computed, ChangeDetectionStrategy, afterRenderEffect } from '@angular/core';
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { AsyncPipe, DatePipe, DOCUMENT } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { toSignal, toObservable } from '@angular/core/rxjs-interop';
@@ -12,6 +12,7 @@ import { DeviceSummaryPage, DriveHealth } from 'app/core/models/device-summary-r
 import { FileSizePipe } from 'app/shared/file-size.pipe';
 import { TemperaturePipe } from 'app/shared/temperature.pipe';
 import { DeviceTitlePipe } from 'app/shared/device-title.pipe';
+import { DetailService } from '../../detail/detail.service';
 import { DashboardService } from '../dashboard.service';
 import { DashboardComponent } from '../dashboard.component';
 import { RegisterState, RegisterQuery, defaultQuery } from './register-state.service';
@@ -20,7 +21,7 @@ import { StorageOverviewComponent } from '../../storage/storage-overview.compone
 
 @Component({
     selector: 'drive-register',
-    imports: [RouterLink, MatIcon, MatPaginator, FormsModule, FileSizePipe, TemperaturePipe, DatePipe, DashboardComponent, StorageOverviewComponent],
+    imports: [AsyncPipe, RouterLink, MatIcon, MatPaginator, FormsModule, FileSizePipe, TemperaturePipe, DatePipe, DashboardComponent, StorageOverviewComponent],
     templateUrl: './drive-register.component.html',
     styleUrl: './drive-register.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,10 +38,20 @@ export class DriveRegisterComponent {
     readonly labels = healthLabels;
     readonly counters = counters;
     readonly statuses: DriveHealth[] = ['failed', 'unknown', 'passed'];
-    readonly selected = signal<DeviceSummaryModel[]>([]);
+    readonly selected = this.state.selected;
+    private readonly details = inject(DetailService);
+    // The summary score uses fewer counters and no trend history. Subscribe only in Compare.
+    readonly risks = computed(() =>
+        this.selected().map(({ device }) =>
+            this.details.getReplacementRisk(device.device_id).pipe(
+                map(({ data, success }) => (success && data?.score != null ? data.score + '/100' : 'Unavailable')),
+                catchError(() => of('Unavailable'))
+            )
+        )
+    );
     readonly filtersOpen = signal(false);
     readonly viewsOpen = signal(false);
-    readonly comparing = signal(false);
+    readonly comparing = this.overview ? signal(false) : this.state.comparing;
     readonly hostPage = signal(0);
     readonly searchText = signal(this.query().search);
     readonly isList = computed(() => this.view() === 'list' || this.view() === 'compare');
@@ -93,11 +104,10 @@ export class DriveRegisterComponent {
     readonly ids = computed(() => this.selected().map((item) => item.device.device_id));
 
     constructor() {
-        if (!this.overview && this.state.view() === 'compare') this.state.view.set('list');
         afterRenderEffect(() => {
-            if (!this.page()) return;
+            if (this.view() !== 'compare' && !this.page()) return;
             const last = Math.max(this.pagination()?.total_pages ?? 1, 1);
-            if (this.isList() && this.query().page > last) {
+            if (this.pagination() && this.isList() && this.query().page > last) {
                 this.filter({ page: last });
                 return;
             }
@@ -142,7 +152,8 @@ export class DriveRegisterComponent {
 
     remember(id: string): void {
         this.state.returnTo = this.router.url.split(/[?#]/)[0];
-        this.state.order = this.visible().map((row) => row.id);
+        this.state.fromComparison = this.view() === 'compare';
+        this.state.order = this.state.fromComparison ? this.ids() : this.visible().map((row) => row.id);
         this.state.focusId = id;
         this.state.scroll = this.doc.querySelector('register-shell')?.scrollTop ?? 0;
     }

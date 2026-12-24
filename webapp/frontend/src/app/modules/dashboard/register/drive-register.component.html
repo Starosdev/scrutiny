@@ -108,7 +108,8 @@
     }
     @if (view() === 'compare') {
         <div class="rg-controls">
-            <button class="rg-button" (click)="state.view.set('list')">Edit selection</button> {{ selected().length }} of 4 selected · Readings at selection
+            <button class="rg-button" (click)="state.view.set('list')">Edit selection</button> {{ selected().length }} of 4 selected · Readings at selection · Current replacement
+            risk
         </div>
         <div class="comparison" tabindex="0" role="region" aria-label="Selected drive comparison">
             <table>
@@ -117,9 +118,9 @@
                         <th>Drive</th>
                         @for (item of selected(); track item.device.device_id) {
                             <th>
-                                <a [routerLink]="['/device', item.device.device_id]" (click)="remember(item.device.device_id)">{{ title(item) }}</a><small
-                                    >{{ item.device.host_id }} / {{ item.device.device_name }}</small
-                                >
+                                <a [id]="'drive-' + item.device.device_id" [routerLink]="['/device', item.device.device_id]" (click)="remember(item.device.device_id)">{{
+                                    title(item)
+                                }}</a><small>{{ item.device.host_id }} / {{ item.device.device_name }}</small>
                             </th>
                         }
                     </tr>
@@ -132,9 +133,9 @@
                         }
                     </tr>
                     <tr>
-                        <th>Risk score</th>
-                        @for (item of selected(); track item.device.device_id) {
-                            <td>{{ item.smart?.risk_score ?? 'Unavailable' }}</td>
+                        <th>Replacement risk</th>
+                        @for (risk of risks(); track risk) {
+                            <td>{{ (risk | async) ?? 'Loading…' }}</td>
                         }
                     </tr>
                     <tr>
