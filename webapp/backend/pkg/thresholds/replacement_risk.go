@@ -276,16 +276,3 @@ func residualWeightFor(critical bool) float64 {
 	}
 	return AtaObservedThresholdResidualWeight
 }
-
-// ReplacementRiskWeightFor returns the weight a protocol's table gives one
-// attribute. Callers that score a subset of attributes use it instead of
-// repeating the numbers, which is how the dashboard summary scorer fell out of
-// step with the ATA table.
-func ReplacementRiskWeightFor(protocol string, attributeID string) (float64, bool) {
-	for _, weight := range ReplacementRiskWeightsForProtocol(protocol) {
-		if weight.AttributeID == attributeID {
-			return weight.Weight, true
-		}
-	}
-	return 0, false
-}

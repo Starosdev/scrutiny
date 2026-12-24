@@ -1417,6 +1417,20 @@ func (mr *MockDeviceRepoMockRecorder) UpdateDeviceMuted(ctx, deviceID, muted any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateDeviceMuted", reflect.TypeOf((*MockDeviceRepo)(nil).UpdateDeviceMuted), ctx, deviceID, muted)
 }
 
+// UpdateDeviceReplacementRiskScore mocks base method.
+func (m *MockDeviceRepo) UpdateDeviceReplacementRiskScore(ctx context.Context, deviceID string, score int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateDeviceReplacementRiskScore", ctx, deviceID, score)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateDeviceReplacementRiskScore indicates an expected call of UpdateDeviceReplacementRiskScore.
+func (mr *MockDeviceRepoMockRecorder) UpdateDeviceReplacementRiskScore(ctx, deviceID, score any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateDeviceReplacementRiskScore", reflect.TypeOf((*MockDeviceRepo)(nil).UpdateDeviceReplacementRiskScore), ctx, deviceID, score)
+}
+
 // UpdateDeviceSmartDisplayMode mocks base method.
 func (m *MockDeviceRepo) UpdateDeviceSmartDisplayMode(ctx context.Context, deviceID, mode string) error {
 	m.ctrl.T.Helper()

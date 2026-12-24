@@ -43,6 +43,7 @@ import (
 	m20261013000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261013000000"
 	m20261013000001 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261013000001"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261027000000"
+	m20261223000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261223000000"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/deviceid"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
@@ -1776,6 +1777,7 @@ func (sr *scrutinyRepository) schemaMigrations(ctx context.Context) []*gormigrat
 		{ID: "m20261027000000", Migrate: m20261027000000.Migrate},                // add filesystem_devices table (#470)
 		{ID: "m20261105000000", Migrate: migrateFilesystemUsageThresholdSetting}, // seed the Btrfs/ZFS usage alert threshold (#1132)
 		{ID: "m20261222000000", Migrate: migrateMissingSettings},                 // seed time format and replacement risk settings (#1220)
+		{ID: "m20261223000000", Migrate: m20261223000000.Migrate},                // add devices.replacement_risk_score (#1260)
 	}
 }
 

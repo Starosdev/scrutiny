@@ -49,6 +49,9 @@ type Device struct {
 	// AutoArchived is set when the missed-ping monitor archived the device, and cleared by any
 	// manual archive or unarchive.
 	AutoArchived bool `json:"auto_archived" gorm:"default:false"`
+	// ReplacementRiskScore is the full replacement risk score from the last SMART upload. Nil until
+	// the device reports.
+	ReplacementRiskScore *int `json:"-"`
 }
 
 func (dv *Device) IsAta() bool {

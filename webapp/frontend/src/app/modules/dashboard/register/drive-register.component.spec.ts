@@ -52,6 +52,16 @@ describe('Drive register comparison', () => {
         expect(fetchRisk.calls.count()).toBe(3);
     });
 
+    it('shows replacement risk for a drive that still passes', () => {
+        const passed = { device: { device_id: 'sample', device_status: 0 }, smart: { temp: 31, risk_category: 'replace_soon' } } as DeviceSummaryModel;
+        spyOn(TestBed.inject(DashboardService), 'getSummaryPage').and.returnValue(of({ summary: { sample: passed }, pagination: { total_pages: 1 } } as never));
+        const fixture = TestBed.createComponent(DriveRegisterComponent);
+        fixture.detectChanges();
+        const text = fixture.nativeElement.querySelector('.evidence')?.textContent;
+        expect(text).toContain('Checks passed');
+        expect(text).toContain('Replace Soon');
+    });
+
     it('keeps selection order and snapshots when returning from a device', () => {
         const fixture = TestBed.createComponent(DriveRegisterComponent);
         const component = fixture.componentInstance;
