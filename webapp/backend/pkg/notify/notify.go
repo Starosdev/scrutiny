@@ -613,7 +613,7 @@ func (n *Notify) Send() error {
 	}
 
 	n.Logger.Debugf("Configured notification services: %v (config+db: %d, unique: %d)",
-		uniqueUrls, len(configUrls), len(uniqueUrls))
+		logURLs(uniqueUrls), len(configUrls), len(uniqueUrls))
 
 	if len(uniqueUrls) == 0 {
 		return errNoNotificationEndpoints
@@ -696,25 +696,25 @@ func (n *Notify) sendToUrls(urls []string) error {
 		}
 	}
 
-	n.Logger.Debugf("Configured Apprise URLs: %v", notifyApprise)
-	n.Logger.Debugf("Configured SMTP URLs: %v", notifySMTP)
+	n.Logger.Debugf("Configured Apprise URLs: %v", logURLs(notifyApprise))
+	n.Logger.Debugf("Configured SMTP URLs: %v", logURLs(notifySMTP))
 	n.Logger.Debugf("Configured scripts: %v", notifyScripts)
-	n.Logger.Debugf("Configured webhooks: %v", notifyWebhooks)
-	n.Logger.Debugf("Configured shoutrrr: %v", notifyShoutrrr)
+	n.Logger.Debugf("Configured webhooks: %v", logURLs(notifyWebhooks))
+	n.Logger.Debugf("Configured shoutrrr: %v", logURLs(notifyShoutrrr))
 
 	var eg errgroup.Group
 
 	for _, u := range notifyApprise {
 		targetUrl := u
-		eg.Go(func() error { return n.SendAppriseNotification(targetUrl) })
+		eg.Go(func() error { return redactError(targetUrl, n.SendAppriseNotification(targetUrl)) })
 	}
 	for _, u := range notifySMTP {
 		targetURL := u
-		eg.Go(func() error { return n.SendSMTPNotification(targetURL) })
+		eg.Go(func() error { return redactError(targetURL, n.SendSMTPNotification(targetURL)) })
 	}
 	for _, u := range notifyWebhooks {
 		targetUrl := u
-		eg.Go(func() error { return n.SendWebhookNotification(targetUrl) })
+		eg.Go(func() error { return redactError(targetUrl, n.SendWebhookNotification(targetUrl)) })
 	}
 	for _, u := range notifyScripts {
 		targetUrl := u
@@ -722,7 +722,7 @@ func (n *Notify) sendToUrls(urls []string) error {
 	}
 	for _, u := range notifyShoutrrr {
 		targetUrl := u
-		eg.Go(func() error { return n.SendShoutrrrNotification(targetUrl) })
+		eg.Go(func() error { return redactError(targetUrl, n.SendShoutrrrNotification(targetUrl)) })
 	}
 
 	n.Logger.Debugf("Main: waiting for notifications to complete.")
@@ -745,7 +745,7 @@ func (n *Notify) SendAppriseNotification(rawURL string) error {
 		bodyFormat = "html"
 	}
 
-	n.Logger.Infof("Sending Apprise notification to %s", targetURL)
+	n.Logger.Infof("Sending Apprise notification to %s", logURL(rawURL))
 
 	ctx, cancel := context.WithTimeout(context.Background(), appriseCommandTimeout)
 	defer cancel()
@@ -789,16 +789,16 @@ func (n *Notify) SendWebhookNotification(webhookUrl string) error {
 }
 
 func (n *Notify) sendWebhookNotification(webhookUrl string, client *http.Client) error {
-	n.Logger.Infof("Sending Webhook to %s", webhookUrl)
+	n.Logger.Infof("Sending Webhook to %s", logURL(webhookUrl))
 	requestBody, err := json.Marshal(n.Payload)
 	if err != nil {
-		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", webhookUrl, err)
+		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", logURL(webhookUrl), err)
 		return err
 	}
 
 	resp, err := client.Post(webhookUrl, "application/json", bytes.NewBuffer(requestBody))
 	if err != nil {
-		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", webhookUrl, err)
+		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", logURL(webhookUrl), redactError(webhookUrl, err))
 		return err
 	}
 	defer resp.Body.Close()
@@ -858,7 +858,7 @@ func (n *Notify) sendScriptNotification(ctx context.Context, scriptUrl string) e
 }
 
 func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
-	n.Logger.Infof("Sending notifications to %v", shoutrrrUrl)
+	n.Logger.Infof("Sending notifications to %v", logURL(shoutrrrUrl))
 
 	// Determine if we should use HTML for this SMTP notification.
 	// We must inject usehtml=Yes into the URL (not just params) because shoutrrr's
@@ -878,16 +878,16 @@ func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
 	// upgrades and keep construction synchronous to avoid abandoned work.
 	sender, err := shoutrrr.CreateSender(senderUrl)
 	if err != nil {
-		n.Logger.Errorf("An error occurred while sending notifications %v: %v", shoutrrrUrl, err)
+		n.Logger.Errorf("An error occurred while sending notifications %v: %v", logURL(shoutrrrUrl), redactError(shoutrrrUrl, err))
 		return err
 	}
 
 	//sender.SetLogger(n.Logger.)
 	_, params, err := n.GenShoutrrrNotificationParams(shoutrrrUrl)
-	n.Logger.Debugf("notification data for %s: (%s)\n%v", serviceName, shoutrrrUrl, params)
+	n.Logger.Debugf("notification data for %s: (%s)\n%v", serviceName, logURL(shoutrrrUrl), params)
 
 	if err != nil {
-		n.Logger.Errorf("An error occurred  occurred while generating notification payload for %s:\n %v", serviceName, shoutrrrUrl, err)
+		n.Logger.Errorf("An error occurred  occurred while generating notification payload for %s:\n %v", serviceName, logURL(shoutrrrUrl), redactError(shoutrrrUrl, err))
 		return err
 	}
 
@@ -899,8 +899,8 @@ func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
 
 	// sometimes there are empty errs, joinSendErrors skips them.
 	if joined := joinSendErrors(sender.Send(message, params)); joined != nil {
-		n.Logger.Errorf("One or more errors occurred while sending notifications for %s:", shoutrrrUrl)
-		n.Logger.Error(joined)
+		n.Logger.Errorf("One or more errors occurred while sending notifications for %s:", logURL(shoutrrrUrl))
+		n.Logger.Error(redactError(shoutrrrUrl, joined))
 		return joined
 	}
 	return nil

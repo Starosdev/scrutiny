@@ -46,7 +46,7 @@ func loggedRouter(level logrus.Level, limit int64) (*gin.Engine, *bytes.Buffer) 
 		c.String(http.StatusOK, "reply-"+string(body))
 	}
 	r.POST("/api/unread", func(c *gin.Context) { c.Status(http.StatusUnauthorized) })
-	for _, path := range []string{"/api/device", "/api/auth/login", "/api/settings", "/api/settings/tokens", "/base/api/settings/notify-urls"} {
+	for _, path := range []string{"/api/device", "/api/auth/login", "/api/health/notify", "/api/settings", "/api/settings/tokens", "/base/api/settings/notify-urls"} {
 		r.POST(path, echo)
 	}
 	return r, out
@@ -88,7 +88,7 @@ func TestLogger_DebugLogsBodies(t *testing.T) {
 }
 
 func TestLogger_DebugOmitsSecretBodies(t *testing.T) {
-	for _, path := range []string{"/api/auth/login", "/api/settings", "/api/settings/tokens", "/base/api/settings/notify-urls"} {
+	for _, path := range []string{"/api/auth/login", "/api/health/notify", "/api/settings", "/api/settings/tokens", "/base/api/settings/notify-urls"} {
 		r, out := loggedRouter(logrus.DebugLevel, 1024)
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, strings.NewReader("hunter2")))

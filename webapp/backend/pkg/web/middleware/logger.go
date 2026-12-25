@@ -83,11 +83,12 @@ func LoggerMiddleware(logger *logrus.Entry) gin.HandlerFunc {
 	}
 }
 
-// shouldLogBodies reports whether debug logging may include the bodies for path. The auth and settings
-// routes carry passwords, tokens and notification URLs.
+// shouldLogBodies reports whether debug logging may include the bodies for path. The auth, health and
+// settings routes carry passwords, tokens and notification URLs, also in their error responses.
 func shouldLogBodies(path string) bool {
 	return strings.Contains(path, "/api/") &&
 		!strings.Contains(path, "/api/auth/") &&
+		!strings.Contains(path, "/api/health/") &&
 		!strings.Contains(path, "/api/settings")
 }
 

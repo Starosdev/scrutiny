@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -355,7 +356,8 @@ func sendPush(pushURL, status, msg string, start time.Time, insecureSkipVerify b
 	// Build URL with query parameters
 	u, err := url.Parse(pushURL)
 	if err != nil {
-		return fmt.Errorf("invalid push URL: %w", err)
+		// The parse error quotes the push URL, which contains a token.
+		return errors.New("invalid push URL")
 	}
 
 	q := u.Query()
@@ -366,6 +368,11 @@ func sendPush(pushURL, status, msg string, start time.Time, insecureSkipVerify b
 
 	resp, err := client.Get(u.String())
 	if err != nil {
+		// url.Error includes the push URL, which contains a token.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
 		return fmt.Errorf("push request failed: %w", err)
 	}
 	defer resp.Body.Close()
