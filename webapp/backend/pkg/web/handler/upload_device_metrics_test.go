@@ -9,10 +9,12 @@ import (
 	"testing"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/notify"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/web/handler"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
@@ -213,4 +215,58 @@ func TestUploadDeviceMetrics_ExitStatus_FatalBitWithInfoBits(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+// A warning on a passed drive reaches the target as a warning that names the attribute.
+func TestUploadDeviceMetrics_WarningNotificationNamesAttribute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	received := make(chan notify.Payload, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload notify.Payload
+		if err := json.NewDecoder(r.Body).Decode(&payload); err == nil {
+			received <- payload
+		}
+	}))
+	defer server.Close()
+
+	cfg, err := config.Create()
+	require.NoError(t, err)
+	cfg.Set("notify.urls", []string{server.URL})
+	cfg.Set(config.DB_USER_SETTINGS_SUBKEY+".metrics.notify_level", int(pkg.MetricsNotifyLevelWarn))
+	cfg.Set(config.DB_USER_SETTINGS_SUBKEY+".metrics.status_threshold", int(pkg.MetricsStatusThresholdBoth))
+	cfg.Set(config.DB_USER_SETTINGS_SUBKEY+".metrics.repeat_notifications", true)
+
+	device := models.Device{DeviceID: testDeviceWWN, DeviceName: "/dev/sda", DeviceProtocol: pkg.DeviceProtocolAta, DeviceStatus: pkg.DeviceStatusPassed}
+	smart := measurements.Smart{Status: pkg.DeviceStatusPassed, Attributes: map[string]measurements.SmartAttribute{
+		"199": &measurements.SmartAtaAttribute{AttributeId: 199, RawValue: 3, Status: pkg.AttributeStatusWarningScrutiny, StatusReason: "reason"},
+	}}
+	repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+	repo.EXPECT().GetDeviceDetails(gomock.Any(), testDeviceWWN).Return(device, nil).AnyTimes()
+	repo.EXPECT().GetDeviceByWWN(gomock.Any(), testDeviceWWN).Return(device, nil).AnyTimes()
+	repo.EXPECT().UpdateDevice(gomock.Any(), gomock.Any(), gomock.Any()).Return(device, nil)
+	repo.EXPECT().SaveSmartAttributes(gomock.Any(), gomock.Any(), gomock.Any()).Return(smart, nil)
+	repo.EXPECT().UpdateDeviceHasForcedFailure(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+	repo.EXPECT().SaveSmartTemperature(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+	repo.EXPECT().GetSmartAttributeHistory(gomock.Any(), testDeviceWWN, gomock.Any(), 0, 0, nil).Return(nil, nil).AnyTimes()
+	repo.EXPECT().UpdateDeviceReplacementRiskScore(gomock.Any(), testDeviceWWN, gomock.Any()).Return(nil).AnyTimes()
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil).AnyTimes()
+	repo.EXPECT().GetNotifyUrls(gomock.Any()).Return(nil, nil)
+
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set("CONFIG", cfg)
+		c.Set("DEVICE_REPOSITORY", repo)
+		c.Set("LOGGER", logrus.WithField("test", t.Name()))
+	})
+	r.POST("/api/device/:id/smart", handler.UploadDeviceMetrics)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/device/"+testDeviceWWN+"/smart", strings.NewReader(smartPayload(0))))
+	require.Equal(t, http.StatusOK, w.Code)
+
+	require.Len(t, received, 1)
+	payload := <-received
+	require.Equal(t, notify.NotifyFailureTypeScrutinyWarning, payload.FailureType)
+	require.Equal(t, "Scrutiny SMART warning detected on device: /dev/sda", payload.Subject)
+	require.Equal(t, []notify.NotificationAttribute{{AttributeID: "199", Name: "UltraDMA CRC Error Count", Value: 3, Status: "warning", StatusReason: "reason"}}, payload.Attributes)
+	require.Contains(t, payload.Message, "  - 199 UltraDMA CRC Error Count = 3 (warning: reason)")
 }

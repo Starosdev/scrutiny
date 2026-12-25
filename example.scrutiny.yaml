@@ -51,6 +51,7 @@
 #   log.level                             -> SCRUTINY_LOG_LEVEL
 #   log.file                              -> SCRUTINY_LOG_FILE
 #   notify.urls                           -> SCRUTINY_NOTIFY_URLS (comma-separated)
+#   notify.subject_prefix                 -> SCRUTINY_NOTIFY_SUBJECT_PREFIX
 #   failures.transient.ata                -> SCRUTINY_FAILURES_TRANSIENT_ATA
 #   failures.ignored.ata                  -> SCRUTINY_FAILURES_IGNORED_ATA
 #   failures.ignored.devstat              -> SCRUTINY_FAILURES_IGNORED_DEVSTAT
@@ -380,6 +381,8 @@ failures:
 # your shoutrrr url will look like: "smtp://myname%40example%2Ecom:124%4034%241@ms.my.domain.com:587"
 
 #notify:
+#  # Optional text placed before the subject of every email sent to an smtp:// target
+#  subject_prefix: "[Scrutiny]"
 #  urls:
 #    # Existing Shoutrrr targets keep their current URL syntax
 #    - "discord://token@webhookid"

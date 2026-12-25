@@ -30,6 +30,19 @@ The web server sends notifications itself, so a rate limit or a failed delivery 
 
 With several web replicas sharing a PostgreSQL database, only one replica, the leader, sends notifications. A replica that is not the leader stores the notification in the database, and the leader sends it within about 5 seconds, applying rate limits, quiet hours, and duplicate suppression once for all replicas. A notification that waits more than one hour for a leader is discarded, and the leader logs `Discarded N notification(s) that waited more than 1h0m0s for delivery`. See [POSTGRESQL.md](./POSTGRESQL.md#running-more-than-one-replica).
 
+# SMART Alert Contents
+
+A SMART alert lists the attributes that triggered it, failures first. Each line has the attribute ID, name, evaluated value, manufacturer threshold when there is one, status, and reason:
+
+```
+Attributes:
+  - 199 UltraDMA CRC Error Count = 0 (warning: status forced by user configuration)
+```
+
+- The list follows your notification level, status threshold, and critical-only filter. With **Repeat Notifications** off, it contains only the attributes that are new or changed, except when the drive newly fails its overall health check: that alert lists every attribute that currently qualifies.
+- A drive that fails its overall health check without a failing attribute sends an alert without this list.
+- When the drive status is still passed and only a warning triggered the alert, the failure type is `ScrutinyWarning` and the subject starts with `Scrutiny SMART warning detected on`. Earlier releases sent `ScrutinyFailure` for these alerts. Update any script or webhook that matches on that value.
+
 # Drive Temperature Notifications
 
 Enable this feature in **Display & Notifications**. The global defaults are 55°C for 30 minutes; equality counts as hot. A duration of 0 alerts on the first hot upload. Configure targets as for other notifications. Direct deliveries to scripts and webhooks receive failure type `Temperature`; quiet-hours digests use `MissedPing` as described above.
@@ -58,9 +71,13 @@ The temperature notification release also repairs the legacy database key `store
 
 # SMTP Notifications
 
+Set `notify.subject_prefix` in `scrutiny.yaml`, or `SCRUTINY_NOTIFY_SUBJECT_PREFIX`, to put text such as `[Scrutiny]` before the subject of every email. It applies to all emails sent to `smtp://` targets, including test emails, digests, heartbeats, and reports. Other targets, including `apprise+mailto://`, keep the plain subject. The default is empty.
+
 The SMTP `timeout` URL parameter must be positive and defaults to `10s`. It now covers connection establishment and the entire SMTP conversation, including TLS, all recipients, and message submission. Slow but working servers may exhaust this shared budget; increase it (for example, `timeout=30s`) when needed. Zero and negative values are rejected before dialing. Timeout failures remain eligible for the normal notification retry behavior.
 
 # Webhook Notifications
+
+SMART alerts include an `attributes` array with `attribute_id`, `name`, `value`, `threshold`, `status` (`failed` or `warning`), and `status_reason` for each triggering attribute. `threshold` and `status_reason` are omitted when empty.
 
 Raw HTTP/HTTPS webhook requests time out after 10 seconds. Only HTTP 2xx responses count as successful delivery; other statuses and timeouts are failures. Direct temperature alerts retry failed dispatches on the next hot upload.
 
@@ -75,7 +92,7 @@ Data is provided to this script using the following environmental variables:
 ```
 SCRUTINY_SUBJECT - 	eg. "Scrutiny SMART error (%s) detected on device: %s"
 SCRUTINY_DATE 
-SCRUTINY_FAILURE_TYPE - EmailTest, SmartFail, ScrutinyFail, MissedPing, Heartbeat, Temperature
+SCRUTINY_FAILURE_TYPE - EmailTest, SmartFailure, ScrutinyFailure, ScrutinyWarning, MissedPing, Heartbeat, Temperature
 SCRUTINY_DEVICE_NAME - eg. /dev/sda
 SCRUTINY_DEVICE_TYPE - ATA/SCSI/NVMe
 SCRUTINY_DEVICE_SERIAL - eg. WDDJ324KSO
