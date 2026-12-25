@@ -54,6 +54,10 @@ func UploadDeviceMetrics(c *gin.Context) {
 		return
 	}
 
+	if device.AutoArchived {
+		unarchiveReportingDevice(c, logger, deviceRepo, &updatedDevice)
+	}
+
 	// Update device's forced failure flag based on override processing (SQLite - uses deviceID)
 	if ffErr := deviceRepo.UpdateDeviceHasForcedFailure(c, device.DeviceID, smartData.HasForcedFailure); ffErr != nil {
 		logger.Warnf("Failed to update has_forced_failure for device %s: %v", device.DeviceID, ffErr)
@@ -111,6 +115,19 @@ func UploadDeviceMetrics(c *gin.Context) {
 	publishMQTTDeviceState(c, device.DeviceID, &updatedDevice, &smartData)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+// unarchiveReportingDevice restores a device the missed-ping monitor archived, now that it reports
+// again. A device archived by a person is not auto-archived and stays archived.
+func unarchiveReportingDevice(c *gin.Context, logger *logrus.Entry, deviceRepo database.DeviceRepo, device *models.Device) {
+	if err := deviceRepo.UpdateDeviceArchived(c, device.DeviceID, false); err != nil {
+		logger.Warnf("Failed to unarchive device %s, which reports again: %v", device.DeviceID, err)
+		return
+	}
+	device.Archived = false
+	device.AutoArchived = false
+	logger.Infof("Unarchived device %s (%s): it was archived automatically and reports again", device.DeviceID, device.DeviceName)
+	publishMqttDeviceDiscovery(c, device)
 }
 
 func clearCollectorErrorState(c *gin.Context, deviceID string) {

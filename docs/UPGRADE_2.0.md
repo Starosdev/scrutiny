@@ -58,6 +58,8 @@ Three schema changes run on upgrade from 1.82.0:
 - `devices.auto_archived` is new. It is `true` when the missed-ping monitor archived the device
   (`web.devices.auto_archive_stale_days`) and `false` when a person did. Devices archived before
   2.0 count as archived by a person.
+  After 2.0.0, a device the monitor archived is unarchived when it reports again. A device
+  a person archived stays archived.
 - `devices.replacement_risk_score` is new. It holds the score from the drive's last report, so
   the list shows no risk level until the drive reports again.
 

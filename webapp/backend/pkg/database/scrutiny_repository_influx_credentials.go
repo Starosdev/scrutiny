@@ -101,8 +101,13 @@ func resolveInfluxPassword(appConfig config.Interface, logger logrus.FieldLogger
 // saved file, or the restored data. Other errors are left for the normal setup path to report.
 func warnIfInfluxRejectsToken(ctx context.Context, client influxdb2.Client, org, source string, logger logrus.FieldLogger) {
 	_, err := client.OrganizationsAPI().FindOrganizationByName(ctx, org)
-	// The client flattens API errors to text of the form "unauthorized: unauthorized access".
-	if err != nil && strings.HasPrefix(strings.ToLower(err.Error()), "unauthorized") {
+	if err == nil {
+		return
+	}
+	// The client flattens API errors to text: "unauthorized: unauthorized access" for a JSON body, and
+	// the HTTP status line ("401 Unauthorized: ...") for any other body, such as one from a proxy.
+	message := strings.ToLower(err.Error())
+	if strings.HasPrefix(message, "unauthorized") || strings.HasPrefix(message, "401 ") {
 		logger.Errorf("InfluxDB rejected the token (401). The token came from: %s. Set web.influxdb.token to a valid token for this InfluxDB; see docs/UPGRADE_2.0.md, Generated InfluxDB credentials", source)
 	}
 }
