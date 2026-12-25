@@ -28,15 +28,18 @@
             </div>
             <div class="rg-controls">
                 <button class="rg-button wide" (click)="openSettingsDialog()">Drive settings</button>
-                <button class="rg-button" [matMenuTriggerFor]="deviceMenu" aria-label="Drive actions"><span class="wide">Actions</span><mat-icon svgIcon="more_horiz" /></button>
+                <button class="rg-button" #driveActions="matMenuTrigger" [matMenuTriggerFor]="deviceMenu" aria-label="Drive actions">
+                    <span class="wide">Actions</span><mat-icon svgIcon="more_horiz" />
+                </button>
                 <mat-menu #deviceMenu="matMenu">
-                    <button mat-menu-item (click)="openSettingsDialog()">Drive settings</button>
+                    <!-- Restore trigger focus before a dialog captures its return target. -->
+                    <button mat-menu-item (click)="driveActions.closeMenu(); openSettingsDialog()">Drive settings</button>
                     <button mat-menu-item (click)="section = 'Identity'">Full drive identity</button>
                     @if (device.device_status !== 0) {
-                        <button mat-menu-item (click)="confirmReset()">Reset status to passed…</button>
+                        <button mat-menu-item (click)="driveActions.closeMenu(); confirmReset()">Reset status to passed…</button>
                     }
-                    <button mat-menu-item (click)="manage('archive')">{{ device.archived ? 'Unarchive' : 'Archive…' }}</button>
-                    <button mat-menu-item (click)="manage('delete')">Delete…</button>
+                    <button mat-menu-item (click)="driveActions.closeMenu(); manage('archive')">{{ device.archived ? 'Unarchive' : 'Archive…' }}</button>
+                    <button mat-menu-item (click)="driveActions.closeMenu(); manage('delete')">Delete…</button>
                 </mat-menu>
             </div>
         </div>
@@ -274,7 +277,7 @@
 
                     <!-- Actions menu (mobile / xs) -->
                     <div class="hidden xs:flex">
-                        <button mat-icon-button [matMenuTriggerFor]="actionsMenu" aria-label="Open device actions">
+                        <button mat-icon-button #classicActions="matMenuTrigger" [matMenuTriggerFor]="actionsMenu" aria-label="Open device actions">
                             <mat-icon [svgIcon]="'more_vert'"></mat-icon>
                         </button>
 
@@ -284,7 +287,7 @@
                                 <span class="ml-2">Export</span>
                             </button>
 
-                            <button mat-menu-item (click)="openSettingsDialog()">
+                            <button mat-menu-item (click)="classicActions.closeMenu(); openSettingsDialog()">
                                 <mat-icon class="icon-size-20 rotate-90 mirror" [svgIcon]="'tune'"> </mat-icon>
                                 <span class="ml-2">Settings</span>
                             </button>

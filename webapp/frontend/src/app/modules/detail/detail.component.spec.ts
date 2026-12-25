@@ -413,6 +413,31 @@ describe('DetailComponent', () => {
         expect(detail.section).toBe('SMART');
     });
 
+    it('returns focus to Drive actions before a dialog captures its return target', async () => {
+        Object.assign(TestBed.inject(InterfaceService), { classic: false });
+        const detail = TestBed.createComponent(DetailComponent);
+        detail.detectChanges();
+        dataSubject.next({ data: { device: { device_id: 'disk', device_protocol: 'ATA', device_status: 0 }, smart_results: [] }, metadata: {} });
+        detail.detectChanges();
+        const trigger = detail.nativeElement.querySelector('[aria-label="Drive actions"]') as HTMLButtonElement;
+        mockDialog.open.and.callFake(() => {
+            expect(document.activeElement).toBe(trigger);
+            return { componentInstance: { changed: false }, afterClosed: () => of(undefined) } as never;
+        });
+
+        for (const action of ['Drive settings', 'Archive…', 'Delete…']) {
+            trigger.click();
+            detail.detectChanges();
+            await detail.whenStable();
+            const item = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((button) => button.textContent.trim() === action)!;
+            item.focus();
+            item.click();
+            detail.detectChanges();
+            await detail.whenStable();
+        }
+        expect(mockDialog.open).toHaveBeenCalledTimes(3);
+    });
+
     it('handles archive, delete and unarchive failures and returns only after success', () => {
         const router = TestBed.inject(Router);
         const back = spyOn(router, 'navigateByUrl');
