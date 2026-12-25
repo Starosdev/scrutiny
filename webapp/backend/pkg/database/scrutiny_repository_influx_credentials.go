@@ -44,14 +44,11 @@ func influxSecretsDir(appConfig config.Interface) string {
 //   - First-time setup (setupComplete=false): generate a token, save it under web.secrets.dir, and use it
 //     for onboarding. A leftover file from an interrupted earlier start is reused.
 //   - Already onboarded: use the saved token if one exists (a 2.0 install), otherwise the legacy default,
-//     because 1.x installs onboarded InfluxDB with it. The legacy path logs a rotation warning.
+//     because 1.x installs onboarded InfluxDB with it.
 //
 // The token value is never logged.
 func resolveInfluxToken(appConfig config.Interface, logger logrus.FieldLogger, setupComplete bool) (string, string, error) {
 	if token := appConfig.GetString(cfgInfluxDBToken); token != "" {
-		if token == LegacyInfluxToken {
-			logger.Warnf("web.influxdb.token is the well-known default token, which is public. Rotate it: see docs/UPGRADE_2.0.md, Generated InfluxDB credentials")
-		}
 		return token, influxTokenSourceConfig, nil
 	}
 
@@ -74,8 +71,19 @@ func resolveInfluxToken(appConfig config.Interface, logger logrus.FieldLogger, s
 	case err != nil && !errors.Is(err, os.ErrNotExist):
 		return "", "", fmt.Errorf("read influxdb token: %w", err)
 	}
-	logger.Warnf("InfluxDB was initialized before Scrutiny 2.0 and web.influxdb.token is not set: using the legacy default token, which is public. Rotate it: see docs/UPGRADE_2.0.md, Generated InfluxDB credentials")
 	return LegacyInfluxToken, influxTokenSourceLegacy, nil
+}
+
+// warnIfLegacyInfluxToken asks the operator to rotate the default token that 1.x shipped with.
+func warnIfLegacyInfluxToken(token, source string, logger logrus.FieldLogger) {
+	if token != LegacyInfluxToken {
+		return
+	}
+	reason := "web.influxdb.token is the well-known default token, which is public"
+	if source == influxTokenSourceLegacy {
+		reason = "InfluxDB was initialized before Scrutiny 2.0 and web.influxdb.token is not set: using the legacy default token, which is public"
+	}
+	logger.Warnf("%s. Rotate it: see docs/UPGRADE_2.0.md, Generated InfluxDB credentials", reason)
 }
 
 // resolveInfluxPassword picks the admin password used only during first-time InfluxDB setup.

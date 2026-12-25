@@ -269,7 +269,7 @@
                             <code>{{ d.capacity | fileSize: cfg?.file_size_si_units }}</code>
                             <span class="date">
                                 @if (row.stale) {
-                                    <strong class="rg-unknown">Over 2 weeks old </strong>
+                                    <strong class="rg-unknown">{{ row.stale }} </strong>
                                 }
                                 {{ (smart?.collector_date | date: 'short') || 'No report' }}</span
                             >
