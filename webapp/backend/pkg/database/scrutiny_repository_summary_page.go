@@ -56,7 +56,7 @@ func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models
 
 	var register *models.RegisterMetadata
 	if options.Register {
-		register, ordered = registerSummaries(ordered, options)
+		register, ordered = registerSummaries(ordered, &options)
 	}
 	sort.SliceStable(ordered, func(i, j int) bool {
 		if options.Register {
@@ -331,7 +331,7 @@ func deviceNameTitle(device *models.Device) string {
 	return strings.Join(parts, " - ")
 }
 
-func registerSummaries(rows []*models.DeviceSummary, options models.DeviceSummaryPageOptions) (*models.RegisterMetadata, []*models.DeviceSummary) {
+func registerSummaries(rows []*models.DeviceSummary, options *models.DeviceSummaryPageOptions) (*models.RegisterMetadata, []*models.DeviceSummary) {
 	// Name order is stable across filters and unrelated to physical bay order.
 	sort.Slice(rows, func(i, j int) bool {
 		return compareDeviceSummaries(rows[i], rows[j], "title_asc", "label", options.StatusThreshold) < 0
