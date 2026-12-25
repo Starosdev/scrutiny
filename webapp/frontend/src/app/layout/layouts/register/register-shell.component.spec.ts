@@ -52,6 +52,7 @@ describe('Register shell', () => {
             ['/hosts?x=2', 'hosts'],
             ['/workload', 'workload'],
             ['/mobile-settings', 'mobile-settings'],
+            ['/api-tokens', 'mobile-settings'],
             ['/mdadm/a', 'storage'],
             ['/zfs-pool/d', 'storage'],
         ]) {
