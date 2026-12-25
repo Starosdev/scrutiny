@@ -33,6 +33,7 @@ func UploadBtrfsMetrics(c *gin.Context) {
 	}
 
 	previous, previousKnown := previousBtrfsState(c, deviceRepo, logger, uuid)
+	filesystem.KeepUnread(previous)
 
 	filesystem.UUID = uuid
 	if err := deviceRepo.RegisterBtrfsFilesystem(c, &filesystem); err != nil {

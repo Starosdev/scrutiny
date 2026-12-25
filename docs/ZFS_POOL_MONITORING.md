@@ -287,6 +287,8 @@ To stop that, open the pool's page and select **Acknowledge errors**. Scrutiny s
 
 If a counter drops below its acknowledged value, it was reset on the host. Scrutiny then counts that counter from zero again, so the next error on it notifies. **Undo acknowledgment** makes the errors notify again.
 
+If `zpool status` fails during a collector run, Scrutiny keeps the last known values it could not read, so the acknowledgment stays. The collector and the server both need a version that supports this.
+
 You can also reset the counters on the host with `zpool clear <pool>`. That stops the device error notification too, but it erases the error history. A scrub result is replaced by the next scrub.
 
 Acknowledging needs `web.zfs.allow_pool_modifications`, like muting.

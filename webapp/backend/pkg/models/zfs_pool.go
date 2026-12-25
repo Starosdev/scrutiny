@@ -90,6 +90,27 @@ type ZFSPool struct {
 	Presence             ZFSPoolPresence `json:"presence" gorm:"-"`
 	// UnacknowledgedErrors is set only in the details response.
 	UnacknowledgedErrors bool `json:"unacknowledged_errors,omitempty" gorm:"-"`
+	// StatusUnread is set by the collector when it could not read the error totals and scrub fields.
+	StatusUnread bool `json:"status_unread,omitempty" gorm:"-"`
+}
+
+// KeepUnread fills the values the collector could not read from previous, the stored pool. Storing
+// them as zero would look like a reset and make the known errors notify as new.
+func (p *ZFSPool) KeepUnread(previous *ZFSPool) {
+	if previous == nil || !p.StatusUnread {
+		return
+	}
+	p.TotalReadErrors = previous.TotalReadErrors
+	p.TotalWriteErrors = previous.TotalWriteErrors
+	p.TotalChecksumErrors = previous.TotalChecksumErrors
+	p.ScrubState = previous.ScrubState
+	p.ScrubStartTime = previous.ScrubStartTime
+	p.ScrubEndTime = previous.ScrubEndTime
+	p.ScrubScannedBytes = previous.ScrubScannedBytes
+	p.ScrubIssuedBytes = previous.ScrubIssuedBytes
+	p.ScrubTotalBytes = previous.ScrubTotalBytes
+	p.ScrubErrorsCount = previous.ScrubErrorsCount
+	p.ScrubPercentComplete = previous.ScrubPercentComplete
 }
 
 // ResolvePresence derives current presence from authoritative inventory timestamps.

@@ -631,6 +631,9 @@ func TestDetectRecordsStatfsCapacity(t *testing.T) {
 	require.Len(t, filesystems, 1)
 	require.Equal(t, int64(100), filesystems[0].StatfsUsed)
 	require.Equal(t, int64(300), filesystems[0].StatfsAvailable)
+	// The device stats and scrub status commands fail in this test.
+	require.True(t, filesystems[0].DeviceStatsUnread)
+	require.True(t, filesystems[0].ScrubUnread)
 
 	detector = newDetector(func(string) (statfs.Result, error) { return statfs.Result{}, errors.New("boom") })
 	filesystems, err = detector.Start()

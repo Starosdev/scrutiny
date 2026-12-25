@@ -46,6 +46,7 @@ func RegisterZFSPools(c *gin.Context) {
 		notifyChanges := make([]func(), 0, len(detectedPools))
 		for i := range detectedPools {
 			if previous, known := previousZFSState(c, deviceRepo, logger, detectedPools[i].GUID); known {
+				detectedPools[i].KeepUnread(previous)
 				notifyChanges = append(notifyChanges, func() {
 					maybeNotifyZFS(c, deviceRepo, logger, previous, &detectedPools[i], true)
 				})
@@ -72,6 +73,7 @@ func RegisterZFSPools(c *gin.Context) {
 	for i := range detectedPools {
 		pool := detectedPools[i]
 		previous, previousKnown := previousZFSState(c, deviceRepo, logger, pool.GUID)
+		pool.KeepUnread(previous)
 		// Insert pools into DB (and update specified columns if pool is already registered)
 		if err := deviceRepo.RegisterZFSPool(c, pool); err != nil {
 			errs = append(errs, err)
