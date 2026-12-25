@@ -5,7 +5,10 @@
                 <h1>Settings</h1>
                 <p>Shared server settings</p>
             </div>
-            <a routerLink="/hosts">Manage hosts ›</a>
+            <span class="links">
+                <a routerLink="/api-tokens">API tokens ›</a>
+                <a routerLink="/hosts">Manage hosts ›</a>
+            </span>
         </div>
         @for (section of sections; track section[0]) {
             <button (click)="openSettings(section[0])">
@@ -36,6 +39,11 @@
         <a mat-stroked-button class="settings-button mt-3" routerLink="/hosts">
             <mat-icon class="icon-size-20">dns</mat-icon>
             <span class="ml-2">SMART Host Management</span>
+        </a>
+
+        <a mat-stroked-button class="settings-button mt-3" routerLink="/api-tokens">
+            <mat-icon class="icon-size-20">vpn_key</mat-icon>
+            <span class="ml-2">API Tokens</span>
         </a>
 
         @if (config$ | async; as config) {

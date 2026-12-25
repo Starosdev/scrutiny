@@ -72,6 +72,9 @@ export const appRoutes: Route[] = [
             // SMART host management
             { path: 'hosts', loadChildren: () => import('app/modules/hosts/hosts.module').then((m) => m.HostsModule) },
 
+            // Named API tokens
+            { path: 'api-tokens', loadComponent: () => import('app/modules/api-tokens/api-tokens.component').then((m) => m.ApiTokensComponent) },
+
             // Mobile-only routes
             { path: 'mobile-home', loadChildren: () => import('app/modules/mobile-home/mobile-home.module').then((m) => m.MobileHomeModule) },
             { path: 'mobile-drives', loadChildren: () => import('app/modules/dashboard/dashboard.module').then((m) => m.DashboardModule) },

@@ -49,6 +49,9 @@
                             <a routerLink="/workload" routerLinkActive="active" class="nav-link">Workload</a>
                         }
                         <a routerLink="/hosts" routerLinkActive="active" class="nav-link">Hosts</a>
+                        @if (authEnabled) {
+                            <a routerLink="/api-tokens" routerLinkActive="active" class="nav-link">API tokens</a>
+                        }
                     </nav>
                 }
 

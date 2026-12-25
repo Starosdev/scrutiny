@@ -1,0 +1,38 @@
+:host { display: block; width: 100%; min-width: 0; }
+:host-context(.treo-theme-dark) { color-scheme: dark; }
+.register-page {
+    width: 100%;
+}
+.fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 20px; }
+.fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.rg-notice .fields { align-items: center; margin: 12px 0 0; }
+.rg-notice p { margin: 0; }
+.secret { flex: 1; min-width: 0; max-width: 620px; font-family: monospace; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--rg-rule); overflow-wrap: anywhere; }
+thead { background: var(--rg-tint); color: var(--rg-muted); font-size: 13px; }
+td .rg-button { margin-left: 10px; }
+
+@media (max-width: 760px) {
+    .fields label, .fields label > *, .fields > .rg-button { width: 100%; }
+    .secret { flex-basis: 100%; }
+    table, tbody, tr, tbody th, td { display: block; }
+    thead { display: none; }
+    tr { padding-block: 10px; border-bottom: 1px solid var(--rg-rule); }
+    tbody th, td { padding: 4px 0; border: 0; }
+    td::before { content: attr(data-label) ': '; color: var(--rg-muted); }
+}
+
+// Classic has none of the register colors or page padding.
+:host-context(body:not(.register-ui)) {
+    --rg-ink: currentColor;
+    --rg-muted: currentColor;
+    --rg-link: currentColor;
+    --rg-paper: transparent;
+    --rg-tint: rgba(148, 163, 184, 0.12);
+    --rg-rule: rgba(148, 163, 184, 0.3);
+    --rg-edge: #748599;
+    padding: 32px;
+
+    @media (max-width: 760px) { padding: 16px; }
+}
