@@ -219,6 +219,10 @@ paths:
           in: query
           schema: {type: string}
           description: Case-insensitive register search across host, label, model, name and device identifiers.
+        - name: not_reporting
+          in: query
+          schema: {type: boolean, default: false}
+          description: Return only register drives past their missed ping timeout. Matches nothing while missed ping monitoring is disabled. Returns 500 when the last report times cannot be read.
         - name: exact_host
           in: query
           schema: {type: string}
@@ -3658,6 +3662,9 @@ components:
             failed: {type: integer}
             passed: {type: integer}
             unknown: {type: integer}
+            not_reporting:
+              type: integer
+              description: Drives past their missed ping timeout, also counted under their health. Omitted when missed ping monitoring is disabled or the last report times cannot be read.
             hosts:
               type: array
               items:
