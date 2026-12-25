@@ -181,14 +181,25 @@ func Test_resolveInfluxToken_FreshInstallUnwritableDirFails(t *testing.T) {
 }
 
 func Test_setupInfluxClient_LogsTokenSourceOn401(t *testing.T) {
+	for contentType, body := range map[string]string{
+		"application/json": `{"code":"unauthorized","message":"unauthorized access"}`,
+		"text/html":        "<html>login required</html>",
+	} {
+		t.Run(contentType, func(t *testing.T) { requireTokenSourceLogged(t, contentType, body) })
+	}
+}
+
+func requireTokenSourceLogged(t *testing.T, contentType, body string) {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/v2/setup" {
 			_ = json.NewEncoder(w).Encode(map[string]bool{"allowed": false})
 			return
 		}
+		w.Header().Set("Content-Type", contentType)
 		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"code":"unauthorized","message":"unauthorized access"}`))
+		_, _ = w.Write([]byte(body))
 	}))
 	defer srv.Close()
 	logger, hook := logrustest.NewNullLogger()

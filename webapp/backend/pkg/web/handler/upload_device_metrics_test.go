@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -269,4 +270,45 @@ func TestUploadDeviceMetrics_WarningNotificationNamesAttribute(t *testing.T) {
 	require.Equal(t, "Scrutiny SMART warning detected on device: /dev/sda", payload.Subject)
 	require.Equal(t, []notify.NotificationAttribute{{AttributeID: "199", Name: "UltraDMA CRC Error Count", Value: 3, Status: "warning", StatusReason: "reason"}}, payload.Attributes)
 	require.Contains(t, payload.Message, "  - 199 UltraDMA CRC Error Count = 3 (warning: reason)")
+}
+
+func TestUploadDeviceMetrics_UnarchivesOnlyAutoArchivedDevices(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for name, tc := range map[string]struct {
+		auto    bool
+		saveErr error
+		want    int
+	}{
+		"auto-archived":                    {auto: true, want: 1},
+		"archived by a person":             {auto: false, want: 0},
+		"auto-archived, metrics not saved": {auto: true, saveErr: errors.New("influxdb down"), want: 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := config.Create()
+			require.NoError(t, err)
+			device := models.Device{DeviceID: testDeviceWWN, DeviceName: "/dev/sda", Archived: true, AutoArchived: tc.auto}
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().GetDeviceDetails(gomock.Any(), testDeviceWWN).Return(device, nil).AnyTimes()
+			repo.EXPECT().GetDeviceByWWN(gomock.Any(), testDeviceWWN).Return(device, nil).AnyTimes()
+			repo.EXPECT().UpdateDevice(gomock.Any(), gomock.Any(), gomock.Any()).Return(device, nil)
+			repo.EXPECT().SaveSmartAttributes(gomock.Any(), gomock.Any(), gomock.Any()).Return(measurements.Smart{}, tc.saveErr)
+			repo.EXPECT().UpdateDeviceArchived(gomock.Any(), testDeviceWWN, false).Return(nil).Times(tc.want)
+			repo.EXPECT().UpdateDeviceHasForcedFailure(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			repo.EXPECT().SaveSmartTemperature(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			repo.EXPECT().GetSmartAttributeHistory(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+			repo.EXPECT().UpdateDeviceReplacementRiskScore(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil).AnyTimes()
+
+			r := gin.New()
+			r.Use(func(c *gin.Context) {
+				c.Set("CONFIG", cfg)
+				c.Set("DEVICE_REPOSITORY", repo)
+				c.Set("LOGGER", logrus.WithField("test", t.Name()))
+			})
+			r.POST("/api/device/:id/smart", handler.UploadDeviceMetrics)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/device/"+testDeviceWWN+"/smart", strings.NewReader(smartPayload(0))))
+			require.Equal(t, tc.saveErr == nil, w.Code == http.StatusOK)
+		})
+	}
 }

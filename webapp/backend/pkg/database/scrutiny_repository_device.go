@@ -287,10 +287,10 @@ func recalculateStatusFromSmart(cfg config.Interface, device *models.Device, lat
 			attrFailedSmart = true
 		}
 	}
-	// The smartctl overall smart_status is not stored with the measurement; it only lives in the
-	// device's FailedSmart bit. Keep that bit unless the only evidence for it was an attribute
-	// that an override now ignores.
-	if attrFailedSmart || (pkg.DeviceStatusHas(device.DeviceStatus, pkg.DeviceStatusFailedSmart) && !ignoredFailedSmart) {
+	// Measurements stored before smart_status_failed existed do not say whether smartctl's overall
+	// status failed. For those, keep the device's FailedSmart bit unless the only evidence for it was
+	// an attribute that an override now ignores.
+	if latestSmart.OverallHealthFailed || attrFailedSmart || (pkg.DeviceStatusHas(device.DeviceStatus, pkg.DeviceStatusFailedSmart) && !ignoredFailedSmart) {
 		newStatus = pkg.DeviceStatusSet(newStatus, pkg.DeviceStatusFailedSmart)
 	}
 	return newStatus, hasForcedFailure
@@ -372,7 +372,8 @@ func (sr *scrutinyRepository) GetDeviceByWWN(ctx context.Context, wwn string) (m
 	}
 }
 
-// UpdateDeviceArchived sets a device's archived state on a user's request. It clears
+// UpdateDeviceArchived sets a device's archived state on a user's request, or unarchives an
+// auto-archived device that reports again. It clears
 // auto_archived, so a device the user archived or unarchived is never treated as auto-archived.
 func (sr *scrutinyRepository) UpdateDeviceArchived(ctx context.Context, deviceID string, archived bool) error {
 	return sr.setDeviceArchived(ctx, deviceID, archived, false)

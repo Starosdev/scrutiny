@@ -152,7 +152,7 @@ type Smart struct {
 
 	//status
 	Status              pkg.DeviceStatus
-	OverallHealthFailed bool `json:"-"` // Current submission only. Status also includes attribute failures.
+	OverallHealthFailed bool `json:"-"` // smartctl's overall smart_status failed. Status also includes attribute failures.
 	HasForcedFailure    bool // True when an override with action=force_status, status=failed was applied
 }
 
@@ -168,6 +168,8 @@ func (sm *Smart) Flatten() (tags map[string]string, fields map[string]interface{
 		"power_on_hours":     sm.PowerOnHours,
 		"power_cycle_count":  sm.PowerCycleCount,
 		"logical_block_size": sm.LogicalBlockSize,
+
+		"smart_status_failed": sm.OverallHealthFailed,
 	}
 
 	for _, attr := range sm.Attributes {
@@ -288,6 +290,8 @@ func NewSmartFromInfluxDB(attrs map[string]interface{}, logger logrus.FieldLogge
 			}
 		case "logical_block_size":
 			sm.LogicalBlockSize = coerceInt64(val, sm.LogicalBlockSize)
+		case "smart_status_failed":
+			sm.OverallHealthFailed, _ = val.(bool)
 		default:
 			// this key is unknown; group "attr.*" keys into their SmartAttribute siblings. Without a
 			// protocol the attribute type is unknown, so the attributes are skipped.
