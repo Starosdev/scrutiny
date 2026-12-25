@@ -28,7 +28,7 @@ func HasLocalCollector() bool {
 
 // EnsureStartupAuth resolves the authentication secrets before the server starts listening.
 //
-//   - Auth disabled: logs a warning and changes nothing.
+//   - Auth disabled (the default): logs a warning and changes nothing.
 //   - web.auth.token set: used as is.
 //   - web.auth.token empty, localCollector true (omnibus): a token is generated once, persisted to
 //     <web.secrets.dir>/.auth-token with mode 0600, and used. The in-container collectors read the same file.
@@ -40,6 +40,9 @@ func HasLocalCollector() bool {
 func EnsureStartupAuth(appConfig config.Interface, logger logrus.FieldLogger, localCollector bool) error {
 	if !appConfig.GetBool(configKeyAuthEnabled) {
 		logger.Warn("API authentication is DISABLED (web.auth.enabled=false): every endpoint, including settings, device deletion and collector triggers, is open to anyone who can reach this server")
+		if appConfig.GetString(configKeyAuthToken) != "" {
+			logger.Warn("web.auth.token is set but has no effect: set web.auth.enabled to true (SCRUTINY_WEB_AUTH_ENABLED=true) to require it")
+		}
 		return nil
 	}
 
@@ -47,7 +50,7 @@ func EnsureStartupAuth(appConfig config.Interface, logger logrus.FieldLogger, lo
 
 	if appConfig.GetString(configKeyAuthToken) == "" {
 		if !localCollector {
-			return errors.ConfigValidationError("`web.auth.token` is required because authentication is enabled by default. " +
+			return errors.ConfigValidationError("`web.auth.token` is required because authentication is enabled. " +
 				"Set web.auth.token in scrutiny.yaml or the SCRUTINY_WEB_AUTH_TOKEN environment variable (collectors must send the same value as COLLECTOR_API_TOKEN), " +
 				"or set web.auth.enabled to false (SCRUTINY_WEB_AUTH_ENABLED=false) to run without authentication.")
 		}

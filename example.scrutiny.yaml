@@ -159,10 +159,11 @@ web:
     #   # yearly bucket has infinite retention (not configurable)
 
   # Authentication settings
-  # Enabled by default. Protected API routes require a Bearer token. Health, version,
-  # auth status and login stay public. The omnibus image generates a token at first start
-  # and saves it to /opt/scrutiny/config/.auth-token. Hub/spoke web containers must set token
-  # (or enabled: false), otherwise they refuse to start. See docs/AUTH.md.
+  # Disabled by default: every endpoint is open to anyone who can reach the server. When enabled,
+  # protected API routes require a Bearer token. Health, version, auth status and login stay
+  # public. If no token is set, the omnibus image generates one and saves it to
+  # /opt/scrutiny/config/.auth-token, and a hub/spoke web container refuses to start.
+  # See docs/AUTH.md.
   #
   # Environment variable overrides:
   #   web.auth.enabled          -> SCRUTINY_WEB_AUTH_ENABLED
@@ -173,9 +174,9 @@ web:
   #   web.auth.admin_password   -> SCRUTINY_WEB_AUTH_ADMIN_PASSWORD
   #   web.docs.public           -> SCRUTINY_WEB_DOCS_PUBLIC
   auth:
-    # API authentication (default: true). Set false to run with every endpoint open;
-    # the server logs a warning at every start.
-    enabled: true
+    # API authentication (default: false). While it is off, the server logs a warning at every
+    # start and a token set below has no effect.
+    enabled: false
 
     # Master API token for collector and programmatic access.
     # Required when auth is enabled, except in the omnibus image, which generates one.

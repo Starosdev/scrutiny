@@ -15,7 +15,7 @@ import (
 
 func newTestConfig(t *testing.T, dir string) config.Interface {
 	t.Helper()
-	t.Setenv("SCRUTINY_WEB_AUTH_ENABLED", "")
+	t.Setenv("SCRUTINY_WEB_AUTH_ENABLED", "true")
 	t.Setenv("SCRUTINY_WEB_AUTH_TOKEN", "")
 	cfg, err := config.Create()
 	require.NoError(t, err)
@@ -23,8 +23,23 @@ func newTestConfig(t *testing.T, dir string) config.Interface {
 	return cfg
 }
 
-func TestAuthIsEnabledByDefault(t *testing.T) {
-	require.True(t, IsAuthEnabled(newTestConfig(t, t.TempDir())))
+func TestAuthIsDisabledByDefault(t *testing.T) {
+	t.Setenv("SCRUTINY_WEB_AUTH_ENABLED", "")
+	cfg, err := config.Create()
+	require.NoError(t, err)
+	require.False(t, IsAuthEnabled(cfg))
+}
+
+func TestEnsureStartupAuth_DisabledWarnsAboutUnusedToken(t *testing.T) {
+	cfg := newTestConfig(t, t.TempDir())
+	cfg.Set("web.auth.enabled", false)
+	cfg.Set("web.auth.token", "operator-token")
+	logger, hook := logtest.NewNullLogger()
+
+	require.NoError(t, EnsureStartupAuth(cfg, logger, false))
+
+	require.Contains(t, hook.LastEntry().Message, "web.auth.token is set but has no effect")
+	require.NotContains(t, hook.LastEntry().Message, "operator-token")
 }
 
 func TestEnsureStartupAuth_HubSpokeWithoutTokenFails(t *testing.T) {

@@ -193,7 +193,7 @@ func logAuthStatus(logger *logrus.Entry, ac *authContext) {
 }
 
 // AuthMiddleware validates authentication tokens on protected routes.
-// Authentication is enabled by default. When it is explicitly disabled
+// Authentication is disabled by default. While it is disabled
 // (web.auth.enabled=false), this middleware is a no-op and all requests pass through.
 //
 // When auth is enabled, it validates Bearer tokens from the Authorization header.
