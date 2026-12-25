@@ -44,8 +44,8 @@ func logURLs(rawURLs []string) []string {
 }
 
 type redactedError struct {
-	message string
 	err     error
+	message string
 }
 
 func (e *redactedError) Error() string { return e.message }
