@@ -23,7 +23,7 @@ for comm in /proc/[0-9]*/comm; do
     esac
 done
 if [ "$running" != "true" ]; then
-    echo "cron is not running"
+    echo "neither cron nor a collection is running"
     exit 1
 fi
 

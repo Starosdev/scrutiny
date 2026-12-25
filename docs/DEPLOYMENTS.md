@@ -228,7 +228,7 @@ No example publishes port 8086 any more. The web server reaches InfluxDB over th
 
 ## Collector Image Health
 
-The `collector`, `collector-zfs`, `collector-btrfs`, `collector-mdadm` and `collector-performance` images have a `HEALTHCHECK` that passes while the cron daemon or a collection runs. The cron job and the run-on-startup path touch `/tmp/scrutiny-collector-last-run` after a collection exits 0.
+The `collector`, `collector-zfs`, `collector-btrfs`, `collector-mdadm` and `collector-performance` images have a `HEALTHCHECK` that passes while the cron daemon or a collection runs. A `COLLECTOR_*_RUN_STARTUP_SLEEP` longer than about 15 minutes makes the container report unhealthy until the startup collection begins, because neither runs during the sleep. The cron job and the run-on-startup path touch `/tmp/scrutiny-collector-last-run` after a collection exits 0.
 
 Set `COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS` to also report unhealthy when that file (or, before the first run, the container start) is older than that many hours. It must be a whole number. The age check is off by default because the schedule is yours to choose. Use about twice your schedule's interval:
 
