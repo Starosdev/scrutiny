@@ -86,7 +86,7 @@ Besides the master token (`web.auth.token`), an admin can create named tokens fo
 
 `admin` includes every other scope. `read` and `collector` do not include each other: a collector token cannot read settings and a read token cannot upload metrics. The master token and session JWTs are admin. A token used on a route above its scope gets HTTP 403.
 
-Manage tokens with an admin credential:
+Tokens can be created only while `web.auth.enabled` is `true`; otherwise the request gets HTTP 409. Manage tokens with an admin credential:
 
 ```bash
 # Create (the plaintext token is in this response only)
@@ -111,7 +111,7 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" https://scrutiny.example/
 
 ## API Docs Access
 
-The served API docs routes are protected by default:
+When authentication is on, the served API docs routes are protected:
 
 | Path | Default Behavior |
 |---|---|

@@ -30,16 +30,20 @@ func TestAuthIsDisabledByDefault(t *testing.T) {
 	require.False(t, IsAuthEnabled(cfg))
 }
 
-func TestEnsureStartupAuth_DisabledWarnsAboutUnusedToken(t *testing.T) {
-	cfg := newTestConfig(t, t.TempDir())
-	cfg.Set("web.auth.enabled", false)
-	cfg.Set("web.auth.token", "operator-token")
-	logger, hook := logtest.NewNullLogger()
+func TestEnsureStartupAuth_DisabledWarnsAboutUnusedCredentials(t *testing.T) {
+	for _, key := range []string{"web.auth.token", "web.auth.admin_password"} {
+		t.Run(key, func(t *testing.T) {
+			cfg := newTestConfig(t, t.TempDir())
+			cfg.Set("web.auth.enabled", false)
+			cfg.Set(key, "operator-secret")
+			logger, hook := logtest.NewNullLogger()
 
-	require.NoError(t, EnsureStartupAuth(cfg, logger, false))
+			require.NoError(t, EnsureStartupAuth(cfg, logger, false))
 
-	require.Contains(t, hook.LastEntry().Message, "web.auth.token is set but has no effect")
-	require.NotContains(t, hook.LastEntry().Message, "operator-token")
+			require.Contains(t, hook.LastEntry().Message, "is set but has no effect")
+			require.NotContains(t, hook.LastEntry().Message, "operator-secret")
+		})
+	}
 }
 
 func TestEnsureStartupAuth_HubSpokeWithoutTokenFails(t *testing.T) {

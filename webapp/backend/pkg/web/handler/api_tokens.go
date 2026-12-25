@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/auth"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/gin-gonic/gin"
@@ -51,10 +52,16 @@ func toAPITokenResponse(t *models.ApiToken) apiTokenResponse {
 }
 
 // CreateAPIToken issues a named, scoped token. The plaintext is returned in this response only;
-// the database keeps the SHA-256 hash.
+// the database keeps the SHA-256 hash. It is refused while authentication is off: anyone could create
+// an admin token then, and it would become valid once the operator turns authentication on.
 func CreateAPIToken(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
+
+	if !auth.IsAuthEnabled(c.MustGet("CONFIG").(config.Interface)) {
+		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "Turn on authentication (web.auth.enabled) before creating tokens"})
+		return
+	}
 
 	var req createAPITokenRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

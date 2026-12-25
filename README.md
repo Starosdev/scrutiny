@@ -424,7 +424,7 @@ you can use the `COLLECTOR_CRON_SCHEDULE` environmental variable to override the
 
 Scrutiny exposes a Prometheus metrics endpoint at `/api/metrics`. You can scrape this endpoint to integrate with Grafana or other monitoring tools.
 
-The endpoint requires a token by default. Set `web.metrics.token` to a separate token for Prometheus, or create a named token with the `read` scope. See [Authentication](docs/AUTH.md#prometheus-metrics-authentication).
+When authentication is on, the endpoint requires a token: `web.metrics.token`, or a named token with the `read` scope. When it is off (the default), the endpoint is open unless you set `web.metrics.token`. See [Authentication](docs/AUTH.md#prometheus-metrics-authentication).
 
 Example Prometheus scrape config:
 

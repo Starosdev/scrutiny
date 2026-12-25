@@ -12,9 +12,10 @@ import (
 
 const (
 	configKeyAuthEnabled = "web.auth.enabled"
-	configKeyAuthToken   = "web.auth.token"      //nolint:gosec // config key name, not a credential
-	configKeyJWTSecret   = "web.auth.jwt_secret" //nolint:gosec // config key name, not a credential
-	configKeySecretsDir  = "web.secrets.dir"     //nolint:gosec // config key name, not a credential
+	configKeyAuthToken   = "web.auth.token"          //nolint:gosec // config key name, not a credential
+	configKeyJWTSecret   = "web.auth.jwt_secret"     //nolint:gosec // config key name, not a credential
+	configKeyAdminPass   = "web.auth.admin_password" //nolint:gosec // config key name, not a credential
+	configKeySecretsDir  = "web.secrets.dir"         //nolint:gosec // config key name, not a credential
 
 	localCollectorBinary = "scrutiny-collector-metrics"
 )
@@ -40,8 +41,8 @@ func HasLocalCollector() bool {
 func EnsureStartupAuth(appConfig config.Interface, logger logrus.FieldLogger, localCollector bool) error {
 	if !appConfig.GetBool(configKeyAuthEnabled) {
 		logger.Warn("API authentication is DISABLED (web.auth.enabled=false): every endpoint, including settings, device deletion and collector triggers, is open to anyone who can reach this server")
-		if appConfig.GetString(configKeyAuthToken) != "" {
-			logger.Warn("web.auth.token is set but has no effect: set web.auth.enabled to true (SCRUTINY_WEB_AUTH_ENABLED=true) to require it")
+		if appConfig.GetString(configKeyAuthToken) != "" || appConfig.GetString(configKeyAdminPass) != "" {
+			logger.Warn("web.auth.token or web.auth.admin_password is set but has no effect: set web.auth.enabled to true (SCRUTINY_WEB_AUTH_ENABLED=true) to require sign-in")
 		}
 		return nil
 	}
