@@ -11,6 +11,7 @@ import { BtrfsMetricsHistoryModel } from 'app/core/models/btrfs-filesystem-summa
 import { BtrfsFilesystemDetailService } from 'app/modules/btrfs-filesystem-detail/btrfs-filesystem-detail.service';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { TreoCardComponent } from '../../../@treo/components/card/card.component';
 import { NgClass, DatePipe } from '@angular/common';
 import { FileSizePipe } from '../../shared/file-size.pipe';
@@ -21,7 +22,7 @@ import { FileSizePipe } from '../../shared/file-size.pipe';
     styleUrls: ['./btrfs-filesystem-detail.component.scss'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconButton, MatIcon, MatButton, TreoCardComponent, NgClass, ChartComponent, DatePipe, FileSizePipe],
+    imports: [MatIconButton, MatIcon, MatButton, MatTooltip, TreoCardComponent, NgClass, ChartComponent, DatePipe, FileSizePipe],
 })
 export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     private readonly _btrfsFilesystemDetailService = inject(BtrfsFilesystemDetailService);
@@ -106,6 +107,10 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
         this._btrfsFilesystemDetailService.setMuted(this.filesystem.uuid, newMutedState).subscribe(() => {
             this.filesystem.muted = newMutedState;
         });
+    }
+
+    setAcknowledged(acknowledged: boolean): void {
+        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged).subscribe();
     }
 
     goBack(): void {

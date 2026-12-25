@@ -89,7 +89,7 @@ web:
 
 Docker deployments can set `SCRUTINY_WEB_ZFS_ALLOW_POOL_MODIFICATIONS=false`. Restart the web server after changing this startup configuration.
 
-When disabled, Scrutiny returns `403` for archive, unarchive, mute, unmute, label, and delete requests. Collector registration, metric uploads, and all read endpoints remain available. The restriction is global because Scrutiny does not define per-user roles; administrators must re-enable the setting and restart the web server before modifying pools.
+When disabled, Scrutiny returns `403` for archive, unarchive, mute, unmute, acknowledge, unacknowledge, label, and delete requests. Collector registration, metric uploads, and all read endpoints remain available. The restriction is global because Scrutiny does not define per-user roles; administrators must re-enable the setting and restart the web server before modifying pools.
 
 Archived pools remain available through the dashboard's **Archived** filter. Collector registration updates their metrics but does not unarchive them. Prometheus metrics and generated reports continue to exclude archived pools.
 
@@ -275,6 +275,22 @@ One notification carries every reason found in that upload. Its `failure_type` i
 
 Notifications go through the shared notification gate, so quiet hours and the rate limit apply. With **Repeat Notifications** enabled, a problem that is still present notifies on every upload; otherwise only a new problem notifies. A muted or archived pool never notifies.
 
+### Acknowledge errors that are already known
+
+ZFS keeps device error counters until they are cleared, and the result of a scrub until the next one. With **Repeat Notifications** enabled, the same errors therefore notify on every upload, even after you have dealt with the cause.
+
+To stop that, open the pool's page and select **Acknowledge errors**. Scrutiny stores the current error counters and scrub result, and repeat notifications then skip them. You still get a notification when:
+
+- an error counter rises above its acknowledged value
+- a newer scrub finishes with errors
+- the pool is degraded, or usage reaches the threshold, because an acknowledgment never covers those
+
+If a counter drops below its acknowledged value, it was reset on the host. Scrutiny then counts that counter from zero again, so the next error on it notifies. **Undo acknowledgment** makes the errors notify again.
+
+You can also reset the counters on the host with `zpool clear <pool>`. That stops the device error notification too, but it erases the error history. A scrub result is replaced by the next scrub.
+
+Acknowledging needs `web.zfs.allow_pool_modifications`, like muting.
+
 ## API Endpoints
 
 The ZFS monitoring feature exposes the following API endpoints:
@@ -289,5 +305,7 @@ The ZFS monitoring feature exposes the following API endpoints:
 | POST | `/api/zfs/pool/:guid/unarchive` | Unarchive a pool |
 | POST | `/api/zfs/pool/:guid/mute` | Mute notifications for a pool |
 | POST | `/api/zfs/pool/:guid/unmute` | Unmute notifications |
+| POST | `/api/zfs/pool/:guid/acknowledge` | Acknowledge the current device and scrub errors |
+| POST | `/api/zfs/pool/:guid/unacknowledge` | Clear the acknowledgment |
 | POST | `/api/zfs/pool/:guid/label` | Set a custom label for a pool |
 | DELETE | `/api/zfs/pool/:guid` | Delete a pool and its data |

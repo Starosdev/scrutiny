@@ -38,6 +38,11 @@ func TestZFSFailureTypes(t *testing.T) {
 		return pool
 	}
 
+	acknowledged := func(pool *models.ZFSPool, at *models.ZFSPool) *models.ZFSPool {
+		pool.AcknowledgedErrors = at.ErrorState(t1)
+		return pool
+	}
+
 	for _, tc := range []struct {
 		name      string
 		previous  *models.ZFSPool
@@ -62,6 +67,13 @@ func TestZFSFailureTypes(t *testing.T) {
 		{name: "same scrub reported again", previous: withScrubErrors(t2), current: withScrubErrors(t2)},
 		{name: "same scrub reported again with repeat", previous: withScrubErrors(t2), current: withScrubErrors(t2), repeat: true, want: []string{NotifyFailureTypeZFSScrubErrors}},
 		{name: "newer scrub with same error count", previous: withScrubErrors(t1), current: withScrubErrors(t2), want: []string{NotifyFailureTypeZFSScrubErrors}},
+		{name: "acknowledged errors with repeat", previous: acknowledged(withErrors(2), withErrors(2)), current: withErrors(2), repeat: true},
+		{name: "new errors above the acknowledged ones with repeat", previous: acknowledged(withErrors(3), withErrors(2)), current: withErrors(3), repeat: true, want: []string{NotifyFailureTypeZFSDeviceErrors}},
+		{name: "errors after a reset below the acknowledged ones with repeat", previous: acknowledged(withErrors(9), withErrors(9)), current: withErrors(1), repeat: true, want: []string{NotifyFailureTypeZFSDeviceErrors}},
+		{name: "acknowledged scrub with repeat", previous: acknowledged(withScrubErrors(t2), withScrubErrors(t2)), current: withScrubErrors(t2), repeat: true},
+		{name: "newer scrub after acknowledgment with repeat", previous: acknowledged(withScrubErrors(t2), withScrubErrors(t1)), current: withScrubErrors(t2), repeat: true, want: []string{NotifyFailureTypeZFSScrubErrors}},
+		{name: "acknowledgment does not cover a degraded pool", previous: acknowledged(withStatus(models.ZFSPoolStatusDegraded), withStatus(models.ZFSPoolStatusDegraded)), current: withStatus(models.ZFSPoolStatusDegraded), repeat: true, want: []string{NotifyFailureTypeZFSPoolDegraded}},
+		{name: "acknowledgment in the upload is ignored", previous: withErrors(2), current: acknowledged(withErrors(2), withErrors(2)), repeat: true, want: []string{NotifyFailureTypeZFSDeviceErrors}},
 		{name: "scanning with stale errors", previous: online(), current: func() *models.ZFSPool {
 			pool := withScrubErrors(t2)
 			pool.ScrubState = models.ZFSScrubStateScanning
@@ -113,4 +125,10 @@ func TestNewZFSNotify(t *testing.T) {
 	require.Contains(t, n.Payload.Message, "Scrub Errors: 2")
 	require.Contains(t, n.Payload.HTMLMessage, "ZFS POOL PROBLEM")
 	require.Contains(t, n.Payload.HTMLMessage, "tank")
+	require.Contains(t, n.Payload.Message, zfsErrorNote)
+	require.Contains(t, n.Payload.HTMLMessage, "select Acknowledge errors on the pool")
+	require.Contains(t, n.Payload.HTMLMessage, "zpool clear &lt;pool&gt;")
+
+	degradedOnly := NewZFSNotify(logrus.New(), cfg, pool, []string{NotifyFailureTypeZFSPoolDegraded})
+	require.NotContains(t, degradedOnly.Payload.Message, zfsErrorNote)
 }

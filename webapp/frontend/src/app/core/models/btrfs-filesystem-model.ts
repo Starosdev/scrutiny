@@ -4,6 +4,11 @@ export interface BtrfsFilesystemModel {
     label: string;
     archived: boolean;
     muted: boolean;
+
+    // Absent when nothing is acknowledged. unacknowledged_errors is set only in the details response.
+    acknowledged_errors?: { at: string };
+    unacknowledged_errors?: boolean;
+
     status: BtrfsFilesystemStatus;
     mount_point: string;
 

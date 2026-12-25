@@ -68,6 +68,7 @@ func (sr *scrutinyRepository) registerZFSPoolWithDB(ctx context.Context, db *gor
 
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 		// New pool - create it
+		pool.AcknowledgedErrors = nil // only the user sets this, never an upload
 		if err := db.WithContext(ctx).Create(pool).Error; err != nil {
 			return err
 		}
@@ -111,6 +112,11 @@ func (sr *scrutinyRepository) registerZFSPoolWithDB(ctx context.Context, db *gor
 		}
 		if err := db.WithContext(ctx).Model(&existing).Updates(updates).Error; err != nil {
 			return err
+		}
+		if acknowledged, changed := pool.AcknowledgedAfter(existing.AcknowledgedErrors); changed {
+			if err := saveZFSAcknowledgedErrors(ctx, db, pool.GUID, acknowledged); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -211,6 +217,7 @@ func (sr *scrutinyRepository) GetZFSPoolDetails(ctx context.Context, guid string
 	resolved := []models.ZFSPool{pool}
 	sr.resolveZFSPoolPresence(resolved)
 	pool.Presence = resolved[0].Presence
+	pool.UnacknowledgedErrors = pool.DeviceErrorsSince(pool.AcknowledgedErrors) || pool.ScrubErrorsSince(pool.AcknowledgedErrors)
 	return pool, nil
 }
 
@@ -249,6 +256,25 @@ func (sr *scrutinyRepository) UpdateZFSPoolMuted(ctx context.Context, guid strin
 	}
 
 	return sr.gormClient.Model(&pool).Where(queryGUID, guid).Update("muted", muted).Error
+}
+
+// UpdateZFSPoolAcknowledged acknowledges the errors the pool has now, or clears the acknowledgment
+func (sr *scrutinyRepository) UpdateZFSPoolAcknowledged(ctx context.Context, guid string, acknowledged bool) error {
+	var pool models.ZFSPool
+	if err := sr.gormClient.WithContext(ctx).Where(queryGUID, guid).First(&pool).Error; err != nil {
+		return fmt.Errorf(errZFSPoolNotFound, err)
+	}
+	var state *models.ZFSErrorState
+	if acknowledged {
+		state = pool.ErrorState(time.Now())
+	}
+	return saveZFSAcknowledgedErrors(ctx, sr.gormClient, guid, state)
+}
+
+// saveZFSAcknowledgedErrors updates from a struct because a map or single-column update skips the JSON serializer.
+func saveZFSAcknowledgedErrors(ctx context.Context, db *gorm.DB, guid string, state *models.ZFSErrorState) error {
+	return db.WithContext(ctx).Model(&models.ZFSPool{}).Where(queryGUID, guid).
+		Select("AcknowledgedErrors").UpdateColumns(&models.ZFSPool{AcknowledgedErrors: state}).Error
 }
 
 // UpdateZFSPoolLabel updates the label of a ZFS pool

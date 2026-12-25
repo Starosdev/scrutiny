@@ -126,8 +126,9 @@ func postgresSchemaDetail(t *testing.T, db *gorm.DB) []string {
 // 1.76.x and upgraded ends with the same schema as one 2.0 creates. The 1.76.x database is built
 // the way v1.76.5 built it, independently of createBaselineSchema: AutoMigrate of schemaModels
 // plus baselineIndexes, with the only model differences since v1.76.5 undone (the
-// api_tokens.scope default, devices.auto_archived and devices.replacement_risk_score; git diff
-// v1.76.5 -- pkg/models) and every migration but the three that change them recorded as applied.
+// api_tokens.scope default, devices.auto_archived, devices.replacement_risk_score and the two
+// acknowledged_errors columns; git diff v1.76.5 -- pkg/models) and every migration but the four that
+// change them recorded as applied.
 func TestPostgres_SchemaDoesNotDependOnCreationVersion(t *testing.T) {
 	ctx := context.Background()
 	created20 := newPostgresTestRepository(t, newPostgresTestConfig(t))
@@ -146,7 +147,9 @@ func TestPostgres_SchemaDoesNotDependOnCreationVersion(t *testing.T) {
 		`ALTER TABLE api_tokens ALTER COLUMN scope SET DEFAULT 'full'`,
 		`ALTER TABLE devices DROP COLUMN auto_archived`,
 		`ALTER TABLE devices DROP COLUMN replacement_risk_score`,
-		`DELETE FROM migrations WHERE id IN ('m20261013000000', 'm20261013000001', 'm20261223000000')`,
+		`ALTER TABLE zfs_pools DROP COLUMN acknowledged_errors`,
+		`ALTER TABLE btrfs_filesystems DROP COLUMN acknowledged_errors`,
+		`DELETE FROM migrations WHERE id IN ('m20261013000000', 'm20261013000001', 'm20261223000000', 'm20261225000000')`,
 		`INSERT INTO api_tokens (name, token_hash, created_at, updated_at) VALUES ('legacy', 'legacy-hash', now(), now())`,
 		`INSERT INTO devices (device_id, wwn, archived, created_at, updated_at) VALUES ('d1', 'w1', true, now(), now())`,
 	} {
