@@ -888,6 +888,7 @@ Dots and dashes in key names become underscores.
 | `log.level` | `SCRUTINY_LOG_LEVEL` | `INFO` |
 | `log.file` | `SCRUTINY_LOG_FILE` | `` |
 | `notify.urls` | `SCRUTINY_NOTIFY_URLS` | `` |
+| `notify.subject_prefix` | `SCRUTINY_NOTIFY_SUBJECT_PREFIX` | `` |
 | `failures.transient.ata` | `SCRUTINY_FAILURES_TRANSIENT_ATA` | `[195]` |
 | `failures.ignored.ata` | `SCRUTINY_FAILURES_IGNORED_ATA` | `[]` |
 | `failures.ignored.devstat` | `SCRUTINY_FAILURES_IGNORED_DEVSTAT` | `[]` |

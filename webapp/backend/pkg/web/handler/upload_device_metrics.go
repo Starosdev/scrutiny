@@ -83,7 +83,7 @@ func UploadDeviceMetrics(c *gin.Context) {
 	settings := loadNotificationSettings(c, logger, deviceRepo)
 
 	// check for error
-	if notify.ShouldNotify(
+	shouldNotify, attributes := notify.ShouldNotify(
 		logger,
 		&updatedDevice,
 		&smartData,
@@ -96,8 +96,9 @@ func UploadDeviceMetrics(c *gin.Context) {
 		deviceRepo,
 		appConfig,
 		device.DeviceStatus, // stored status from ResolveDevice, before reconcileDeviceStatus
-	) {
-		sendDeviceNotification(c, logger, appConfig, deviceRepo, device.DeviceID, &updatedDevice, settings)
+	)
+	if shouldNotify {
+		sendDeviceNotification(c, logger, appConfig, deviceRepo, device.DeviceID, &updatedDevice, attributes, settings)
 	}
 
 	updateReplacementRisk(c, logger, appConfig, deviceRepo, &updatedDevice, smartData.Attributes, settings)
@@ -175,8 +176,9 @@ func reconcileDeviceStatus(c *gin.Context, logger *logrus.Entry, deviceRepo data
 	return device, true
 }
 
-func sendDeviceNotification(c *gin.Context, logger *logrus.Entry, appConfig config.Interface, deviceRepo database.DeviceRepo, deviceID string, updatedDevice *models.Device, settings *models.Settings) {
+func sendDeviceNotification(c *gin.Context, logger *logrus.Entry, appConfig config.Interface, deviceRepo database.DeviceRepo, deviceID string, updatedDevice *models.Device, attributes []notify.NotificationAttribute, settings *models.Settings) {
 	liveNotify := notify.New(logger, appConfig, *updatedDevice, false)
+	liveNotify.Payload.SetAttributes(attributes)
 	liveNotify.LoadDatabaseUrls(c, deviceRepo)
 	if gateVal, exists := c.Get("NOTIFICATION_GATE"); exists {
 		if gate, ok := gateVal.(*notify.NotificationGate); ok && gate != nil && settings != nil {
