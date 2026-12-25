@@ -264,7 +264,7 @@ identical drives can report different usable sizes.
 
 ## Notifications
 
-Every metrics upload is compared with the state stored from the previous upload. A notification is sent when:
+Every collector run is compared with the state stored from the previous run. A notification is sent when:
 
 - the pool status changes away from `ONLINE` (`DEGRADED`, `FAULTED`, `OFFLINE`, `UNAVAIL`, `REMOVED`), including a change from one unhealthy status to another,
 - a pool-level error total grows (`total_read_errors`, `total_write_errors`, `total_checksum_errors`),

@@ -32,19 +32,7 @@ func UploadBtrfsMetrics(c *gin.Context) {
 		return
 	}
 
-	// The previous state has to be read before the register call replaces it:
-	// per-device error counters live only in the device rows it deletes.
-	// A read error other than not-found leaves the previous state unknown, and
-	// comparing against an unknown state would report every existing counter
-	// as new, so that upload skips the notification check.
-	var previous *models.BtrfsFilesystem
-	previousKnown := true
-	if stored, err := deviceRepo.GetBtrfsFilesystemDetails(c, uuid); err == nil {
-		previous = &stored
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		logger.Warnf("Could not read previous Btrfs state for filesystem %s, skipping notification check: %v", uuid, err)
-		previousKnown = false
-	}
+	previous, previousKnown := previousBtrfsState(c, deviceRepo, logger, uuid)
 
 	filesystem.UUID = uuid
 	if err := deviceRepo.RegisterBtrfsFilesystem(c, &filesystem); err != nil {
@@ -59,17 +47,36 @@ func UploadBtrfsMetrics(c *gin.Context) {
 	}
 
 	if previousKnown {
-		maybeNotifyBtrfs(c, deviceRepo, logger, previous, &filesystem)
+		maybeNotifyBtrfs(c, deviceRepo, logger, previous, &filesystem, false)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
-func maybeNotifyBtrfs(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, previous *models.BtrfsFilesystem, current *models.BtrfsFilesystem) {
+// previousBtrfsState returns the stored filesystem, or nil when there is none.
+// It has to be read before a register call replaces it: per-device error
+// counters live only in the device rows that call deletes. A read error other
+// than not-found leaves the previous state unknown, and comparing against an
+// unknown state would report every existing counter as new, so known is false
+// and the caller skips the notification check.
+func previousBtrfsState(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, uuid string) (previous *models.BtrfsFilesystem, known bool) {
+	stored, err := deviceRepo.GetBtrfsFilesystemDetails(c, uuid)
+	if err == nil {
+		return &stored, true
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, true
+	}
+	logger.Warnf("Could not read previous Btrfs state for filesystem %s, skipping notification check: %v", uuid, err)
+	return nil, false
+}
+
+func maybeNotifyBtrfs(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, previous *models.BtrfsFilesystem, current *models.BtrfsFilesystem, registration bool) {
 	notifyStateChange(c, deviceRepo, logger, stateNotification{
-		kind:       "Btrfs filesystem",
-		identifier: current.UUID,
-		silenced:   previous != nil && (previous.Muted || previous.Archived),
+		kind:         "Btrfs filesystem",
+		identifier:   current.UUID,
+		silenced:     previous != nil && (previous.Muted || previous.Archived),
+		registration: registration,
 		failureTypes: func(repeat bool, usageThreshold int) []string {
 			return notify.BtrfsFailureTypes(previous, current, repeat, usageThreshold)
 		},

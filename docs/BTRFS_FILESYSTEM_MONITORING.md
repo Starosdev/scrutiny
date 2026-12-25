@@ -203,7 +203,7 @@ docker exec scrutiny sh -lc "cat /host/proc/mounts | grep btrfs"
 
 ## Notifications
 
-Every metrics upload is compared with the state stored from the previous upload. A notification is sent when:
+Every collector run is compared with the state stored from the previous run. A notification is sent when:
 
 - the filesystem status changes to `DEGRADED` (a device is missing),
 - a per-device error counter grows (`write_io_errs`, `read_io_errs`, `flush_io_errs`, `corruption_errs`, `generation_errs`),
