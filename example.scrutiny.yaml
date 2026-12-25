@@ -156,7 +156,7 @@ web:
     retention:
       daily: 1814400    # 21 days (default) - raw metrics bucket
       weekly: 7862400   # 13 weeks (default) - weekly aggregated data
-      monthly: 65318400 # 25 months (default) - monthly aggregated data
+      monthly: 96768000 # 37 months (default) - monthly aggregated data
     #   # yearly bucket has infinite retention (not configurable)
 
   # Authentication settings

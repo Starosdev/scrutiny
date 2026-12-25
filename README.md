@@ -860,7 +860,7 @@ Dots and dashes in key names become underscores.
 | `web.influxdb.retention_policy` | `SCRUTINY_WEB_INFLUXDB_RETENTION_POLICY` | `true` |
 | `web.influxdb.retention.daily` | `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY` | `1814400` (21 days) |
 | `web.influxdb.retention.weekly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY` | `7862400` (13 weeks) |
-| `web.influxdb.retention.monthly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY` | `65318400` (25 months) |
+| `web.influxdb.retention.monthly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY` | `96768000` (37 months) |
 | `web.metrics.enabled` | `SCRUTINY_WEB_METRICS_ENABLED` | `true` |
 | `web.metrics.token` | `SCRUTINY_WEB_METRICS_TOKEN` | `` |
 | `web.uptime_kuma.enabled` | `SCRUTINY_WEB_UPTIME_KUMA_ENABLED` | Not set (uses the saved setting). Use `true` or `false`; other text counts as `false` |

@@ -147,7 +147,7 @@ Both InfluxDB images keep `INFLUXD_USE_HASHED_TOKENS=false`. Hashed tokens are n
 
 ## Retention defaults raised
 
-The default `web.influxdb.retention.daily` is now 21 days (was 15) and `web.influxdb.retention.weekly` is 13 weeks (was 9). Before this change a single missed weekly downsample run (container stopped on Sunday 01:00) lost a week of history, because the source bucket deleted the oldest points about a day after the task window ended. Now a missed run has 7 days to catch up. Scrutiny applies the new periods to the existing buckets at start; nothing needs to be done. If you set these values yourself, they are kept; see [DOWNSAMPLING.md](DOWNSAMPLING.md) for the margins to preserve. The cost is about six more days of raw points per device.
+The default `web.influxdb.retention.daily` is now 21 days (was 15) and `web.influxdb.retention.weekly` is 13 weeks (was 9). Before this change a single missed weekly downsample run (container stopped on Sunday 01:00) lost a week of history, because the source bucket deleted the oldest points about a day after the task window ended. The longer periods let the next run pick up the data of a missed one. That needs a version after 2.0.0, which also raises `web.influxdb.retention.monthly` to 37 months (was 25). Scrutiny applies the new periods to the existing buckets at start; nothing needs to be done. If you set these values yourself, they are kept; see [DOWNSAMPLING.md](DOWNSAMPLING.md) for the minimum values. The cost is about six more days of raw points per device.
 
 ## Config schema cleanup
 

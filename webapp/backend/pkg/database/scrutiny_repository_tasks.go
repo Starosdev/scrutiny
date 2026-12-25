@@ -173,24 +173,32 @@ func (sr *scrutinyRepository) DownsampleScript(aggregationType string, name stri
 	var rangeStart string
 	var rangeEnd string
 	var aggWindow string
+	// InfluxDB never replays a run that was due while it was stopped: at startup it marks every task
+	// as completed "now". So each task also reads the window of the run before it, which covers one
+	// missed run. The source bucket has to keep its data for all of rangeStart; see
+	// web.influxdb.retention.* in pkg/config.
+	//
+	// The monthly and yearly ranges are cut at calendar boundaries, so reading a window twice rewrites
+	// the same points. With a range that ends inside a window, InfluxDB gives the last point another
+	// time and the second run would add a copy of it.
 	switch aggregationType {
 	case "weekly":
 		sourceBucket = sr.appConfig.GetString(cfgInfluxDBBucket)
 		destBucket = fmt.Sprintf("%s_weekly", sr.appConfig.GetString(cfgInfluxDBBucket))
-		rangeStart = "-2w"
+		rangeStart = "-3w"
 		rangeEnd = "-1w"
 		aggWindow = "1w"
 	case "monthly":
 		sourceBucket = fmt.Sprintf("%s_weekly", sr.appConfig.GetString(cfgInfluxDBBucket))
 		destBucket = fmt.Sprintf("%s_monthly", sr.appConfig.GetString(cfgInfluxDBBucket))
-		rangeStart = "-2mo"
-		rangeEnd = "-1mo"
+		rangeStart = "date.truncate(t: -3mo, unit: 1mo)"
+		rangeEnd = "date.truncate(t: -1mo, unit: 1mo)"
 		aggWindow = "1mo"
 	case "yearly":
 		sourceBucket = fmt.Sprintf("%s_monthly", sr.appConfig.GetString(cfgInfluxDBBucket))
 		destBucket = fmt.Sprintf("%s_yearly", sr.appConfig.GetString(cfgInfluxDBBucket))
-		rangeStart = "-2y"
-		rangeEnd = "-1y"
+		rangeStart = "date.truncate(t: -3y, unit: 1y)"
+		rangeEnd = "date.truncate(t: -1y, unit: 1y)"
 		aggWindow = "1y"
 	}
 
@@ -221,6 +229,8 @@ func (sr *scrutinyRepository) DownsampleScript(aggregationType string, name stri
 	*/
 
 	return fmt.Sprintf(`
+import "date"
+
 option task = { 
   name: "%s",
   cron: "%s",

@@ -35,13 +35,15 @@ func Test_DownsampleScript_Weekly(t *testing.T) {
 
 	//assert
 	require.Equal(t, `
+import "date"
+
 option task = { 
   name: "tsk-weekly-aggr",
   cron: "0 1 * * 0",
 }
 
 sourceBucket = "metrics"
-rangeStart = -2w
+rangeStart = -3w
 rangeEnd = -1w
 aggWindow = 1w
 destBucket = "metrics_weekly"
@@ -87,14 +89,16 @@ func Test_DownsampleScript_Monthly(t *testing.T) {
 
 	//assert
 	require.Equal(t, `
+import "date"
+
 option task = { 
   name: "tsk-monthly-aggr",
   cron: "30 1 1 * *",
 }
 
 sourceBucket = "metrics_weekly"
-rangeStart = -2mo
-rangeEnd = -1mo
+rangeStart = date.truncate(t: -3mo, unit: 1mo)
+rangeEnd = date.truncate(t: -1mo, unit: 1mo)
 aggWindow = 1mo
 destBucket = "metrics_monthly"
 destOrg = "scrutiny"
@@ -139,14 +143,16 @@ func Test_DownsampleScript_Yearly(t *testing.T) {
 
 	//assert
 	require.Equal(t, `
+import "date"
+
 option task = { 
   name: "tsk-yearly-aggr",
   cron: "0 2 1 1 *",
 }
 
 sourceBucket = "metrics_monthly"
-rangeStart = -2y
-rangeEnd = -1y
+rangeStart = date.truncate(t: -3y, unit: 1y)
+rangeEnd = date.truncate(t: -1y, unit: 1y)
 aggWindow = 1y
 destBucket = "metrics_yearly"
 destOrg = "scrutiny"
