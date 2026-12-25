@@ -20,7 +20,7 @@
 
 *Sample data, desktop in light mode.* [See the same failed drive on a phone in dark mode](docs/drive-evidence-mobile.png).
 
-New to the drive register? [Find a failing drive or switch to Classic](#smart-dashboard-navigation). Upgrading from 1.x? Read the [2.0 upgrade guide](docs/UPGRADE_2.0.md) before changing images.
+New to the drive register? [Find a failing drive or switch to Classic](#smart-dashboard-navigation). Upgrading from 1.x? Read the [2.0 upgrade guide](docs/UPGRADE_2.0.md) before changing images. To stay on 1.x, use the `1-*` image tags, for example `1-omnibus`.
 
 # Why This Fork?
 
@@ -30,7 +30,7 @@ Full credit for the original vision and architecture goes to [AnalogJ](https://g
 
 | | Original | This Fork |
 |---|---|---|
-| **Latest Version** | v0.8.1 (Apr 2024) | [![GitHub release](https://img.shields.io/github/v/release/Staros-Labs/scrutiny?label=&style=flat-square)](https://github.com/Staros-Labs/scrutiny/releases) |
+| **Latest Version** | [![Original release](https://img.shields.io/github/v/release/AnalogJ/scrutiny?label=&style=flat-square)](https://github.com/AnalogJ/scrutiny/releases) | [![GitHub release](https://img.shields.io/github/v/release/Staros-Labs/scrutiny?label=&style=flat-square)](https://github.com/Staros-Labs/scrutiny/releases) |
 | **Frontend** | Angular 13 | Angular 22 |
 | **Status** | Minimal updates | Actively maintained |
 | **Community PRs** | Many pending | Merged |
@@ -185,11 +185,11 @@ If you change a route in `webapp/backend/pkg/web/server.go`, update `docs/openap
 
 If you're currently using the original AnalogJ/scrutiny, migrating is straightforward:
 
-1. **Update your image reference** from `ghcr.io/analogj/scrutiny` to `ghcr.io/starosdev/scrutiny`
-2. **Data is compatible** - Your existing SQLite database and InfluxDB data will work without changes
-3. **Config files are compatible** - No changes needed to `scrutiny.yaml` or `collector.yaml`
+1. **Back up** the config directory and the InfluxDB data.
+2. **Update your image reference** from `ghcr.io/analogj/scrutiny` to `ghcr.io/starosdev/scrutiny`.
+3. **Set up sign-in.** Version 2.0 requires a token by default. The omnibus image generates one. With separate web and collector containers, set the same token on the web container and every collector. See [2.0 authentication](docs/UPGRADE_2.0.md#authentication-is-enabled-by-default).
 
-That's it! The fork maintains full backwards compatibility with the original project.
+Databases from original releases up to 0.9.5 are upgraded at the first start, and your InfluxDB history is kept. Existing `scrutiny.yaml` and `collector.yaml` files still load. Check the [2.0 upgrade guide](docs/UPGRADE_2.0.md) for settings that changed, such as `script://` notification URLs, reverse proxy addresses and the web container user.
 
 # Getting Started
 
@@ -249,6 +249,14 @@ docker run -p 8080:8080 --restart unless-stopped \
   ghcr.io/starosdev/scrutiny:latest-omnibus
 ```
 
+Scrutiny asks for a token when you first open it. The omnibus image generates one at the first start. Read it with:
+
+```bash
+docker exec scrutiny cat /opt/scrutiny/config/.auth-token
+```
+
+To choose your own token, add `-e SCRUTINY_WEB_AUTH_TOKEN=...` to the command above. See [Authentication](docs/AUTH.md).
+
 - `/run/udev` is necessary to provide the Scrutiny collector with access to your device metadata
 - `--cap-add SYS_RAWIO` is necessary to allow `smartctl` permission to query your device SMART data
     - NOTE: If you have **NVMe** drives, you must add `--cap-add SYS_ADMIN` as well.
@@ -273,7 +281,9 @@ the following Docker images:
   See [docs/BTRFS_FILESYSTEM_MONITORING.md](./docs/BTRFS_FILESYSTEM_MONITORING.md) for setup instructions.
 - `ghcr.io/starosdev/scrutiny:latest-collector-performance` - Performance benchmark collector using fio.
   Runs periodic benchmarks and tracks throughput, IOPS, and latency over time. See [Performance Benchmarking](#performance-benchmarking) for details.
-- `ghcr.io/starosdev/scrutiny:latest-web` - Contains the Web UI and API. Only one container necessary
+- `ghcr.io/starosdev/scrutiny:latest-web` - Contains the Web UI and API. Only one container necessary.
+  It needs `SCRUTINY_WEB_AUTH_TOKEN` to start and runs as `PUID:PGID` (default `1000:1000`).
+  See [the web image user](docs/UPGRADE_2.0.md#the-web-image-runs-as-an-unprivileged-user).
 - `influxdb:2.9` - InfluxDB image, used by the Web container to persist SMART data. Only one container necessary.
   See [docs/TROUBLESHOOTING_INFLUXDB.md](./docs/TROUBLESHOOTING_INFLUXDB.md)
 
@@ -415,16 +425,9 @@ you can use the `COLLECTOR_CRON_SCHEDULE` environmental variable to override the
 
 Scrutiny exposes a Prometheus metrics endpoint at `/api/metrics`. You can scrape this endpoint to integrate with Grafana or other monitoring tools.
 
-Example Prometheus scrape config:
-```yaml
-scrape_configs:
-  - job_name: 'scrutiny'
-    static_configs:
-      - targets: ['scrutiny:8080']
-    metrics_path: '/api/metrics'
-```
+The endpoint requires a token by default. Set `web.metrics.token` to a separate token for Prometheus, or create a named token with the `read` scope. See [Authentication](docs/AUTH.md#prometheus-metrics-authentication).
 
-If you have secured the metrics endpoint with `web.metrics.token` (see [Authentication](docs/AUTH.md#prometheus-metrics-authentication)):
+Example Prometheus scrape config:
 
 ```yaml
 scrape_configs:
@@ -434,6 +437,8 @@ scrape_configs:
     static_configs:
       - targets: ['scrutiny:8080']
 ```
+
+Remove `bearer_token` only if you turned authentication off and did not set `web.metrics.token`.
 
 ## Home Assistant Integration (MQTT Discovery)
 
@@ -541,6 +546,7 @@ docker run --restart unless-stopped \
   --device=/dev/sda \
   --device=/dev/sdb \
   -e COLLECTOR_PERF_API_ENDPOINT=http://SCRUTINY_WEB_IPADDRESS:8080 \
+  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   --name scrutiny-perf-collector \
   ghcr.io/starosdev/scrutiny:latest-collector-performance
 ```
@@ -603,7 +609,7 @@ On SCSI/SAS drives that report the General Statistics and Performance log, the d
 
 ### Viewing Workload Data
 
-Navigate to the **Workload** page from the top navigation bar. Use the duration selector (Day, Week, Month, Year, All) to adjust the analysis window. Click any row to navigate to the device detail page.
+Open **Workload** from the main navigation, or from the bottom bar on a phone. Use the duration selector (Day, Week, Month, Year, All) to adjust the analysis window. Click any row to navigate to the device detail page.
 
 ### Rated TBW Overrides
 
@@ -635,8 +641,8 @@ Scrutiny allows you to customize how individual SMART attributes are evaluated. 
 
 ### From the Device Detail Page (Quick Action)
 
-1. Click on a drive to open its detail page
-2. Find the attribute in the SMART table
+1. Open a drive. In the new interface, select **SMART**
+2. Find the attribute in the table
 3. Click the three-dot menu in the **Actions** column (appears on failed/warning attributes)
 4. Select **Ignore attribute** to suppress it, **Force passed** to override its status, or **Acknowledge current value** to accept the value as it stands today
 
@@ -710,7 +716,7 @@ Quiet-hours digests are delivered on the next background check after quiet hours
 
 ### Drive Temperature Notifications
 
-Enable **Temperature Notifications** in **Display & Notifications** to alert when any unmuted drive stays at or above a global threshold (default: **55°C for 30 minutes**). The UI uses your selected Celsius/Fahrenheit unit; the backend stores whole degrees Celsius. A duration of **0** alerts on the first hot reading. Each excursion alerts once and re-arms after a valid reading below the threshold. Unknown readings (0 or lower) are ignored.
+Enable **Temperature Notifications** under **Settings > Health and alerts** to alert when any unmuted drive stays at or above a global threshold (default: **55°C for 30 minutes**). The UI uses your selected Celsius/Fahrenheit unit; the backend stores whole degrees Celsius. A duration of **0** alerts on the first hot reading. Each excursion alerts once and re-arms after a valid reading below the threshold. Unknown readings (0 or lower) are ignored.
 
 Checks run on collector uploads, so delivery can be delayed until the next upload. After a server restart, Scrutiny can seed the timer from up to 24 hours of raw temperature history when storage is enabled and the history includes the current upload. Otherwise timing starts with that upload. Longer durations may need additional time after restarting, and an ongoing excursion may notify again after each restart. Quiet hours and rate limits apply.
 
@@ -752,10 +758,13 @@ Configure delivery under **Settings > Scheduled reports** or through `/api/setti
 | PDF export | `metrics.report_pdf_enabled` | `false` | Also save reports as PDF files |
 | PDF path | `web.reports.path` (config file only) | `"/opt/scrutiny/reports"` | Directory for PDF files |
 
+The API examples below read your Scrutiny token from `SCRUTINY_TOKEN`. A named token needs the `admin` scope.
+
 **Example API call to enable daily reports:**
 
 ```bash
 curl -X POST http://localhost:8080/api/settings \
+  -H "Authorization: Bearer $SCRUTINY_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"metrics": {"report_enabled": true, "report_daily_enabled": true, "report_daily_time": "07:00"}}'
 ```
@@ -764,10 +773,12 @@ curl -X POST http://localhost:8080/api/settings \
 
 ```bash
 # Generate and send a report immediately
-curl 'http://localhost:8080/api/reports/generate?period=daily&test=true'
+curl -H "Authorization: Bearer $SCRUTINY_TOKEN" \
+  'http://localhost:8080/api/reports/generate?period=daily&test=true'
 
 # Generate a PDF report
-curl 'http://localhost:8080/api/reports/generate?period=daily&format=pdf'
+curl -H "Authorization: Bearer $SCRUTINY_TOKEN" \
+  'http://localhost:8080/api/reports/generate?period=daily&format=pdf'
 ```
 
 **Report content includes:**
@@ -788,7 +799,8 @@ When multiple collectors miss their expected check-in within the configured time
 You can test that your notifications are configured correctly by posting an empty payload to the notifications health check API.
 
 ```bash
-curl -X POST http://localhost:8080/api/health/notify
+curl -X POST -H "Authorization: Bearer $SCRUTINY_TOKEN" \
+  http://localhost:8080/api/health/notify
 ```
 
 The test route sends through the same configured targets as normal notifications, including Shoutrrr, explicit `apprise+...` targets, scripts, and raw webhooks.
@@ -884,8 +896,8 @@ Dots and dashes in key names become underscores.
 | `web.uptime_kuma.push_url` | `SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL` | Not set (uses the saved setting) |
 | `web.uptime_kuma.insecure_skip_verify` | `SCRUTINY_WEB_UPTIME_KUMA_INSECURE_SKIP_VERIFY` | `false` |
 | `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `true` |
-| `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | `` |
-| `web.auth.jwt_secret` | `SCRUTINY_WEB_AUTH_JWT_SECRET` | `` |
+| `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | (empty: the omnibus image generates one, the web image does not start) |
+| `web.auth.jwt_secret` | `SCRUTINY_WEB_AUTH_JWT_SECRET` | (empty: generated and saved to `web.secrets.dir`) |
 | `web.auth.jwt_expiry_hours` | `SCRUTINY_WEB_AUTH_JWT_EXPIRY_HOURS` | `24` |
 | `web.auth.admin_username` | `SCRUTINY_WEB_AUTH_ADMIN_USERNAME` | `admin` |
 | `web.auth.admin_password` | `SCRUTINY_WEB_AUTH_ADMIN_PASSWORD` | `` |
@@ -918,6 +930,7 @@ Example:
 
 ```bash
 docker run -e SCRUTINY_WEB_LISTEN_PORT=9090 \
+  -e SCRUTINY_WEB_AUTH_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   -e SCRUTINY_WEB_INFLUXDB_HOST=influxdb.local \
   -e SCRUTINY_NO_LOGO=true \
   -e SCRUTINY_LOG_LEVEL=DEBUG \
@@ -956,7 +969,10 @@ Dots and dashes in key names become underscores.
 | `commands.metrics_info_args` | `COLLECTOR_COMMANDS_METRICS_INFO_ARGS` | `--info --json` |
 | `commands.metrics_smart_args` | `COLLECTOR_COMMANDS_METRICS_SMART_ARGS` | `--xall --json` |
 | `commands.metrics_smartctl_wait` | `COLLECTOR_COMMANDS_METRICS_SMARTCTL_WAIT` | `0` |
+| `commands.metrics_parallelism` | `COLLECTOR_COMMANDS_METRICS_PARALLELISM` | `1` |
 | `allow_listed_devices` | `COLLECTOR_ALLOW_LISTED_DEVICES` | `[]` |
+| `exclude` | (config file only) | `[]` |
+| `exclude_virtual_disks` | `COLLECTOR_EXCLUDE_VIRTUAL_DISKS` | `true` |
 | `log.level` | `COLLECTOR_LOG_LEVEL` | `INFO` |
 | `log.file` | `COLLECTOR_LOG_FILE` | `` |
 
@@ -968,6 +984,7 @@ Example:
 ```bash
 docker run -e COLLECTOR_COMMANDS_METRICS_SMART_ARGS="--xall --json -T permissive" \
   -e COLLECTOR_API_ENDPOINT=http://scrutiny-web:8080 \
+  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   -e SCRUTINY_NO_LOGO=true \
   ghcr.io/starosdev/scrutiny:latest-collector
 ```
@@ -1044,6 +1061,7 @@ docker run --restart unless-stopped \
   --device=/dev/sda \
   --device=/dev/sdb \
   -e COLLECTOR_PERF_API_ENDPOINT=http://scrutiny-web:8080 \
+  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   -e COLLECTOR_PERF_PROFILE=quick \
   -e COLLECTOR_PERF_CRON_SCHEDULE="0 2 * * 0" \
   ghcr.io/starosdev/scrutiny:latest-collector-performance
