@@ -8,6 +8,8 @@ export interface DeviceSummaryModel {
     smart?: SmartSummary;
     temp_history?: SmartTemperatureModel[];
     filesystems?: FilesystemCapacityModel[];
+    // Silent longer than its missed ping timeout. Absent while missed ping alerts are off.
+    stale?: boolean;
 }
 
 export interface SmartSummary {
