@@ -188,6 +188,7 @@ func (d *Detect) inspectFilesystem(mount mountedFilesystem) (Filesystem, error) 
 	deviceStatsOutput, err := d.RunCommand("btrfs", "device", "stats", mount.mountPoint)
 	if err != nil {
 		d.Logger.Warnf("btrfs device stats failed for %s: %v", mount.mountPoint, err)
+		fs.DeviceStatsUnread = true
 	} else {
 		parseDeviceStats(&fs, string(deviceStatsOutput))
 	}
@@ -195,6 +196,7 @@ func (d *Detect) inspectFilesystem(mount mountedFilesystem) (Filesystem, error) 
 	scrubOutput, err := d.RunCommand("btrfs", "scrub", "status", "--raw", mount.mountPoint)
 	if err != nil {
 		d.Logger.Warnf("btrfs scrub status failed for %s: %v", mount.mountPoint, err)
+		fs.ScrubUnread = true
 	} else {
 		parseScrubStatus(&fs, string(scrubOutput))
 	}

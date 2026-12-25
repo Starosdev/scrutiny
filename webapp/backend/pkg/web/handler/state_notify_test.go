@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
@@ -179,4 +180,51 @@ func TestRegisterZFSPoolsStaysSilentForAMutedPool(t *testing.T) {
 	register(models.ZFSPoolStatusOnline)
 	register(models.ZFSPoolStatusDegraded)
 	require.Equal(t, int32(0), deliveries.Load())
+}
+
+// A failed zpool status or btrfs device stats leaves zeros in the upload. They must not replace the
+// stored counters: the next good read would report the old errors as new and drop the acknowledgment.
+func TestCollectorRunKeepsErrorsItCouldNotRead(t *testing.T) {
+	const guid = "1234567890"
+	const uuid = "11111111-2222-3333-4444-555555555555"
+	finished := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	zfsRun := func(hostID string) func(*testing.T, *gin.Engine, bool) {
+		return func(t *testing.T, router *gin.Engine, unread bool) {
+			t.Helper()
+			current := models.ZFSPool{GUID: guid, HostID: hostID, Status: models.ZFSPoolStatusOnline, ScrubState: models.ZFSScrubStateNone, StatusUnread: true}
+			if !unread {
+				current = models.ZFSPool{GUID: guid, HostID: hostID, Status: models.ZFSPoolStatusOnline, TotalChecksumErrors: 5,
+					ScrubState: models.ZFSScrubStateFinished, ScrubErrorsCount: 2, ScrubEndTime: &finished}
+			}
+			postCollectorJSON(t, router, "/zfs/pools/register", models.ZFSPoolWrapper{HostID: hostID, Complete: hostID != "", Data: []models.ZFSPool{current}})
+			postCollectorJSON(t, router, "/zfs/pool/"+guid+"/metrics", current)
+		}
+	}
+	btrfsRun := func(t *testing.T, router *gin.Engine, unread bool) {
+		t.Helper()
+		current := models.BtrfsFilesystem{UUID: uuid, Status: models.BtrfsFilesystemStatusOnline, ScrubState: models.BtrfsScrubStateUnknown,
+			Devices: []models.BtrfsDevice{{DeviceID: 1}}, DeviceStatsUnread: true, ScrubUnread: true}
+		if !unread {
+			current = models.BtrfsFilesystem{UUID: uuid, Status: models.BtrfsFilesystemStatusOnline, ScrubState: models.BtrfsScrubStateFinished,
+				ScrubCsumErrors: 2, ScrubFinishedAt: &finished, Devices: []models.BtrfsDevice{{DeviceID: 1, WriteIOErrors: 5}}}
+		}
+		postCollectorJSON(t, router, "/btrfs/filesystems/register", models.BtrfsFilesystemWrapper{Data: []models.BtrfsFilesystem{current}})
+		postCollectorJSON(t, router, "/btrfs/filesystem/"+uuid+"/metrics", current)
+	}
+
+	for name, run := range map[string]func(*testing.T, *gin.Engine, bool){
+		"zfs inventory":       zfsRun("host-a"),
+		"zfs without host id": zfsRun(""),
+		"btrfs":               btrfsRun,
+	} {
+		t.Run(name, func(t *testing.T) {
+			router, deliveries := collectorRouter(t, false, nil)
+			run(t, router, false)
+			require.Equal(t, int32(1), deliveries.Load(), "first seen with errors")
+			run(t, router, true)
+			run(t, router, false)
+			require.Equal(t, int32(1), deliveries.Load(), "the same errors after a failed read")
+		})
+	}
 }

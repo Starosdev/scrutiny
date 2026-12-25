@@ -66,6 +66,9 @@ type Filesystem struct {
 	ScrubState         ScrubState       `json:"scrub_state"`
 	DeviceCount        int              `json:"device_count"`
 	MultipleProfiles   bool             `json:"multiple_profiles"`
+	// DeviceStatsUnread and ScrubUnread are set when the btrfs command failed, so those fields are unknown, not zero.
+	DeviceStatsUnread bool `json:"device_stats_unread,omitempty"`
+	ScrubUnread       bool `json:"scrub_unread,omitempty"`
 }
 
 type Device struct {

@@ -50,6 +50,30 @@ func TestListPoolsReturnsUnexpectedCommandErrors(t *testing.T) {
 	}
 }
 
+func TestStartMarksPoolWhenStatusFails(t *testing.T) {
+	for name, statusExit := range map[string]string{"status fails": "1", "status works": "0"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			script := "#!/bin/sh\ncase \"$1\" in\nlist) printf 'tank\\t123\\t100\\t50\\t50\\t0\\t50\\tONLINE\\t12\\n' ;;\nstatus) exit " + statusExit + " ;;\nesac\n"
+			if err := os.WriteFile(filepath.Join(dir, "zpool"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			pools, err := newTestDetect().Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(pools) != 1 {
+				t.Fatalf("Start returned %d pools, want 1", len(pools))
+			}
+			if want := statusExit == "1"; pools[0].StatusUnread != want {
+				t.Fatalf("StatusUnread = %v, want %v", pools[0].StatusUnread, want)
+			}
+		})
+	}
+}
+
 // --- parseZFSBytes tests ---
 
 func TestParseZFSBytes(t *testing.T) {

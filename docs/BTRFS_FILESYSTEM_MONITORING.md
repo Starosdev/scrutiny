@@ -226,6 +226,8 @@ To stop that, open the filesystem's page and select **Acknowledge errors**. Scru
 
 If a counter drops below its acknowledged value, it was reset on the host. Scrutiny then counts that counter from zero again, so the next error on it notifies. **Undo acknowledgment** makes the errors notify again.
 
+If `btrfs device stats` or `btrfs scrub status` fails during a collector run, Scrutiny keeps the last known values it could not read, so the acknowledgment stays. The collector and the server both need a version that supports this.
+
 You can also reset the counters on the host with `btrfs device stats -z <mount point>`. That stops the device error notification too, but it erases the error history. A scrub result is replaced by the next scrub.
 
 ## API Endpoints
