@@ -63,6 +63,9 @@ export class MenuTriggerRestoreFocusDirective implements OnInit, OnDestroy {
         });
 
         this._menuTrigger.menuClosed.pipe(takeUntil(this._unsubscribeAll)).subscribe(() => {
+            // Otherwise the next opening snapshots our temporary false as a template opt-out.
+            this._menuTrigger.restoreFocus = this._restoreFocus;
+
             // The template opted out of focus restoration
             if (!this._restoreFocus) {
                 return;
