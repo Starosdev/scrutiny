@@ -53,8 +53,9 @@ func TestDownsampleTaskFluxSurvivesRoundTripThroughInfluxDB(t *testing.T) {
 }
 
 // InfluxDB skips the runs that were due while it was stopped, so the next run has to pick up the
-// data of a missed one. Each case writes one reading that only the missed run used to read, then
-// executes the generated script as InfluxDB would at the following scheduled time.
+// data of a missed one. Each case writes two readings in one window that the missed run would have
+// read, the first one at the start of that window, then executes the generated script as InfluxDB would
+// at the scheduled times. Reading the window twice must not change its points.
 func TestDownsampleTaskCoversAMissedRun(t *testing.T) {
 	host := integrationInfluxHost(t)
 	repo := newSharedWWNIntegrationRepository(t, host)
@@ -64,15 +65,15 @@ func TestDownsampleTaskCoversAMissedRun(t *testing.T) {
 		aggregation, source, dest string
 		// the collector stores whole degrees and the tasks store means; InfluxDB hides rows whose
 		// type differs from the field's type in an older shard
-		temp                  interface{}
-		reading, missed, next time.Time
+		firstTemp, lastTemp       interface{}
+		first, last, missed, next time.Time
 	}{
-		{"weekly", "metrics", "metrics_weekly", int64(35),
-			time.Date(2025, 6, 2, 0, 0, 0, 0, time.UTC), time.Date(2025, 6, 15, 1, 0, 0, 0, time.UTC), time.Date(2025, 6, 22, 1, 0, 0, 0, time.UTC)},
-		{"monthly", "metrics_weekly", "metrics_monthly", float64(35),
-			time.Date(2025, 4, 10, 0, 0, 0, 0, time.UTC), time.Date(2025, 6, 1, 1, 30, 0, 0, time.UTC), time.Date(2025, 7, 1, 1, 30, 0, 0, time.UTC)},
-		{"yearly", "metrics_monthly", "metrics_yearly", float64(35),
-			time.Date(2022, 5, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 1, 2, 0, 0, 0, time.UTC), time.Date(2025, 1, 1, 2, 0, 0, 0, time.UTC)},
+		{"weekly", "metrics", "metrics_weekly", int64(25), int64(35),
+			time.Date(2025, 5, 29, 6, 0, 0, 0, time.UTC), time.Date(2025, 6, 2, 0, 0, 0, 0, time.UTC), time.Date(2025, 6, 15, 1, 0, 0, 0, time.UTC), time.Date(2025, 6, 22, 1, 0, 0, 0, time.UTC)},
+		{"monthly", "metrics_weekly", "metrics_monthly", float64(25), float64(35),
+			time.Date(2025, 4, 1, 6, 0, 0, 0, time.UTC), time.Date(2025, 4, 10, 0, 0, 0, 0, time.UTC), time.Date(2025, 6, 1, 1, 30, 0, 0, time.UTC), time.Date(2025, 7, 1, 1, 30, 0, 0, time.UTC)},
+		{"yearly", "metrics_monthly", "metrics_yearly", float64(25), float64(35),
+			time.Date(2022, 1, 1, 6, 0, 0, 0, time.UTC), time.Date(2022, 5, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 1, 2, 0, 0, 0, time.UTC), time.Date(2025, 1, 1, 2, 0, 0, 0, time.UTC)},
 	} {
 		for name, runs := range map[string][]time.Time{"missed": {tc.next}, "on time": {tc.missed, tc.next}} {
 			t.Run(tc.aggregation+" "+name, func(t *testing.T) {
@@ -80,8 +81,10 @@ func TestDownsampleTaskCoversAMissedRun(t *testing.T) {
 				tags := map[string]string{"device_id": deviceID, "device_wwn": deviceID}
 				writeAPI := repo.influxClient.WriteAPIBlocking("scrutiny", tc.source)
 				require.NoError(t, writeAPI.WritePoint(ctx,
-					influxdb2.NewPoint("smart", tags, map[string]interface{}{"power_on_hours": int64(42)}, tc.reading),
-					influxdb2.NewPoint("temp", tags, map[string]interface{}{"temp": tc.temp}, tc.reading)))
+					influxdb2.NewPoint("smart", tags, map[string]interface{}{"power_on_hours": int64(41)}, tc.first),
+					influxdb2.NewPoint("temp", tags, map[string]interface{}{"temp": tc.firstTemp}, tc.first),
+					influxdb2.NewPoint("smart", tags, map[string]interface{}{"power_on_hours": int64(42)}, tc.last),
+					influxdb2.NewPoint("temp", tags, map[string]interface{}{"temp": tc.lastTemp}, tc.last)))
 
 				script := repo.DownsampleScript(tc.aggregation, "tsk-missed-run", "0 1 * * 0")
 				for _, run := range runs {
@@ -96,7 +99,7 @@ func TestDownsampleTaskCoversAMissedRun(t *testing.T) {
 					values[result.Record().Measurement()] = append(values[result.Record().Measurement()], result.Record().Value())
 				}
 				require.NoError(t, result.Err())
-				require.Equal(t, map[string][]interface{}{"smart": {int64(42)}, "temp": {float64(35)}}, values)
+				require.Equal(t, map[string][]interface{}{"smart": {int64(42)}, "temp": {float64(30)}}, values)
 			})
 		}
 	}

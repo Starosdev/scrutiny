@@ -154,8 +154,8 @@ web:
     # See docs/DOWNSAMPLING.md for details on the bucket structure
     #
     retention:
-      daily: 1814400    # 21 days (default) - raw metrics bucket
-      weekly: 7862400   # 13 weeks (default) - weekly aggregated data
+      daily: 2419200    # 28 days (default) - raw metrics bucket
+      weekly: 8467200   # 14 weeks (default) - weekly aggregated data
       monthly: 96768000 # 37 months (default) - monthly aggregated data
     #   # yearly bucket has infinite retention (not configurable)
 

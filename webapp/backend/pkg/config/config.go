@@ -96,12 +96,12 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.influxdb.retention_policy", true)
 
 	// InfluxDB retention period settings (in seconds)
-	// daily bucket: 21 days = 60*60*24*21 = 1,814,400 seconds. The weekly downsample task reads
-	// days 7-21, so the next run still finds the data of a missed one.
-	c.SetDefault("web.influxdb.retention.daily", 1_814_400)
-	// weekly bucket: 13 weeks = 60*60*24*7*13 = 7,862,400 seconds. The monthly task reads up to
+	// daily bucket: 28 days = 60*60*24*28 = 2,419,200 seconds. The weekly downsample task reads up to
+	// 24 days back, so the next run still finds the data of a missed one.
+	c.SetDefault("web.influxdb.retention.daily", 2_419_200)
+	// weekly bucket: 14 weeks = 60*60*24*7*14 = 8,467,200 seconds. The monthly task reads up to
 	// 3 months back.
-	c.SetDefault("web.influxdb.retention.weekly", 7_862_400)
+	c.SetDefault("web.influxdb.retention.weekly", 8_467_200)
 	// monthly bucket: 160 weeks (about 37 months) = 60*60*24*7*160 = 96,768,000 seconds. The yearly
 	// task reads up to 3 years back.
 	c.SetDefault("web.influxdb.retention.monthly", 96_768_000)

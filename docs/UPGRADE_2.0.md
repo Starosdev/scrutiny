@@ -18,9 +18,10 @@ services and restore the matching data, configuration and previous images togeth
 
 Do not start 1.x on InfluxDB data that 2.0 has used, unless you first set these values:
 
-- `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY=1814400` and
-  `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY=7862400`. Without them, 1.x applies its shorter
-  defaults (15 days and 9 weeks) at the first start, and InfluxDB permanently deletes the
+- `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY=2419200`,
+  `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY=8467200` and
+  `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY=96768000`. Without them, 1.x applies its shorter
+  defaults (15 days, 9 weeks and 25 months) at the first start, and InfluxDB permanently deletes the
   older readings. If you set your own retention values, keep those instead.
 - `SCRUTINY_WEB_INFLUXDB_TOKEN`, if 2.0 generated the InfluxDB token. Use the value in
   `/opt/scrutiny/config/.influxdb-token`. 1.x does not read that file.
@@ -147,7 +148,7 @@ Both InfluxDB images keep `INFLUXD_USE_HASHED_TOKENS=false`. Hashed tokens are n
 
 ## Retention defaults raised
 
-The default `web.influxdb.retention.daily` is now 21 days (was 15) and `web.influxdb.retention.weekly` is 13 weeks (was 9). Before this change a single missed weekly downsample run (container stopped on Sunday 01:00) lost a week of history, because the source bucket deleted the oldest points about a day after the task window ended. The longer periods let the next run pick up the data of a missed one. That needs a version after 2.0.0, which also raises `web.influxdb.retention.monthly` to 37 months (was 25). Scrutiny applies the new periods to the existing buckets at start; nothing needs to be done. If you set these values yourself, they are kept; see [DOWNSAMPLING.md](DOWNSAMPLING.md) for the minimum values. The cost is about six more days of raw points per device.
+Version 2.0.0 raised the default `web.influxdb.retention.daily` to 21 days (was 15) and `web.influxdb.retention.weekly` to 13 weeks (was 9). The release after it raises them to 28 days and 14 weeks, and `web.influxdb.retention.monthly` to 37 months (was 25). With these periods, the next downsample run also picks up the data of one missed run, for example when the container was stopped on Sunday at 01:00. In 2.0.0 and earlier, a missed run lost that part of the history. Scrutiny applies the new periods to the existing buckets at start; nothing needs to be done. If you set these values yourself, they are kept; see [DOWNSAMPLING.md](DOWNSAMPLING.md) for the minimum values. The cost is about two more weeks of raw points per device than in 1.x.
 
 ## Config schema cleanup
 
