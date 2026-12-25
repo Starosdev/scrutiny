@@ -30,13 +30,35 @@ Last updated: 2026-09-10
 
 ## Security Status
 
+### Audit exceptions removed (2026-12-25)
+
+The audit gate has no exceptions. CI runs plain `npm audit` on both lockfiles,
+and any finding fails the job. This replaces the allowlist, its January 15, 2027
+expiry, and the `audit-release-tooling.mjs` script that the dated sections below
+describe. Those sections are kept as history.
+
+All remaining findings were in packages bundled inside `npm`. semantic-release
+installs `@semantic-release/npm`, which installs `npm`, but `.releaserc.json`
+does not load that plugin, so the bundled npm never ran. No published npm
+release fixed those findings.
+
+The root `package.json` now points `npm` at `.github/stubs/npm`, an empty
+placeholder package. The `overrides` entry `"npm": "$npm"` applies it to
+`@semantic-release/npm` as well. A `file:` path written directly in `overrides`
+does not work, because npm resolves it relative to the dependent package.
+
+`.github/scripts/release-config.test.mjs` fails if the release configuration
+loads the npm plugin or if the lockfile contains a real npm again. To publish to
+an npm registry from this repository, remove the placeholder and its override
+first.
+
 ### Frontend tooling fixes (2026-10-21)
 
 The frontend overrides require `follow-redirects` 1.16.1 or later in the 1.x series and Vite 8.3.3 or later in the 8.x series. The lockfile resolves 1.16.1 and 8.3.5 respectively. Angular build tooling 22.2.2 pins Vite 8.3.0, so a lockfile refresh alone cannot replace that vulnerable version. Keep the Vite override until the Angular dependency pins a patched version.
 
 These updates address the credential-header leaks in `follow-redirects` and the editor-launch vulnerabilities bundled in Vite. Both packages are development dependencies. The production Docker image copies compiled frontend assets rather than frontend `node_modules`.
 
-Run `node ../../.github/scripts/audit-release-tooling.mjs` from `webapp/frontend` after dependency updates. The existing audit allowlist remains unchanged. A passing gate can still include the documented, temporary exception for the unpatched `braces` advisory. See issue #1022 and the related `follow-redirects` update in PR #1019.
+Run `npm audit` from `webapp/frontend` after dependency updates. See issue #1022 and the related `follow-redirects` update in PR #1019.
 
 ### Current baseline (2026-09-10)
 
@@ -285,7 +307,7 @@ through an override would break the test runner without fixing the finding.
 Every flagged path is build and test tooling, and `npm audit --omit=dev` on the
 frontend reports no findings. That is the condition the new exception enforces:
 `DEV_ONLY_ADVISORIES` in
-[audit-release-tooling.mjs](../.github/scripts/audit-release-tooling.mjs) names
+`audit-release-tooling.mjs` names
 one package per advisory, and the script runs a second production-only audit to
 decide dev-only status rather than taking it on trust. A package that becomes a
 production dependency loses the exception without anyone editing the allowlist.

@@ -5,6 +5,7 @@
     "node": ">=24.15.0"
   },
   "dependencies": {
+    "npm": "file:.github/stubs/npm",
     "@semantic-release/changelog": "7.0.0",
     "@semantic-release/commit-analyzer": "13.0.1",
     "@semantic-release/exec": "7.1.0",
@@ -16,7 +17,7 @@
   },
   "overrides": {
     "js-yaml": "^4.3.2",
-    "npm": "^11.21.3",
+    "npm": "$npm",
     "handlebars": "^4.7.10"
   }
 }

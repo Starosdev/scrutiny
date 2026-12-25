@@ -1,0 +1,6 @@
+{
+  "name": "npm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Empty placeholder. Replaces the npm that @semantic-release/npm installs, which the release never runs. See docs/DEPENDENCIES.md."
+}
