@@ -2,6 +2,34 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.0.0](https://github.com/Starosdev/scrutiny/compare/v1.82.0...v2.0.0) (2026-12-25)
+
+### ⚠ BREAKING CHANGES
+
+* a SQLite database last migrated by a Scrutiny release older than 1.70.0 is refused at startup. Run the latest 1.76.x release on it once, then start 2.0. AnalogJ/scrutiny databases up to 0.9.5 are not affected.
+* the web image runs the server as uid 1000 (PUID/PGID) and changes the owner of files in the config volume. Set PUID=0 to keep running as root. Volumes that refuse chown must be made writable by PUID:PGID.
+* the server no longer trusts X-Forwarded-For from any client. Behind a reverse proxy, set web.listen.trusted_proxies (SCRUTINY_WEB_LISTEN_TRUSTED_PROXIES) to the proxy address or CIDR. Requests larger than 16 MiB are rejected unless web.listen.max_body_bytes is raised. The value must be a whole number of bytes; anything else stops startup.
+* script:// notification URLs can no longer be added through the UI or API, and ones already stored in the database are skipped with a warning. Move them to notify.urls in scrutiny.yaml and delete the stored entry.
+* the report_pdf_path setting is removed from the settings API and ignored if stored. Set web.reports.path (SCRUTINY_WEB_REPORTS_PATH) to change the PDF directory. GET /api/reports/history no longer returns a path field.
+* notify.filter_attributes and notify.level no longer fail config validation. They are ignored; remove them from scrutiny.yaml.
+* a second POST /api/collectors/run issued while a run is in progress returns 409 instead of starting an overlapping run.
+* devices whose smartctl --info call fails are no longer registered; the failure is reported as a collector scan error. Disks whose model is QEMU HARDDISK, VBOX HARDDISK, Virtual Disk or Msft Virtual Disk are skipped by default unless listed under devices or allow_listed_devices, or exclude_virtual_disks is set to false.
+* example deployments no longer expose InfluxDB on port 8086. Existing deployments keep their current port mappings.
+* the drive register is the default interface. Each browser can switch back to the previous one with Switch to Classic in the menu.
+* changing the image tag back to 1.x does not undo the database migration, so back up the config volume and InfluxDB before upgrading. 1.x started on InfluxDB data used by 2.0 deletes older readings unless the retention values in docs/UPGRADE_2.0.md are set first. If 2.0 generated the InfluxDB token, 1.x also needs it in SCRUTINY_WEB_INFLUXDB_TOKEN.
+
+### Features
+
+* bring Scrutiny 2.0 from beta into develop ([#1271](https://github.com/Starosdev/scrutiny/issues/1271)) ([3a84c70](https://github.com/Starosdev/scrutiny/commit/3a84c7020e673161898635f9ff37822b8ab206b2))
+
+### Bug Fixes
+
+* **detail:** correct labels and zero values for converted attributes ([#1245](https://github.com/Starosdev/scrutiny/issues/1245)) ([54c04ce](https://github.com/Starosdev/scrutiny/commit/54c04cee8698b76c20a0151fa131c7f7711846bb)), closes [#1232](https://github.com/Starosdev/scrutiny/issues/1232)
+* **frontend:** make history charts fill their cards ([#1251](https://github.com/Starosdev/scrutiny/issues/1251)) ([cd57ff3](https://github.com/Starosdev/scrutiny/commit/cd57ff37e3c6fc173d155a0413b79f79eb6354e8)), closes [#1250](https://github.com/Starosdev/scrutiny/issues/1250)
+* **frontend:** remove raw chart labels and fit the RAID health chart ([#1254](https://github.com/Starosdev/scrutiny/issues/1254)) ([63e1def](https://github.com/Starosdev/scrutiny/commit/63e1def02d6a80e26535d92c11f5e446a1c31c0b)), closes [#1253](https://github.com/Starosdev/scrutiny/issues/1253)
+* **metrics:** stop exporting archived devices to Prometheus ([#1258](https://github.com/Starosdev/scrutiny/issues/1258)) ([b0e8d27](https://github.com/Starosdev/scrutiny/commit/b0e8d27c7a489bc7448d5f9abfdf45293a8262d0))
+* **metrics:** stop exporting deleted devices to Prometheus ([#1263](https://github.com/Starosdev/scrutiny/issues/1263)) ([253f881](https://github.com/Starosdev/scrutiny/commit/253f881388b06365f1090ec6907deb6726ddb132))
+
 ## [2.0.0-beta.3](https://github.com/Starosdev/scrutiny/compare/v2.0.0-beta.2...v2.0.0-beta.3) (2026-10-17)
 
 ### Bug Fixes
