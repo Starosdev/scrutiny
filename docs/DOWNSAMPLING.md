@@ -17,24 +17,30 @@ ensuring historical data is present for comparisons.
 
 | Bucket Name | Retention Period | Downsampling Range | Downsampling Aggregation Window | Downsampling Cron | Comments |
 | --- | --- | --- | --- | --- | --- |
-| `metrics` | 21 days | `-2w -1w` | `1w` | main bucket, weekly on Sunday at 1:00am |
-| `metrics_weekly` | 13 weeks | `-2mo -1mo` | `1mo` | monthly on first day of the month at 1:30am
-| `metrics_monthly` | 25 months | `-2y -1y` | `1y` | yearly on the first day of the year at 2:00am
+| `metrics` | 28 days | `-3w -1w`, from the start of a week | `1w` | main bucket, weekly on Sunday at 1:00am |
+| `metrics_weekly` | 14 weeks | `-3mo -1mo`, whole months | `1mo` | monthly on first day of the month at 1:30am
+| `metrics_monthly` | 37 months | `-3y -1y`, whole years | `1y` | yearly on the first day of the year at 2:00am
 | `metrics_yearly` | forever | - | - | - | |
 
 
-### Retention margin
+### Missed runs
 
-Each task reads a window that ends well before the source bucket deletes its data. The weekly task reads data that is 7 to 14 days old, and the `metrics` bucket keeps 21 days, so the task can miss up to 7 days of runs (for example while the container is stopped) and still process every point. Before 2.0 the bucket kept 15 days, which left about one day: a single missed Sunday run lost a week of history, because InfluxDB deleted the oldest points before the next run read them. The monthly task reads weekly points up to about 9 weeks old against 13 weeks of retention in `metrics_weekly`, which leaves about 4 weeks. The yearly task has about one month against `metrics_monthly`.
+InfluxDB does not replay a task run that was due while it was stopped. To cover that, each task also reads the window of the run before it. The weekly task reads data that is 7 to 24 days old, the monthly task reads weekly points 1 to 3 months old, and the yearly task reads monthly points 1 to 3 years old. If one run is missed, for example because the container was stopped on Sunday at 01:00, the next run picks up its data. In the normal case the task reads the same whole week, month or year again and writes the same points, so nothing is duplicated or changed.
 
-On start, Scrutiny applies `web.influxdb.retention.*` to the existing buckets (when `web.influxdb.retention_policy` is `true`), so installs on the defaults pick up the new periods without any action. Installs that set `retention.daily` or `retention.weekly` themselves keep their value; keep them at least 7 days above the window ends listed here.
+Two missed runs in a row still lose the older window.
+
+This needs a source bucket that keeps the data for the whole range, which the default retention periods do. On start, Scrutiny applies `web.influxdb.retention.*` to the existing buckets (when `web.influxdb.retention_policy` is `true`), so installs on the defaults pick up new periods without any action. If you set these values yourself, they are kept. When one is too short, that task does not read the older window, so points are never recalculated from partly deleted data, but a missed run is then not covered. The minimums are:
+
+- `retention.daily`: 25 days (2160000)
+- `retention.weekly`: 93 days (8035200)
+- `retention.monthly`: 1097 days (94780800)
 
 After 5 months, here's how may data points should exist in each bucket for one disk
 
 | Bucket Name | Datapoints | Comments |
 | --- | --- | --- |
-| `metrics` | 21 | daily datapoints; the days beyond 14 are the margin for a missed weekly run |
-| `metrics_weekly` | 13 | weekly datapoints; the weeks beyond 9 are the margin for a missed monthly run |
+| `metrics` | 28 | daily datapoints; the days beyond 17 cover a missed weekly run |
+| `metrics_weekly` | 14 | weekly datapoints; the weeks beyond 9 cover a missed monthly run |
 | `metrics_monthly` | 3 | 3 aggregated monthly data points | 
 | `metrics_yearly` | 0 | |
 
