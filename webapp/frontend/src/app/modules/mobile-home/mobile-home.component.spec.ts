@@ -14,12 +14,12 @@ describe('MobileHomeComponent', () => {
     let data$: BehaviorSubject<any>;
 
     const devices = {
-        passed: { device: { device_status: 0 } },
-        smart: { device: { device_status: 1 } },
-        scrutiny: { device: { device_status: 2 } },
-        both: { device: { device_status: 3 } },
-        forced: { device: { device_status: 0, has_forced_failure: true } },
-        archived: { device: { device_status: 3, archived: true } },
+        passed: { smart: { temp: 30 }, device: { device_status: 0 } },
+        smart: { smart: { temp: 30 }, device: { device_status: 1 } },
+        scrutiny: { smart: { temp: 30 }, device: { device_status: 2 } },
+        both: { smart: { temp: 30 }, device: { device_status: 3 } },
+        forced: { smart: { temp: 30 }, device: { device_status: 0, has_forced_failure: true } },
+        archived: { smart: { temp: 30 }, device: { device_status: 3, archived: true } },
     };
 
     const withThreshold = (threshold: MetricsStatusThreshold): void => {
@@ -46,6 +46,13 @@ describe('MobileHomeComponent', () => {
         fixture = TestBed.createComponent(MobileHomeComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('separates missing reports from retained failures', () => {
+        data$.next({ absent: { device: { device_status: 0 } }, failed: { device: { device_status: 3 } } });
+        expect(component.missingReports).toBe(1);
+        expect(component.driveCounts.healthy).toBe(0);
+        expect(attentionStatus()).toEqual({ absent: 'no data', failed: 'critical' });
     });
 
     it('classifies drives with the both threshold', () => {

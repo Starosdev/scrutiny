@@ -13,3 +13,21 @@ mobile-settings {
     height: auto;
   }
 }
+
+mobile-settings .preferences {
+    max-width: 980px;
+    h2 { margin: 32px 0 16px; }
+    button {
+        display: grid; grid-template-columns: minmax(185px, 28%) 1fr auto;
+        align-items: center; gap: 12px; padding: 20px 10px; width: 100%;
+        border-top: 1px solid var(--rg-rule); text-align: left;
+        span { color: var(--rg-muted); }
+        b { color: var(--rg-link); font-size: 24px; }
+        &:hover { background: var(--rg-tint); }
+        @media (max-width: 650px) {
+            grid-template-columns: 1fr auto; gap: 4px; padding: 14px 0;
+            span { grid-row: 2; font-size: 14px; }
+            b { grid-column: 2; grid-row: 1 / 3; }
+        }
+    }
+}

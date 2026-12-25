@@ -20,8 +20,8 @@ const collectorRunTimeout = 5 * time.Minute
 
 var (
 	// collectorRunning is true for the whole background run and is the only run lock. A second
-	// request while it is set gets 409 instead of starting a parallel run. The status endpoint
-	// reads it directly.
+	// request while it is set gets 409 instead of joining: runs take minutes, and a rejected caller
+	// can simply retry. The status endpoint reads it directly.
 	collectorRunning atomic.Bool
 
 	// seams for tests
@@ -32,20 +32,15 @@ var (
 	collectorGap = time.Second
 )
 
-// manualCollectors is the order in which a manual run executes the local collectors.
-var manualCollectors = []string{
-	"scrutiny-collector-metrics",
-	"scrutiny-collector-zfs",
-	"scrutiny-collector-mdadm",
-}
-
-// TriggerCollectors runs enabled local SMART, ZFS, and MDADM collectors sequentially.
+// TriggerCollectors runs the enabled local collector binaries sequentially in the background.
+// The binary list is shared with the omnibus manager (omnibus.CollectorSpecs); SMART always runs,
+// and the optional collectors run only when the all-in-one image would enable them.
 func TriggerCollectors(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 
 	// Check if the primary collector binary exists
-	if _, execErr := collectorLookPath(manualCollectors[0]); execErr != nil {
-		logger.Warnf("Manually triggered collectors, but %s not found in PATH", manualCollectors[0])
+	if _, execErr := collectorLookPath(omnibus.CollectorSpecs[0].BinaryName); execErr != nil {
+		logger.Warnf("Manually triggered collectors, but %s not found in PATH", omnibus.CollectorSpecs[0].BinaryName)
 		c.JSON(http.StatusNotFound, gin.H{"success": false, "error": "Collector binaries not found on this system"})
 		return
 	}
@@ -66,24 +61,18 @@ func TriggerCollectors(c *gin.Context) {
 	})
 }
 
-// GetCollectorRunStatus reports whether a manual collector run is in progress, so the dashboard
-// can wait for the run to finish before it reloads.
-func GetCollectorRunStatus(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"success": true, "running": collectorRunning.Load()})
-}
-
 func runCollectorsSequentially(logger *logrus.Entry) {
 	logger.Info("Starting manual sequential collector run")
 
 	ran := false
-	for _, bin := range manualCollectors {
-		if !manualCollectorEnabled(bin) {
-			logger.Infof("Collector %s disabled, skipping manual run", bin)
+	for _, spec := range omnibus.CollectorSpecs {
+		path, err := collectorLookPath(spec.BinaryName)
+		if err != nil {
+			logger.Debugf("Collector binary %s not found, skipping", spec.BinaryName)
 			continue
 		}
-		path, err := collectorLookPath(bin)
-		if err != nil {
-			logger.Debugf("Collector binary %s not found, skipping", bin)
+		if !manualCollectorEnabled(spec.BinaryName) {
+			logger.Infof("Collector %s disabled, skipping manual run", spec.BinaryName)
 			continue
 		}
 
@@ -93,16 +82,16 @@ func runCollectorsSequentially(logger *logrus.Entry) {
 		}
 		ran = true
 
-		logger.Infof("Executing collector: %s", bin)
+		logger.Infof("Executing collector: %s", spec.BinaryName)
 
 		// Timeout prevents hanging processes from holding the run lock forever.
 		ctx, cancel := context.WithTimeout(context.Background(), collectorRunTimeout)
-		output, err := collectorExec(ctx, path, omnibus.OneShotArgs(bin))
+		output, err := collectorExec(ctx, path, omnibus.OneShotArgs(spec.BinaryName))
 		cancel()
 		if err != nil {
-			logger.Errorf("Collector %s failed: %v\nOutput: %s", bin, err, string(output))
+			logger.Errorf("Collector %s failed: %v\nOutput: %s", spec.BinaryName, err, string(output))
 		} else {
-			logger.Infof("Collector %s completed successfully", bin)
+			logger.Infof("Collector %s completed successfully", spec.BinaryName)
 		}
 	}
 
@@ -134,4 +123,10 @@ func manualCollectorEnabled(binaryName string) bool {
 		return enabled
 	}
 	return false
+}
+
+// GetCollectorRunStatus reports whether a manual collector run is in progress, so the dashboard
+// can wait for the run to finish before it reloads.
+func GetCollectorRunStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"success": true, "running": collectorRunning.Load()})
 }

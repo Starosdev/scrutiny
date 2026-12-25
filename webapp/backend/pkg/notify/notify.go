@@ -526,6 +526,38 @@ type Notify struct {
 	DatabaseUrls []string
 }
 
+// IsScriptURL reports whether rawURL is a script:// target, which runs a program on the host.
+// The scheme match is case-insensitive and ignores surrounding whitespace.
+func IsScriptURL(rawURL string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(rawURL)), "script://")
+}
+
+// DatabaseURLSkipReason explains why a stored target is inactive without exposing its URL.
+func DatabaseURLSkipReason(rawURL string) string {
+	if IsScriptURL(rawURL) {
+		return "Move this script to notify.urls in scrutiny.yaml, then remove the stored entry."
+	}
+	if IsUnsafeAppriseTarget(rawURL) {
+		return "Replace this Apprise target with a URL that does not start with a dash after apprise+."
+	}
+	return ""
+}
+
+// excludeUnsafeUrls drops script:// and option-like apprise+ entries from urls that did not come from the config file. Script
+// targets execute programs, so they are accepted only from notify.urls; a script URL stored in the
+// database (added through the UI or API by an older release) is skipped with a warning and never runs.
+func (n *Notify) excludeUnsafeUrls(urls []string) []string {
+	kept := make([]string, 0, len(urls))
+	for _, u := range urls {
+		if reason := DatabaseURLSkipReason(u); reason != "" {
+			n.Logger.Warn("Skipping a stored notification URL. " + reason)
+			continue
+		}
+		kept = append(kept, u)
+	}
+	return kept
+}
+
 // LoadDatabaseUrls queries the repository for all UI-sourced notification URLs
 // and populates n.DatabaseUrls. Safe to call even if the repository returns an
 // error (degrades gracefully to config-only URLs).
@@ -536,7 +568,7 @@ func (n *Notify) LoadDatabaseUrls(ctx context.Context, repo database.DeviceRepo)
 		return
 	}
 	for _, u := range dbUrls {
-		n.DatabaseUrls = append(n.DatabaseUrls, u.URL)
+		n.DatabaseUrls = append(n.DatabaseUrls, n.excludeUnsafeUrls([]string{u.URL})...)
 	}
 }
 
@@ -551,7 +583,7 @@ func (n *Notify) LoadHeartbeatDatabaseUrls(ctx context.Context, repo database.De
 	}
 	for _, u := range dbUrls {
 		if u.HeartbeatEnabled {
-			n.DatabaseUrls = append(n.DatabaseUrls, u.URL)
+			n.DatabaseUrls = append(n.DatabaseUrls, n.excludeUnsafeUrls([]string{u.URL})...)
 		}
 	}
 }
@@ -568,7 +600,7 @@ func (n *Notify) Send() error {
 	}
 
 	// Merge with database URLs (additive: both sources contribute)
-	configUrls = append(configUrls, n.DatabaseUrls...)
+	configUrls = append(configUrls, n.excludeUnsafeUrls(n.DatabaseUrls)...)
 
 	// Deduplicate while preserving order
 	seen := make(map[string]bool, len(configUrls))
@@ -581,7 +613,7 @@ func (n *Notify) Send() error {
 	}
 
 	n.Logger.Debugf("Configured notification services: %v (config+db: %d, unique: %d)",
-		uniqueUrls, len(configUrls), len(uniqueUrls))
+		logURLs(uniqueUrls), len(configUrls), len(uniqueUrls))
 
 	if len(uniqueUrls) == 0 {
 		return errNoNotificationEndpoints
@@ -624,6 +656,13 @@ func normalizeGotifyURL(rawURL string) string {
 	return parsed.String()
 }
 
+// IsUnsafeAppriseTarget reports whether rawURL is an apprise+ target whose argument starts with "-",
+// which apprise would parse as an option (for example --plugin-path loads Python code).
+func IsUnsafeAppriseTarget(rawURL string) bool {
+	u := strings.TrimSpace(rawURL)
+	return IsAppriseURL(u) && strings.HasPrefix(strings.TrimSpace(StripApprisePrefix(u)), "-")
+}
+
 func IsAppriseURL(rawURL string) bool {
 	return strings.HasPrefix(rawURL, AppriseURLPrefix)
 }
@@ -657,25 +696,25 @@ func (n *Notify) sendToUrls(urls []string) error {
 		}
 	}
 
-	n.Logger.Debugf("Configured Apprise URLs: %v", notifyApprise)
-	n.Logger.Debugf("Configured SMTP URLs: %v", notifySMTP)
+	n.Logger.Debugf("Configured Apprise URLs: %v", logURLs(notifyApprise))
+	n.Logger.Debugf("Configured SMTP URLs: %v", logURLs(notifySMTP))
 	n.Logger.Debugf("Configured scripts: %v", notifyScripts)
-	n.Logger.Debugf("Configured webhooks: %v", notifyWebhooks)
-	n.Logger.Debugf("Configured shoutrrr: %v", notifyShoutrrr)
+	n.Logger.Debugf("Configured webhooks: %v", logURLs(notifyWebhooks))
+	n.Logger.Debugf("Configured shoutrrr: %v", logURLs(notifyShoutrrr))
 
 	var eg errgroup.Group
 
 	for _, u := range notifyApprise {
 		targetUrl := u
-		eg.Go(func() error { return n.SendAppriseNotification(targetUrl) })
+		eg.Go(func() error { return redactError(targetUrl, n.SendAppriseNotification(targetUrl)) })
 	}
 	for _, u := range notifySMTP {
 		targetURL := u
-		eg.Go(func() error { return n.SendSMTPNotification(targetURL) })
+		eg.Go(func() error { return redactError(targetURL, n.SendSMTPNotification(targetURL)) })
 	}
 	for _, u := range notifyWebhooks {
 		targetUrl := u
-		eg.Go(func() error { return n.SendWebhookNotification(targetUrl) })
+		eg.Go(func() error { return redactError(targetUrl, n.SendWebhookNotification(targetUrl)) })
 	}
 	for _, u := range notifyScripts {
 		targetUrl := u
@@ -683,7 +722,7 @@ func (n *Notify) sendToUrls(urls []string) error {
 	}
 	for _, u := range notifyShoutrrr {
 		targetUrl := u
-		eg.Go(func() error { return n.SendShoutrrrNotification(targetUrl) })
+		eg.Go(func() error { return redactError(targetUrl, n.SendShoutrrrNotification(targetUrl)) })
 	}
 
 	n.Logger.Debugf("Main: waiting for notifications to complete.")
@@ -706,7 +745,7 @@ func (n *Notify) SendAppriseNotification(rawURL string) error {
 		bodyFormat = "html"
 	}
 
-	n.Logger.Infof("Sending Apprise notification to %s", targetURL)
+	n.Logger.Infof("Sending Apprise notification to %s", logURL(rawURL))
 
 	ctx, cancel := context.WithTimeout(context.Background(), appriseCommandTimeout)
 	defer cancel()
@@ -714,6 +753,7 @@ func (n *Notify) SendAppriseNotification(rawURL string) error {
 	args := []string{
 		"--title", n.Payload.Subject,
 		"--input-format", bodyFormat,
+		"--", // end of options: the target must never be parsed as an apprise flag
 		targetURL,
 	}
 	cmd := execCommandContext(ctx, appriseCommandName, args...)
@@ -749,16 +789,16 @@ func (n *Notify) SendWebhookNotification(webhookUrl string) error {
 }
 
 func (n *Notify) sendWebhookNotification(webhookUrl string, client *http.Client) error {
-	n.Logger.Infof("Sending Webhook to %s", webhookUrl)
+	n.Logger.Infof("Sending Webhook to %s", logURL(webhookUrl))
 	requestBody, err := json.Marshal(n.Payload)
 	if err != nil {
-		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", webhookUrl, err)
+		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", logURL(webhookUrl), err)
 		return err
 	}
 
 	resp, err := client.Post(webhookUrl, "application/json", bytes.NewBuffer(requestBody))
 	if err != nil {
-		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", webhookUrl, err)
+		n.Logger.Errorf("An error occurred while sending Webhook to %s: %v", logURL(webhookUrl), redactError(webhookUrl, err))
 		return err
 	}
 	defer resp.Body.Close()
@@ -818,7 +858,7 @@ func (n *Notify) sendScriptNotification(ctx context.Context, scriptUrl string) e
 }
 
 func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
-	n.Logger.Infof("Sending notifications to %v", shoutrrrUrl)
+	n.Logger.Infof("Sending notifications to %v", logURL(shoutrrrUrl))
 
 	// Determine if we should use HTML for this SMTP notification.
 	// We must inject usehtml=Yes into the URL (not just params) because shoutrrr's
@@ -833,23 +873,21 @@ func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
 		senderUrl = appendQueryParam(senderUrl, "usehtml=Yes")
 	}
 
-	// Audited with Shoutrrr v0.17.0: router sends time out after 10s. Sender
-	// construction is synchronous; only Matrix initializes over the network,
-	// using up to two HTTP requests with 10s deadlines. Re-audit initialization
-	// and send bounds on dependency upgrades (including the v0.19.0 update).
-	// Do not wrap construction in a timeout goroutine that abandons live work.
+	// Shoutrrr v0.27.0 uses a 10s minimum send budget. Services can request
+	// longer budgets. Matrix logs in during send. Recheck these bounds on
+	// upgrades and keep construction synchronous to avoid abandoned work.
 	sender, err := shoutrrr.CreateSender(senderUrl)
 	if err != nil {
-		n.Logger.Errorf("An error occurred while sending notifications %v: %v", shoutrrrUrl, err)
+		n.Logger.Errorf("An error occurred while sending notifications %v: %v", logURL(shoutrrrUrl), redactError(shoutrrrUrl, err))
 		return err
 	}
 
 	//sender.SetLogger(n.Logger.)
 	_, params, err := n.GenShoutrrrNotificationParams(shoutrrrUrl)
-	n.Logger.Debugf("notification data for %s: (%s)\n%v", serviceName, shoutrrrUrl, params)
+	n.Logger.Debugf("notification data for %s: (%s)\n%v", serviceName, logURL(shoutrrrUrl), params)
 
 	if err != nil {
-		n.Logger.Errorf("An error occurred  occurred while generating notification payload for %s:\n %v", serviceName, shoutrrrUrl, err)
+		n.Logger.Errorf("An error occurred  occurred while generating notification payload for %s:\n %v", serviceName, logURL(shoutrrrUrl), redactError(shoutrrrUrl, err))
 		return err
 	}
 
@@ -861,8 +899,8 @@ func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
 
 	// sometimes there are empty errs, joinSendErrors skips them.
 	if joined := joinSendErrors(sender.Send(message, params)); joined != nil {
-		n.Logger.Errorf("One or more errors occurred while sending notifications for %s:", shoutrrrUrl)
-		n.Logger.Error(joined)
+		n.Logger.Errorf("One or more errors occurred while sending notifications for %s:", logURL(shoutrrrUrl))
+		n.Logger.Error(redactError(shoutrrrUrl, joined))
 		return joined
 	}
 	return nil
@@ -1499,5 +1537,35 @@ func NewCollectorError(logger logrus.FieldLogger, appconfig config.Interface, de
 		Logger:  logger,
 		Config:  appconfig,
 		Payload: payload,
+	}
+}
+
+// NewAutoArchiveDigest builds the notification sent when devices are auto-archived for being silent.
+// It reuses the MissedPing failure type so existing scripts and webhook filters keep working.
+func NewAutoArchiveDigest(logger logrus.FieldLogger, appconfig config.Interface, devices []MissedPingDigestDevice, days int) Notify {
+	subject := fmt.Sprintf("Scrutiny: %d device(s) auto-archived", len(devices))
+	parts := []string{
+		fmt.Sprintf("These device(s) have not reported for more than %d day(s) and were archived. They stay archived until you unarchive them.", days),
+		"",
+	}
+	for _, d := range devices {
+		line := fmt.Sprintf("  - %s (serial: %s) - last seen %s", d.DeviceName, d.SerialNumber, d.LastSeen.Format(time.RFC3339))
+		if d.Label != "" {
+			line = fmt.Sprintf("  - %s [%s] (serial: %s) - last seen %s", d.Label, d.DeviceName, d.SerialNumber, d.LastSeen.Format(time.RFC3339))
+		}
+		if d.HostId != "" {
+			line += fmt.Sprintf(" [host: %s]", d.HostId)
+		}
+		parts = append(parts, line)
+	}
+	return Notify{
+		Logger: logger,
+		Config: appconfig,
+		Payload: Payload{
+			Date:        time.Now().Format(time.RFC3339),
+			FailureType: NotifyFailureTypeMissedPing,
+			Subject:     subject,
+			Message:     strings.Join(parts, "\n"),
+		},
 	}
 }

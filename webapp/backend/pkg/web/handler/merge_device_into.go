@@ -39,5 +39,8 @@ func MergeDeviceInto(c *gin.Context) {
 		return
 	}
 
+	// The merge deletes the source device.
+	removeDeviceMetrics(c, sourceDevice.DeviceID)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

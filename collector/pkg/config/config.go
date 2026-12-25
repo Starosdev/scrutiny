@@ -5,9 +5,11 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/analogj/scrutiny/collector/pkg/errors"
 	"github.com/analogj/scrutiny/collector/pkg/models"
+	"github.com/analogj/scrutiny/pkg/secrets"
 	"github.com/analogj/scrutiny/pkg/utils"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/sirupsen/logrus"
@@ -26,6 +28,9 @@ const configKeyMetricsSmartArgs = "commands.metrics_smart_args"
 type configuration struct {
 	*viper.Viper
 
+	// overridesMu guards the memoized deviceOverrides: parallel SMART collection reads it
+	// from several goroutines.
+	overridesMu     sync.Mutex
 	deviceOverrides []models.ScanOverride
 }
 
@@ -49,7 +54,22 @@ func (c *configuration) Init() error {
 
 	c.SetDefault("api.endpoint", "http://localhost:8080")
 	c.SetDefault("api.timeout", 60)
-	c.SetDefault("api.token", "")
+	// Omnibus: the web server saves a token it generated at first start next to its config. Use it as a
+	// low-precedence default, so api.token in collector.yaml and COLLECTOR_API_TOKEN still win.
+	// The directory follows the web server's SCRUTINY_WEB_SECRETS_DIR when set in the container.
+	secretsDir := os.Getenv("SCRUTINY_WEB_SECRETS_DIR")
+	if secretsDir == "" {
+		secretsDir = secrets.DefaultDir
+	}
+	// In the omnibus container the web server and the collectors share one environment, so a token
+	// set through SCRUTINY_WEB_AUTH_TOKEN is the server's token and ranks above the generated file
+	// (the server does not write that file when a token is configured, so it could be stale).
+	// Precedence: collector config > COLLECTOR_API_TOKEN > SCRUTINY_WEB_AUTH_TOKEN > .auth-token.
+	defaultToken := os.Getenv("SCRUTINY_WEB_AUTH_TOKEN")
+	if defaultToken == "" {
+		defaultToken, _ = secrets.Read(secretsDir, secrets.AuthTokenFile)
+	}
+	c.SetDefault("api.token", defaultToken)
 
 	c.SetDefault("commands.metrics_smartctl_bin", "smartctl")
 	c.SetDefault(configKeyMetricsScanArgs, "--scan --json")
@@ -78,6 +98,9 @@ func (c *configuration) Init() error {
 	c.SetDefault("performance.mount_points", map[string]string{})
 
 	c.SetDefault("allow_listed_devices", []string{})
+	c.SetDefault("exclude", []string{})
+	c.SetDefault("exclude_virtual_disks", true)
+	c.SetDefault("commands.metrics_parallelism", 1)
 
 	c.SetDefault("cron.schedule", "")
 	c.SetDefault("cron.run_on_startup", false)
@@ -190,6 +213,8 @@ func (c *configuration) GetDeviceOverrides() []models.ScanOverride {
 	// Override the hook so WeaklyTypedInput simply lifts the scalar into a
 	// one-element slice verbatim; a YAML list still yields one entry per item.
 	// Fixes #418, #663.
+	c.overridesMu.Lock()
+	defer c.overridesMu.Unlock()
 	if c.deviceOverrides == nil {
 		overrides := []models.ScanOverride{}
 		err := c.UnmarshalKey("devices", &overrides, func(decoderConfig *mapstructure.DecoderConfig) {

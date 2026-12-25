@@ -8,19 +8,20 @@
 
         <div class="spacer"></div>
 
+        <button type="button" class="px-2 text-sm font-medium" style="min-height: 44px" (click)="ui.switchInterface()">Use new UI</button>
         <theme-toggle></theme-toggle>
 
         @if (authEnabled) {
-        <button mat-icon-button (click)="logout()" matTooltip="Logout" class="ml-1">
-            <mat-icon svgIcon="heroicons_outline:logout"></mat-icon>
-        </button>
+            <button mat-icon-button (click)="logout()" matTooltip="Logout" class="ml-1">
+                <mat-icon svgIcon="heroicons_outline:logout"></mat-icon>
+            </button>
         }
     </div>
 
     <!-- Page content -->
     <div class="mobile-content" cdkScrollable>
         @if (true) {
-        <router-outlet></router-outlet>
+            <router-outlet></router-outlet>
         }
     </div>
 

@@ -2,15 +2,19 @@ package web
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
+	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/metrics"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
-	"github.com/golang/mock/gomock"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func createTestAppEngine(t *testing.T) (*AppEngine, *gomock.Controller) {
@@ -445,4 +449,71 @@ func TestMissedPingMonitor_ResetRepo(t *testing.T) {
 
 	// Still nil
 	require.Nil(t, monitor.deviceRepo)
+}
+
+func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
+	t.Parallel()
+
+	ae, mockCtrl := createTestAppEngine(t)
+	defer mockCtrl.Finish()
+	ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(configKeyAutoArchiveStaleDays).Return(7).AnyTimes()
+
+	repo := mock_database.NewMockDeviceRepo(mockCtrl)
+	now := time.Now()
+	devices := []models.Device{
+		{DeviceID: "old"},
+		{DeviceID: "recent"},
+		{DeviceID: "already", Archived: true},
+		{DeviceID: "never"},
+		{DeviceID: "failed"},
+	}
+	ae.MetricsCollector = metrics.NewCollector(ae.Logger)
+	for i := range devices {
+		ae.MetricsCollector.UpdateDeviceMetrics(&devices[i], &measurements.Smart{}, models.DeviceSelfTestHealth{})
+	}
+	repo.EXPECT().GetDevices(gomock.Any()).Return(devices, nil)
+	repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(map[string]time.Time{
+		"failed":  now.Add(-9 * 24 * time.Hour),
+		"old":     now.Add(-8 * 24 * time.Hour),
+		"recent":  now.Add(-6 * 24 * time.Hour),
+		"already": now.Add(-30 * 24 * time.Hour),
+	}, nil)
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil)
+	repo.EXPECT().AutoArchiveDevice(gomock.Any(), "old").Return(nil).Times(1)
+	repo.EXPECT().AutoArchiveDevice(gomock.Any(), "failed").Return(errors.New("archive failed"))
+	repo.EXPECT().GetNotifyUrls(gomock.Any()).Return(nil, nil).AnyTimes()
+
+	monitor := NewMissedPingMonitor(ae)
+	monitor.deviceRepo = repo
+	monitor.autoArchiveStaleDevices(now)
+
+	families, err := ae.MetricsCollector.GetRegistry().Gather()
+	require.NoError(t, err)
+	var exported []string
+	for _, family := range families {
+		if family.GetName() != "scrutiny_device_info" {
+			continue
+		}
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "device_id" {
+					exported = append(exported, label.GetValue())
+				}
+			}
+		}
+	}
+	require.ElementsMatch(t, []string{"recent", "never", "failed"}, exported)
+}
+
+func TestMissedPingMonitor_AutoArchiveStaleDevices_DisabledByDefault(t *testing.T) {
+	t.Parallel()
+
+	ae, mockCtrl := createTestAppEngine(t)
+	defer mockCtrl.Finish()
+	ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(configKeyAutoArchiveStaleDays).Return(0).AnyTimes()
+
+	// No repo expectations: any repository call would fail the test.
+	monitor := NewMissedPingMonitor(ae)
+	monitor.deviceRepo = mock_database.NewMockDeviceRepo(mockCtrl)
+	monitor.autoArchiveStaleDevices(time.Now())
 }

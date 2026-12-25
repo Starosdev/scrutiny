@@ -1,0 +1,207 @@
+body.register-ui {
+    --rg-paper: #fff;
+    --rg-tint: #f2f5f8;
+    --rg-ink: #152840;
+    --rg-muted: #4d6176;
+    --rg-rule: #d3dde6;
+    --rg-edge: #748599;
+    --rg-link: #18598d;
+    --rg-fail: #ae2335;
+    --rg-warn: #875406;
+    --rg-ok: #12674f;
+    --rg-soft: #fff4f2;
+    &.treo-theme-dark {
+        --rg-paper: #0b1220;
+        --rg-tint: #0f1a2e;
+        --rg-ink: #edeef0;
+        --rg-muted: #a8b8ca;
+        --rg-rule: #26384f;
+        --rg-edge: #798ca4;
+        --rg-link: #a3c9ec;
+        --rg-fail: #ff8d90;
+        --rg-warn: #ffd179;
+        --rg-ok: #68d9b2;
+        --rg-soft: #281c29;
+    }
+    font: 15px/1.45 Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    :focus-visible { outline: 3px solid var(--rg-link); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    }
+}
+.register-page {
+    color: var(--rg-ink);
+    h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 650; }
+    h1 { font-size: 36px; letter-spacing: -1px; }
+    h2 { font-size: 22px; letter-spacing: -.35px; }
+    h3 { font-size: 17px; }
+    small { color: var(--rg-muted); display: block; font-size: 13px; }
+    a { color: var(--rg-link); font-weight: 600; }
+    .result mat-icon, .counts mat-icon { color:inherit !important; }
+    code { font: 500 14px/1.45 'IBM Plex Mono', monospace; color: inherit !important; background: none !important; padding: 0 !important; }
+    .rg-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .rg-button, input:not([type=checkbox]), select {
+        min-height: 44px; border: 1px solid var(--rg-edge); border-radius: 7px; padding: 0 12px;
+        font-size: 14px; color: var(--rg-ink); background: var(--rg-paper); max-width: 100%;
+    }
+    .rg-button { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; justify-content: center; }
+    .rg-button:hover, .rg-button[aria-pressed=true] { background: var(--rg-tint); border-color: var(--rg-link); }
+    button:disabled { opacity: .65; cursor: default; }
+    .rg-failed { color: var(--rg-fail); }
+    .rg-passed { color: var(--rg-ok); }
+    .rg-unknown { color: var(--rg-warn); }
+    .rg-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+    .rg-heading p { margin: 6px 0 0; color: var(--rg-muted); }
+    .rg-notice { background: var(--rg-tint); border-block: 1px solid var(--rg-rule); padding: 12px; margin-bottom: 20px; }
+    @media (max-width: 760px) {
+        h1 { font-size: 27px; }
+        h2 { font-size: 19px; }
+        .rg-heading { margin-bottom: 16px; }
+        .rg-heading p { font-size: 13px; }
+        .rg-controls { gap: 7px; }
+    }
+}
+
+body.register-ui {
+    .mat-mdc-dialog-surface {
+        border: 1px solid var(--rg-edge);
+        border-radius: 9px;
+        background: var(--rg-paper);
+        color: var(--rg-ink);
+        overflow-wrap: anywhere;
+        .mat-mdc-dialog-title { font-size: 22px; font-weight: 650; color: inherit; }
+        .mat-mdc-dialog-content { color: var(--rg-ink); }
+        .mat-mdc-dialog-actions { border-top: 1px solid var(--rg-rule); gap: 10px; padding: 10px 20px; }
+        .mat-mdc-dialog-actions button { min-height: 44px; border-radius: 6px; }
+        .mat-mdc-dialog-actions button:last-child:not(:first-child):enabled { border: 1px solid var(--rg-edge); }
+        table { width: 100%; }
+    }
+    .register-settings {
+        .mat-expansion-panel { background: transparent; box-shadow: none; }
+        .mat-expansion-panel-header { display: none; }
+        .mat-expansion-panel-body, .mat-mdc-dialog-content > div { padding: 0 !important; }
+        .rg-notice { font-size: 14px; border-block: 1px solid var(--rg-rule); padding-block: 14px; color: var(--rg-muted); }
+    }
+    login, landing-home {
+        width: 100%; display: block; overflow: auto; background: var(--rg-paper); color: var(--rg-ink);
+        .logo-dark { display: none; }
+        .logo-light { display: block; }
+        .login-card, .welcome {
+            background: transparent; padding: 26px 0; box-shadow: none;
+            margin: 6vh auto 0; width: min(430px, 90vw); border-radius: 0;
+        }
+        img { width: 164px; }
+        .login-title, h1 { margin: 30px 0 16px; font-size: 32px; font-weight: 650; text-align: left; color: inherit; }
+        .login-logo { justify-content: flex-start; }
+        .login-error { background: var(--rg-soft); color: var(--rg-fail); }
+        p { color: var(--rg-muted); margin-block: 22px; }
+    }
+    &.treo-theme-dark :is(login, landing-home) {
+        .logo-dark { display: block; }
+        .logo-light { display: none; }
+    }
+    // Tailwind utilities in the shared Classic templates are generated with important: true.
+    :is(zfs-pools, btrfs-filesystems, zfs-pool-detail, btrfs-filesystem-detail, mdadm, mdadm-detail, workload, hosts, .register-sections) {
+        display: block;
+        width: 100%; min-width: 0 !important; color: var(--rg-ink);
+        overflow-wrap: anywhere;
+        :is(.p-8, .p-6, .px-4, .p-4.hosts-page):not(.vdev-item) { padding-inline: 0 !important; }
+        :is(.p-8, .hosts-page) { padding-top: 0 !important; }
+        :is(.shadow, .shadow-md, treo-card, .mat-elevation-z2, .host-table) {
+            border-radius: 0 !important; box-shadow: none !important; border-block: 1px solid var(--rg-rule);
+        }
+        :is(.bg-card, treo-card, .mat-mdc-table, .host-table) { background: var(--rg-paper) !important; color: var(--rg-ink); }
+        :is(.text-hint,.text-secondary) { color: var(--rg-muted) !important; }
+        :is(.text-green-600, .text-green-500) { color: var(--rg-ok) !important; }
+        :is(.text-red-600, .text-red-500) { color: var(--rg-fail) !important; }
+        :is(.text-yellow-600, .text-yellow-500) { color: var(--rg-warn) !important; }
+        h2 { font-size: clamp(25px, 3vw, 36px) !important; font-weight: 650; letter-spacing: -.8px !important; line-height: 1.2 !important; }
+        h3 { font-weight: 650; margin: 20px 0 12px !important; }
+        :is(.mat-mdc-header-row, .host-header) { background: var(--rg-tint); }
+        :is(table, .mat-mdc-table) { min-width: 100% !important; }
+        .overflow-x-auto { max-width: 100%; }
+        .mat-mdc-outlined-button { min-height: 44px; border-radius: 6px !important; }
+        .dashboard-placeholder { height: auto !important; padding: 28px 0 !important; max-width: 700px; align-items: start; text-align: left; }
+        .dashboard-placeholder img { display: none; }
+        .dashboard-placeholder h1 { font-size: 24px !important; }
+    }
+    :is(app-zfs-pool-card, app-btrfs-filesystem-card) { width: 100% !important; min-width: 0 !important; padding: 0 !important; }
+    .storage-item {
+        width: 100%; display: grid !important; grid-template-columns: minmax(240px, 27%) 1fr !important; gap: 24px;
+        padding: 16px 0 !important; border-left: none !important; border-bottom: 0; overflow: visible !important;
+        > .absolute { display: none !important; }
+        .storage-name { color: var(--rg-link) !important; font-size: 17px !important; text-transform: none !important; letter-spacing: 0 !important; }
+        .storage-fields {
+            display: grid !important; grid-template-columns: repeat(auto-fit,minmax(118px,1fr)) !important; gap: 14px;
+            margin: 0 !important;
+            > div { margin: 0 !important; min-width: 0 !important; }
+            .text-3xl, .text-xl { font-size: 16px !important; line-height: 1.35 !important; }
+        }
+    }
+    .array-list {
+        display: block !important;
+        .array-row { height: auto !important; }
+        .array-row > div { display: grid !important; grid-template-columns: 2fr 1fr 1fr !important; align-items: center; gap: 24px; padding: 16px 0 !important; }
+        .array-row > div > div { margin: 0 !important; }
+        .rounded-full:has(mat-icon) { display: none !important; }
+    }
+    :is(zfs-pool-detail, btrfs-filesystem-detail) {
+        .mb-8 { flex-wrap: wrap; gap: 12px; }
+        .grid.mb-8 { border-block: 1px solid var(--rg-rule); padding: 16px 0 !important; grid-template-columns: repeat(auto-fit,minmax(175px,1fr)) !important; }
+        .grid.mb-8 treo-card { border: 0; padding: 0 !important; }
+        .grid.mb-8 .text-3xl { font-size: 20px !important; }
+        treo-card { max-width: 100%; overflow: auto !important; }
+    }
+    :is(.apexcharts-xaxis-label, .apexcharts-yaxis-label) { fill: var(--rg-ink); }
+    mdadm-detail .grid > div { min-width: 0; overflow: auto; }
+    workload :is(.text-blue-400, .text-gray-400) { color: var(--rg-muted) !important; }
+    workload :is(.workload-card,td) button { color: var(--rg-link); min-height: 44px; }
+    hosts .host-warning { border-left: 3px solid var(--rg-warn); border-radius: 0; background: var(--rg-tint); color: var(--rg-ink); }
+    @media (max-width: 960px) {
+        .storage-item,.array-list .array-row > div { grid-template-columns: 1fr !important; gap: 14px !important; }
+        .array-list .array-row > div > div { flex-wrap: wrap; gap: 10px; }
+        :is(zfs-pool-detail,btrfs-filesystem-detail) .grid.mb-8 { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+        .register-settings .mat-mdc-dialog-content { padding-inline: 16px; }
+        .mat-mdc-dialog-surface .mat-mdc-dialog-content { max-height: calc(100dvh - 160px); }
+        .mat-mdc-dialog-surface .p-8 { padding: 0; }
+        .register-settings .mat-expansion-panel-body > div { padding: 0 !important; }
+        .register-settings mat-form-field { max-width: 100%; min-width: 0; }
+    }
+}
+
+body.register-ui {
+    .dashboard-page { padding: 0 !important; }
+    .temperature-frame { padding: 0; min-width: 0; }
+    .temperature-card {
+        min-width: 0; border-top: 1px solid var(--rg-rule);
+        border-radius: 0; box-shadow: none; background: var(--rg-paper) !important;
+        > div:first-child { padding: 12px 0; }
+        > div:first-child > div { flex-wrap: wrap; gap: 12px; }
+        .mat-mdc-outlined-button { min-height: 44px; }
+    }
+    .register-sections {
+        padding: 0 !important;
+        .smart-mobile {
+            padding-inline: 0 !important;
+            > div:first-child { flex-wrap: wrap; gap: 10px; }
+            .display-mode-toggle { max-width: 100%; }
+        }
+        .smart-card {
+            border-left-width: 2px;
+            button[aria-expanded] > div:first-child { flex-direction: column !important; align-items: flex-start !important; }
+            .truncate { white-space: normal !important; overflow-wrap: anywhere; }
+        }
+    }
+    .rg-controls input::placeholder { color: var(--rg-muted); opacity: 1; }
+    .storage-item .storage-fields > div { width: auto !important; }
+    .register-settings .mat-mdc-dialog-content > div { padding: 0 !important; }
+    .array-row .truncate { white-space: normal !important; }
+    :is(zfs-pools,btrfs-filesystems) h3 { margin-left: 0 !important; }
+    :is(zfs-pool-detail, btrfs-filesystem-detail) .grid.mb-8 treo-card { min-width: 0; }
+    @media(max-width: 760px) {
+        .dashboard-page .min-w-80 { min-width: 0; }
+        .dashboard-page .p-4 { padding-inline: 0; }
+        .temperature-frame { height: auto; }
+    }
+}

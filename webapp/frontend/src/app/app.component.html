@@ -1,1 +1,8 @@
+@if (failed(); as route) {
+    <div class="route-error" role="alert">
+        Could not load this page. Check the connection and your access.
+        <button (click)="router.navigateByUrl(route)">Retry</button>
+        <button (click)="router.navigateByUrl('/dashboard')">Drives</button>
+    </div>
+}
 <router-outlet></router-outlet>

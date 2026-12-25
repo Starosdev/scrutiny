@@ -581,7 +581,7 @@ System,DUP: Size:8388608, Used:16384
 func TestParseBtrfsTime(t *testing.T) {
 	ts, err := parseBtrfsTime("Wed Apr 10 12:34:56 2024")
 	require.NoError(t, err)
-	require.Equal(t, time.Date(2024, time.April, 10, 12, 34, 56, 0, time.UTC), ts.UTC())
+	require.Equal(t, time.Date(2024, time.April, 10, 12, 34, 56, 0, time.Local).UTC(), ts.UTC())
 }
 
 func joinArgs(args []string) string {

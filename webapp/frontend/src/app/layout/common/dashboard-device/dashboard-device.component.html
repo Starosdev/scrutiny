@@ -5,7 +5,7 @@
         'border-red':
             !deviceSummary.device.archived && deviceStatusForModelWithThreshold(deviceSummary.device, !!deviceSummary.smart, config.metrics.status_threshold) === 'failed',
         'border-gray': deviceSummary.device.archived,
-        'text-disabled': deviceSummary.device.archived
+        'text-disabled': deviceSummary.device.archived,
     }"
     class="dashboard-device-shell relative flex flex-col flex-auto p-6 pr-3 pb-3 bg-card rounded border-l-4 shadow-md overflow-hidden"
     [class.dashboard-device-shell--compact]="compact"
@@ -13,11 +13,11 @@
     <!-- Status watermark icon -->
     <div class="dashboard-device-watermark absolute bottom-0 right-0 w-24 h-24 -m-6">
         @if (deviceStatusForModelWithThreshold(deviceSummary.device, !!deviceSummary.smart, config.metrics.status_threshold) === 'passed') {
-        <mat-icon class="icon-size-96 opacity-12 text-green" [svgIcon]="'heroicons_outline:check-circle'"></mat-icon>
+            <mat-icon class="icon-size-96 opacity-12 text-green" [svgIcon]="'heroicons_outline:check-circle'"></mat-icon>
         } @else if (deviceStatusForModelWithThreshold(deviceSummary.device, !!deviceSummary.smart, config.metrics.status_threshold) === 'failed') {
-        <mat-icon class="icon-size-96 opacity-12 text-red" [svgIcon]="'heroicons_outline:exclamation-circle'"></mat-icon>
+            <mat-icon class="icon-size-96 opacity-12 text-red" [svgIcon]="'heroicons_outline:exclamation-circle'"></mat-icon>
         } @else if (deviceStatusForModelWithThreshold(deviceSummary.device, !!deviceSummary.smart, config.metrics.status_threshold) === 'unknown') {
-        <mat-icon class="icon-size-96 opacity-12 text-yellow" [svgIcon]="'heroicons_outline:question-mark-circle'"></mat-icon>
+            <mat-icon class="icon-size-96 opacity-12 text-yellow" [svgIcon]="'heroicons_outline:question-mark-circle'"></mat-icon>
         }
     </div>
 
@@ -27,68 +27,73 @@
             <a [routerLink]="'/device/' + deviceSummary.device.device_id" class="font-bold text-md text-secondary uppercase tracking-wider">
                 {{ deviceDashboardTitle() }}
                 @if (deviceSummary.device.muted) {
-                <mat-icon class="muted-icon ml-1" [svgIcon]="'notifications_off'"></mat-icon>
+                    <mat-icon class="muted-icon ml-1" [svgIcon]="'notifications_off'"></mat-icon>
                 }
             </a>
 
             @if (deviceSummary.smart) {
-            <div [ngClass]="classDeviceLastUpdatedOn(deviceSummary)" class="font-medium text-sm">
-                Last Updated on
-                {{ deviceSummary.smart.collector_date | date : (config?.time_format === '12' ? 'MMMM dd, yyyy - h:mm a' : 'MMMM dd, yyyy - HH:mm') }}
-            </div>
-            } @if (deviceSummary.smart?.risk_category && deviceSummary.smart?.risk_category !== 'healthy') {
-            <div class="flex items-center mt-1">
-                <span
-                    [ngClass]="{
-                        'bg-yellow-100 text-yellow-800': deviceSummary.smart.risk_category === 'monitor',
-                        'bg-orange-100 text-orange-800': deviceSummary.smart.risk_category === 'plan_replacement',
-                        'bg-red-100 text-red-800': deviceSummary.smart.risk_category === 'replace_soon'
-                    }"
-                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-                >
-                    {{ riskCategoryLabel(deviceSummary.smart.risk_category) }}
-                </span>
-            </div>
+                <div [ngClass]="classDeviceLastUpdatedOn(deviceSummary)" class="font-medium text-sm">
+                    Last Updated on
+                    {{ deviceSummary.smart.collector_date | date: (config?.time_format === '12' ? 'MMMM dd, yyyy - h:mm a' : 'MMMM dd, yyyy - HH:mm') }}
+                </div>
+            }
+            @if (deviceSummary.smart?.risk_category && deviceSummary.smart?.risk_category !== 'healthy') {
+                <div class="flex items-center mt-1">
+                    <span
+                        [ngClass]="{
+                            'bg-yellow-100 text-yellow-800': deviceSummary.smart.risk_category === 'monitor',
+                            'bg-orange-100 text-orange-800': deviceSummary.smart.risk_category === 'plan_replacement',
+                            'bg-red-100 text-red-800': deviceSummary.smart.risk_category === 'replace_soon',
+                        }"
+                        class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                    >
+                        {{ riskCategoryLabel(deviceSummary.smart.risk_category) }}
+                    </span>
+                </div>
             }
         </div>
 
         <!-- Actions -->
         @if (deviceSummary.device) {
-        <div class="ml-auto flex items-center">
-            @if (deviceSummary.device.archived) {
-            <mat-icon [svgIcon]="'archive'"></mat-icon>
-            }
+            <div class="ml-auto flex items-center">
+                @if (deviceSummary.device.archived) {
+                    <mat-icon [svgIcon]="'archive'"></mat-icon>
+                }
 
-            <button mat-icon-button [matMenuTriggerFor]="previousStatementMenu">
-                <mat-icon [svgIcon]="'more_vert'"></mat-icon>
-            </button>
+                <button
+                    mat-icon-button
+                    [attr.aria-label]="'Actions for ' + (deviceSummary.device.label || deviceSummary.device.device_name)"
+                    [matMenuTriggerFor]="previousStatementMenu"
+                >
+                    <mat-icon [svgIcon]="'more_vert'"></mat-icon>
+                </button>
 
-            <mat-menu #previousStatementMenu="matMenu">
-                <a mat-menu-item [routerLink]="'/device/' + deviceSummary.device.device_id">
-                    <span class="flex items-center">
-                        <mat-icon class="icon-size-20 mr-3" [svgIcon]="'assessment'"></mat-icon>
-                        <span>View Details</span>
-                    </span>
-                </a>
-
-                <a mat-menu-item (click)="openArchiveDialog()">
-                    <span class="flex items-center">
-                        <mat-icon class="icon-size-20 mr-3" [svgIcon]="deviceSummary.device.archived ? 'unarchive' : 'archive'"></mat-icon>
-                        <span>
-                            {{ deviceSummary.device.archived ? 'Unarchive' : 'Archive' }}
-                            Device
+                <mat-menu #previousStatementMenu="matMenu">
+                    <a mat-menu-item [routerLink]="'/device/' + deviceSummary.device.device_id">
+                        <span class="flex items-center">
+                            <mat-icon class="icon-size-20 mr-3" [svgIcon]="'assessment'"></mat-icon>
+                            <span>View Details</span>
                         </span>
-                    </span>
-                </a>
+                    </a>
 
-                <a mat-menu-item (click)="openDeleteDialog()">
-                    <span class="flex items-center">
-                        <mat-icon class="icon-size-20 mr-3" [svgIcon]="'delete_forever'"></mat-icon>
-                        <span>Delete Device</span>
-                    </span>
-                </a>
-            </mat-menu>
-        </div>
+                    <a mat-menu-item (click)="openArchiveDialog()">
+                        <span class="flex items-center">
+                            <mat-icon class="icon-size-20 mr-3" [svgIcon]="deviceSummary.device.archived ? 'unarchive' : 'archive'"></mat-icon>
+                            <span>
+                                {{ deviceSummary.device.archived ? 'Unarchive' : 'Archive' }}
+                                Device
+                            </span>
+                        </span>
+                    </a>
+
+                    <a mat-menu-item (click)="openDeleteDialog()">
+                        <span class="flex items-center">
+                            <mat-icon class="icon-size-20 mr-3" [svgIcon]="'delete_forever'"></mat-icon>
+                            <span>Delete Device</span>
+                        </span>
+                    </a>
+                </mat-menu>
+            </div>
         }
     </div>
 
@@ -99,11 +104,11 @@
             <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Status</div>
 
             @if (deviceSummary.smart?.collector_date) {
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
-                {{ deviceStatusForModelWithThreshold(deviceSummary.device, !!deviceSummary.smart, config.metrics.status_threshold) | titlecase }}
-            </div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
+                    {{ deviceStatusForModelWithThreshold(deviceSummary.device, !!deviceSummary.smart, config.metrics.status_threshold) | titlecase }}
+                </div>
             } @else {
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">No Data</div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">No Data</div>
             }
         </div>
 
@@ -112,11 +117,11 @@
             <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Temperature</div>
 
             @if (deviceSummary.smart?.collector_date) {
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
-                {{ $safeNavigationMigration(deviceSummary.smart?.temp) | temperature : config.temperature_unit : true }}
-            </div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
+                    {{ $safeNavigationMigration(deviceSummary.smart?.temp) | temperature: config.temperature_unit : true }}
+                </div>
             } @else {
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">--</div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">--</div>
             }
         </div>
 
@@ -124,28 +129,25 @@
         <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
             <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Capacity</div>
             <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
-                {{ deviceSummary.device.capacity | fileSize : config.file_size_si_units }}
+                {{ deviceSummary.device.capacity | fileSize: config.file_size_si_units }}
             </div>
         </div>
 
         <!-- Free space: a single figure when one filesystem owns this drive, a mount count otherwise -->
         @if (exclusiveFilesystem(); as filesystem) {
-        <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
-            <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Free</div>
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none" [matTooltip]="filesystem.mount_point">
-                {{ filesystem.available_bytes | fileSize : config.file_size_si_units }}
+            <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
+                <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Free</div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none" [matTooltip]="filesystem.mount_point">
+                    {{ filesystem.available_bytes | fileSize: config.file_size_si_units }}
+                </div>
             </div>
-        </div>
         } @else if (filesystemMountCount() > 0) {
-        <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
-            <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Mounts</div>
-            <div
-                class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none"
-                [matTooltip]="'Free space is reported per filesystem on the device detail page'"
-            >
-                {{ filesystemMountCount() }}
+            <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
+                <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Mounts</div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none" [matTooltip]="'Free space is reported per filesystem on the device detail page'">
+                    {{ filesystemMountCount() }}
+                </div>
             </div>
-        </div>
         }
 
         <!-- Powered On -->
@@ -153,33 +155,33 @@
             <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">Powered On</div>
 
             @if (deviceSummary.smart?.power_on_hours) {
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
-                {{
-                    $safeNavigationMigration(deviceSummary.smart?.power_on_hours)
-                        | deviceHours
-                            : config.powered_on_hours_unit
-                            : {
-                                  round: true,
-                                  largest: 1,
-                                  units: ['y', 'd', 'h']
-                              }
-                }}
-            </div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
+                    {{
+                        $safeNavigationMigration(deviceSummary.smart?.power_on_hours)
+                            | deviceHours
+                                : config.powered_on_hours_unit
+                                : {
+                                      round: true,
+                                      largest: 1,
+                                      units: ['y', 'd', 'h'],
+                                  }
+                    }}
+                </div>
             } @else {
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">--</div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">--</div>
             }
         </div>
 
         <!-- SSD Health (only shown when available) -->
         @if (getSSDHealth()) {
-        <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
-            <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">
-                {{ getSSDHealthLabel() }}
+            <div class="dashboard-device-metric flex flex-col mx-6 my-3 xs:w-full">
+                <div class="dashboard-device-metric-label font-semibold text-xs text-hint uppercase tracking-wider">
+                    {{ getSSDHealthLabel() }}
+                </div>
+                <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
+                    {{ getSSDHealthDisplay() }}
+                </div>
             </div>
-            <div class="dashboard-device-metric-value mt-2 font-medium text-3xl leading-none">
-                {{ getSSDHealthDisplay() }}
-            </div>
-        </div>
         }
     </div>
 </div>

@@ -54,7 +54,22 @@ func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models
 		}
 	}
 
+	var register *models.RegisterMetadata
+	if options.Register {
+		register, ordered = registerSummaries(ordered, &options)
+	}
 	sort.SliceStable(ordered, func(i, j int) bool {
+		if options.Register {
+			// Missing samples have no place ahead of measured temperatures in either direction.
+			if strings.HasPrefix(options.Sort, "temperature") {
+				left, right := ordered[i].SmartResults, ordered[j].SmartResults
+				hasLeft, hasRight := left != nil && left.Temp != nil, right != nil && right.Temp != nil
+				if hasLeft != hasRight {
+					return hasLeft
+				}
+			}
+			return compareSummaryField(ordered[i], ordered[j], options.Sort, options.Display, options.StatusThreshold) < 0
+		}
 		return compareDeviceSummaries(ordered[i], ordered[j], options.Sort, options.Display, options.StatusThreshold) < 0
 	})
 
@@ -91,11 +106,15 @@ func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models
 	pageSummaries := make(map[string]*models.DeviceSummary, end-start)
 	for _, summary := range ordered[start:end] {
 		pageSummaries[summary.Device.DeviceID] = summary
+		if register != nil {
+			register.Order = append(register.Order, summary.Device.DeviceID)
+		}
 	}
 
 	return &models.DeviceSummaryPage{
 		Summary: pageSummaries,
 		Pagination: models.PaginationMetadata{
+			Register:            register,
 			Page:                options.Page,
 			PageSize:            options.PageSize,
 			TotalItems:          totalItems,
@@ -108,7 +127,7 @@ func buildSummaryPage(summaries map[string]*models.DeviceSummary, options models
 
 func summaryPageBounds(totalItems, page, pageSize int) (int, int) {
 	start := (page - 1) * pageSize
-	if start > totalItems {
+	if page < 1 || page-1 > totalItems/pageSize || start > totalItems {
 		start = totalItems
 	}
 	end := start + pageSize
@@ -162,6 +181,10 @@ func compareDeviceSummaries(left, right *models.DeviceSummary, sortBy, display s
 		return hostComparison
 	}
 
+	return compareSummaryField(left, right, sortBy, display, threshold)
+}
+
+func compareSummaryField(left, right *models.DeviceSummary, sortBy, display string, threshold pkg.MetricsStatusThreshold) int {
 	normalizedSort := normalizeDashboardSort(sortBy)
 	descending := strings.HasSuffix(normalizedSort, "_desc")
 	sortField := strings.TrimSuffix(strings.TrimSuffix(normalizedSort, "_asc"), "_desc")
@@ -209,8 +232,8 @@ func normalizeDashboardSort(sortBy string) string {
 // to DeviceStatus and treats a forced failure as failed regardless of the threshold.
 // Mirrors statusCompareFn in the frontend device sort pipe.
 func summaryStatusValue(summary *models.DeviceSummary, threshold pkg.MetricsStatusThreshold) int64 {
-	if summary.SmartResults == nil {
-		return 1 // unknown, matches the badge shown without SMART results
+	if summary.SmartResults == nil && !summaryNeedsAttention(summary, threshold) {
+		return 1
 	}
 	if summary.Device.HasForcedFailure {
 		return 5
@@ -306,4 +329,53 @@ func deviceNameTitle(device *models.Device) string {
 		parts = append(parts, device.ModelName)
 	}
 	return strings.Join(parts, " - ")
+}
+
+func registerSummaries(rows []*models.DeviceSummary, options *models.DeviceSummaryPageOptions) (*models.RegisterMetadata, []*models.DeviceSummary) {
+	// Name order is stable across filters and unrelated to physical bay order.
+	sort.Slice(rows, func(i, j int) bool {
+		return compareDeviceSummaries(rows[i], rows[j], "title_asc", "label", options.StatusThreshold) < 0
+	})
+	result := &models.RegisterMetadata{Order: []string{}, Hosts: []models.RegisterHost{}}
+	search := strings.ToLower(strings.TrimSpace(options.Search))
+	selected := rows[:0]
+	for _, item := range rows {
+		d := &item.Device
+		if len(result.Hosts) == 0 || result.Hosts[len(result.Hosts)-1].Host != d.HostId {
+			result.Hosts = append(result.Hosts, models.RegisterHost{Host: d.HostId})
+		}
+		host := &result.Hosts[len(result.Hosts)-1]
+		health := countRegisterDrive(item, host, result, options.StatusThreshold)
+		if options.Health != "" && options.Health != health || options.ExactHost != "" && options.ExactHost != d.HostId {
+			continue
+		}
+		if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{d.HostId, d.Label, d.DeviceName, d.DeviceLabel, d.ModelName, d.DeviceID, d.DeviceSerialID, d.DeviceUUID}, " ")), search) {
+			continue
+		}
+		selected = append(selected, item)
+	}
+	return result, selected
+}
+
+func countRegisterDrive(item *models.DeviceSummary, host *models.RegisterHost, result *models.RegisterMetadata, threshold pkg.MetricsStatusThreshold) string {
+	health := "passed"
+	switch {
+	case summaryNeedsAttention(item, threshold):
+		health = "failed"
+		host.Failed++
+		result.Failed++
+	case item.SmartResults == nil:
+		health = "unknown"
+		host.Unknown++
+		result.Unknown++
+	default:
+		host.Passed++
+		result.Passed++
+	}
+	if host.Passed+host.Failed+host.Unknown <= 20 {
+		host.Marks = append(host.Marks, health)
+	} else {
+		host.Marks = nil
+	}
+	return health
 }

@@ -1,4 +1,5 @@
-import { Component, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { InterfaceService } from 'app/core/interface.service';
+import { Component, inject, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 
@@ -11,6 +12,7 @@ import { RouterLink } from '@angular/router';
     imports: [MatButton, RouterLink],
 })
 export class LandingHomeComponent {
+    readonly ui = inject(InterfaceService);
     /**
      * Constructor
      */

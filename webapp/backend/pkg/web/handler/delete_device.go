@@ -26,6 +26,7 @@ func DeleteDevice(c *gin.Context) {
 
 	// Remove device from Home Assistant MQTT discovery (if enabled)
 	removeMqttDevice(c, &device)
+	removeDeviceMetrics(c, device.DeviceID)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

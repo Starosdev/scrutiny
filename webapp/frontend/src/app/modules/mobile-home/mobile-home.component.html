@@ -3,6 +3,11 @@
     <div class="stats-grid">
         <div class="stats-card">
             <h3 class="stats-title">Drives</h3>
+            @if (missingReports) {
+                <div class="stats-row">
+                    <span class="stat-count warning">{{ missingReports }}</span><span class="stat-label">No data</span>
+                </div>
+            }
             <div class="stats-row">
                 <span class="stat-count healthy">{{ driveCounts.healthy }}</span>
                 <span class="stat-label">Healthy</span>
@@ -39,33 +44,34 @@
         <h3 class="attention-title">Needs Attention</h3>
 
         @if (attentionItems.length === 0 && loaded) {
-        <div class="all-healthy">
-            <mat-icon class="healthy-icon">check_circle</mat-icon>
-            <span>All systems healthy</span>
-        </div>
-        } @for (item of attentionItems; track item.id) {
-        <button class="attention-card" (click)="navigateTo(item)">
-            <div class="attention-left">
-                <mat-icon class="attention-type-icon">
-                    {{ item.type === 'drive' ? 'storage' : 'dns' }}
-                </mat-icon>
-                <div class="attention-info">
-                    <span class="attention-name">{{ item.name }}</span>
-                    @if (item.host) {
-                    <span class="attention-host">{{ item.host }}</span>
-                    }
+            <div class="all-healthy">
+                <mat-icon class="healthy-icon">check_circle</mat-icon>
+                <span>No drive or pool warnings reported</span>
+            </div>
+        }
+        @for (item of attentionItems; track item.id) {
+            <button class="attention-card" (click)="navigateTo(item)">
+                <div class="attention-left">
+                    <mat-icon class="attention-type-icon">
+                        {{ item.type === 'drive' ? 'storage' : 'dns' }}
+                    </mat-icon>
+                    <div class="attention-info">
+                        <span class="attention-name">{{ item.name }}</span>
+                        @if (item.host) {
+                            <span class="attention-host">{{ item.host }}</span>
+                        }
+                    </div>
                 </div>
-            </div>
-            <div class="attention-right">
-                <span class="status-badge" [class]="item.status">
-                    {{ item.status }}
-                </span>
-                @if (item.temperature !== null && item.temperature !== undefined) {
-                <span class="attention-temp">{{ item.temperature }}C</span>
-                }
-                <mat-icon class="chevron">chevron_right</mat-icon>
-            </div>
-        </button>
+                <div class="attention-right">
+                    <span class="status-badge" [class]="item.status">
+                        {{ item.status }}
+                    </span>
+                    @if (item.temperature !== null && item.temperature !== undefined) {
+                        <span class="attention-temp">{{ item.temperature }}C</span>
+                    }
+                    <mat-icon class="chevron">chevron_right</mat-icon>
+                </div>
+            </button>
         }
     </div>
 </div>

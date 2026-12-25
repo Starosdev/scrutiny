@@ -8,9 +8,9 @@ import (
 
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/gin-gonic/gin"
-	"github.com/golang/mock/gomock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 // TestRegisterMdadmRoutesBindsEveryMutation binds the server's own route table,
@@ -35,9 +35,10 @@ func TestRegisterMdadmRoutesBindsEveryMutation(t *testing.T) {
 	router.Use(func(c *gin.Context) {
 		c.Set("DEVICE_REPOSITORY", repo)
 		c.Set("LOGGER", logrus.WithField("test", t.Name()))
+		c.Set("AUTH_SCOPE", "admin")
 		c.Next()
 	})
-	registerMdadmRoutes(router.Group("/api/mdadm"))
+	registerMdadmRoutes(newRouteGroups(router.Group("")).sub("/api/mdadm"))
 
 	tests := []struct {
 		name   string

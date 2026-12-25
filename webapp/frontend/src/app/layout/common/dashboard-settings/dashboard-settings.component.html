@@ -1,977 +1,1020 @@
-<h2 mat-dialog-title>Scrutiny Settings</h2>
+<h2 mat-dialog-title>{{ section || 'Scrutiny Settings' }}</h2>
 <mat-dialog-content class="mat-typography">
     <div class="flex flex-col p-8 pb-0">
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Dark Mode</mat-label>
-                <mat-select [(ngModel)]="theme">
-                    <mat-option value="system">System</mat-option>
-                    <mat-option value="dark">Dark</mat-option>
-                    <mat-option value="light">Light</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Display Title</mat-label>
-                <mat-select [(ngModel)]="dashboardDisplay">
-                    <mat-option value="name">Name</mat-option>
-                    <mat-option value="serial_id">Serial ID</mat-option>
-                    <mat-option value="uuid">UUID</mat-option>
-                    <mat-option value="label">Label</mat-option>
-                </mat-select>
-            </mat-form-field>
-
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                <mat-label>Sort By</mat-label>
-                <mat-select [(ngModel)]="dashboardSort">
-                    <mat-option value="status_desc">Status (Failed First)</mat-option>
-                    <mat-option value="status_asc">Status (Passed First)</mat-option>
-                    <mat-option value="title_asc">Title (A-Z)</mat-option>
-                    <mat-option value="title_desc">Title (Z-A)</mat-option>
-                    <mat-option value="age_desc">Age (Oldest First)</mat-option>
-                    <mat-option value="age_asc">Age (Newest First)</mat-option>
-                    <mat-option value="capacity_desc">Capacity (Largest First)</mat-option>
-                    <mat-option value="capacity_asc">Capacity (Smallest First)</mat-option>
-                    <mat-option value="temperature_desc">Temperature (Hottest First)</mat-option>
-                    <mat-option value="temperature_asc">Temperature (Coolest First)</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Temperature</mat-label>
-                <mat-select [ngModel]="temperatureUnit" (ngModelChange)="setTemperatureUnit($event)">
-                    <mat-option value="celsius">Celsius</mat-option>
-                    <mat-option value="fahrenheit">Fahrenheit</mat-option>
-                </mat-select>
-            </mat-form-field>
-
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Time Format</mat-label>
-                <mat-select [(ngModel)]="timeFormat">
-                    <mat-option value="24">24-hour (15:00)</mat-option>
-                    <mat-option value="12">12-hour (3:00 PM)</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Dashboard Columns</mat-label>
-                <mat-select [(ngModel)]="dashboardColumns">
-                    <mat-option [value]="2">2 Columns</mat-option>
-                    <mat-option [value]="3">3 Columns</mat-option>
-                    <mat-option [value]="4">4 Columns</mat-option>
-                    <mat-option [value]="5">5 Columns</mat-option>
-                </mat-select>
-                <mat-hint>Maximum card columns on wide screens. Smaller widths still step down automatically.</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                <mat-label>Dashboard Density</mat-label>
-                <mat-select [(ngModel)]="dashboardDensity">
-                    <mat-option value="comfortable">Comfortable</mat-option>
-                    <mat-option value="compact">Compact</mat-option>
-                </mat-select>
-                <mat-hint>Compact reduces dashboard card spacing and padding.</mat-hint>
-            </mat-form-field>
-
-            @if (hasMultipleActiveHosts) {
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                    <mat-label>Hosts Per Page</mat-label>
-                    <mat-select [(ngModel)]="dashboardHostPageSize">
-                        <mat-option [value]="5">5 Hosts</mat-option>
-                        <mat-option [value]="10">10 Hosts</mat-option>
-                        <mat-option [value]="25">25 Hosts</mat-option>
-                        <mat-option [value]="50">50 Hosts</mat-option>
-                    </mat-select>
-                    <mat-hint>All SMART devices for each host stay together.</mat-hint>
-                </mat-form-field>
-            }
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>File Size</mat-label>
-                <mat-select [(ngModel)]="fileSizeSIUnits">
-                    <mat-option [value]="true">SI Units (GB)</mat-option>
-                    <mat-option [value]="false">Binary Units (GiB)</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Powered On Format</mat-label>
-                <mat-select [(ngModel)]="poweredOnHoursUnit">
-                    <mat-option value="humanize">Humanize</mat-option>
-                    <mat-option value="device_hours">Device Hours</mat-option>
-                </mat-select>
-            </mat-form-field>
-
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Line stroke</mat-label>
-                <mat-select [(ngModel)]="lineStroke">
-                    <mat-option value="smooth">Smooth</mat-option>
-                    <mat-option value="straight">Straight</mat-option>
-                    <mat-option value="stepline">Stepline</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Device Status - Thresholds</mat-label>
-                <mat-select [(ngModel)]="statusThreshold">
-                    <mat-option [value]="1">Smart</mat-option>
-                    <mat-option [value]="2">Scrutiny</mat-option>
-                    <mat-option [value]="3">Both</mat-option>
-                </mat-select>
-                <mat-hint>Smart = manufacturer failures, Scrutiny = threshold failures, Both = either</mat-hint>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Notify - Level</mat-label>
-                <mat-select [(ngModel)]="notifyLevel">
-                    <mat-option [value]="1">Warn</mat-option>
-                    <mat-option [value]="2">Fail</mat-option>
-                </mat-select>
-                <mat-hint>Warn = notify on warnings and failures, Fail = notify on failures only</mat-hint>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Notify - Filter Attributes</mat-label>
-                <mat-select [(ngModel)]="statusFilterAttributes">
-                    <mat-option [value]="0">All</mat-option>
-                    <mat-option [value]="1">Critical</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Repeat Notifications</mat-label>
-                <mat-select [(ngModel)]="repeatNotifications">
-                    <mat-option [value]="true">Always</mat-option>
-                    <mat-option [value]="false">Only when the value has changed</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Retrieve SCT Temperature History</mat-label>
-                <mat-select [(ngModel)]="retrieveSCTTemperatureHistory">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Store Temperature History</mat-label>
-                <mat-select [(ngModel)]="storeTemperatureHistory">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>Disabling stops new temperature history points. Existing history and current dashboard temperatures remain available.</mat-hint>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Consumer Drive Profiles</mat-label>
-                <mat-select [(ngModel)]="consumerDriveProfilesEnabled">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>
-                    Apply vetted ATA consumer drive model or family overrides to SMART status evaluation and replacement-risk scoring. Disable to use generic ATA rules only.
-                    <a
-                        href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-blue-500 underline hover:text-blue-700"
-                        >Learn more</a
-                    >
-                </mat-hint>
-            </mat-form-field>
-        </div>
-
-        @if (consumerDriveProfilesEnabled) {
+        @if (section) {
+            <p class="rg-notice">
+                {{
+                    immediate
+                        ? 'Changes here take effect immediately. Closing this panel does not undo them.'
+                        : 'Save to apply these settings to the server. Test actions run immediately.'
+                }}
+            </p>
+        }
+        @if (!section || section === 'Display') {
             <div class="flex flex-col mt-5 gt-md:flex-row">
                 <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Consumer Drive Profile Denylist</mat-label>
-                    <input matInput [(ngModel)]="consumerDriveProfilesDenylist" placeholder="e.g. Seagate Barracuda 7200.14 (AF), Crucial MX500" />
+                    <mat-label>Dark Mode</mat-label>
+                    <mat-select [(ngModel)]="theme">
+                        <mat-option value="system">System</mat-option>
+                        <mat-option value="dark">Dark</mat-option>
+                        <mat-option value="light">Light</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Display Title</mat-label>
+                    <mat-select [(ngModel)]="dashboardDisplay">
+                        <mat-option value="name">Name</mat-option>
+                        <mat-option value="serial_id">Serial ID</mat-option>
+                        <mat-option value="uuid">UUID</mat-option>
+                        <mat-option value="label">Label</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                    <mat-label>Sort By</mat-label>
+                    <mat-select [(ngModel)]="dashboardSort">
+                        <mat-option value="status_desc">Status (Failed First)</mat-option>
+                        <mat-option value="status_asc">Status (Passed First)</mat-option>
+                        <mat-option value="title_asc">Title (A-Z)</mat-option>
+                        <mat-option value="title_desc">Title (Z-A)</mat-option>
+                        <mat-option value="age_desc">Age (Oldest First)</mat-option>
+                        <mat-option value="age_asc">Age (Newest First)</mat-option>
+                        <mat-option value="capacity_desc">Capacity (Largest First)</mat-option>
+                        <mat-option value="capacity_asc">Capacity (Smallest First)</mat-option>
+                        <mat-option value="temperature_desc">Temperature (Hottest First)</mat-option>
+                        <mat-option value="temperature_asc">Temperature (Coolest First)</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Temperature</mat-label>
+                    <mat-select [ngModel]="temperatureUnit" (ngModelChange)="setTemperatureUnit($event)">
+                        <mat-option value="celsius">Celsius</mat-option>
+                        <mat-option value="fahrenheit">Fahrenheit</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Time Format</mat-label>
+                    <mat-select [(ngModel)]="timeFormat">
+                        <mat-option value="24">24-hour (15:00)</mat-option>
+                        <mat-option value="12">12-hour (3:00 PM)</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Dashboard Columns</mat-label>
+                    <mat-select [(ngModel)]="dashboardColumns">
+                        <mat-option [value]="2">2 Columns</mat-option>
+                        <mat-option [value]="3">3 Columns</mat-option>
+                        <mat-option [value]="4">4 Columns</mat-option>
+                        <mat-option [value]="5">5 Columns</mat-option>
+                    </mat-select>
+                    <mat-hint>Maximum card columns on wide screens. Smaller widths still step down automatically.</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                    <mat-label>Dashboard Density</mat-label>
+                    <mat-select [(ngModel)]="dashboardDensity">
+                        <mat-option value="comfortable">Comfortable</mat-option>
+                        <mat-option value="compact">Compact</mat-option>
+                    </mat-select>
+                    <mat-hint>Compact reduces dashboard card spacing and padding.</mat-hint>
+                </mat-form-field>
+
+                @if (hasMultipleActiveHosts) {
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                        <mat-label>Hosts Per Page</mat-label>
+                        <mat-select [(ngModel)]="dashboardHostPageSize">
+                            <mat-option [value]="5">5 Hosts</mat-option>
+                            <mat-option [value]="10">10 Hosts</mat-option>
+                            <mat-option [value]="25">25 Hosts</mat-option>
+                            <mat-option [value]="50">50 Hosts</mat-option>
+                        </mat-select>
+                        <mat-hint>All SMART devices for each host stay together.</mat-hint>
+                    </mat-form-field>
+                }
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>File Size</mat-label>
+                    <mat-select [(ngModel)]="fileSizeSIUnits">
+                        <mat-option [value]="true">SI Units (GB)</mat-option>
+                        <mat-option [value]="false">Binary Units (GiB)</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Powered On Format</mat-label>
+                    <mat-select [(ngModel)]="poweredOnHoursUnit">
+                        <mat-option value="humanize">Humanize</mat-option>
+                        <mat-option value="device_hours">Device Hours</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Line stroke</mat-label>
+                    <mat-select [(ngModel)]="lineStroke">
+                        <mat-option value="smooth">Smooth</mat-option>
+                        <mat-option value="straight">Straight</mat-option>
+                        <mat-option value="stepline">Stepline</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+        }
+        @if (!section || section === 'Health and alerts') {
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Device Status - Thresholds</mat-label>
+                    <mat-select [(ngModel)]="statusThreshold">
+                        <mat-option [value]="1">Smart</mat-option>
+                        <mat-option [value]="2">Scrutiny</mat-option>
+                        <mat-option [value]="3">Both</mat-option>
+                    </mat-select>
+                    <mat-hint>Smart = manufacturer failures, Scrutiny = threshold failures, Both = either</mat-hint>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Notify - Level</mat-label>
+                    <mat-select [(ngModel)]="notifyLevel">
+                        <mat-option [value]="1">Warn</mat-option>
+                        <mat-option [value]="2">Fail</mat-option>
+                    </mat-select>
+                    <mat-hint>Warn = notify on warnings and failures, Fail = notify on failures only</mat-hint>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Notify - Filter Attributes</mat-label>
+                    <mat-select [(ngModel)]="statusFilterAttributes">
+                        <mat-option [value]="0">All</mat-option>
+                        <mat-option [value]="1">Critical</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Repeat Notifications</mat-label>
+                    <mat-select [(ngModel)]="repeatNotifications">
+                        <mat-option [value]="true">Always</mat-option>
+                        <mat-option [value]="false">Only when the value has changed</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Retrieve SCT Temperature History</mat-label>
+                    <mat-select [(ngModel)]="retrieveSCTTemperatureHistory">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Store Temperature History</mat-label>
+                    <mat-select [(ngModel)]="storeTemperatureHistory">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                    <mat-hint>Disabling stops new temperature history points. Existing history and current dashboard temperatures remain available.</mat-hint>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Consumer Drive Profiles</mat-label>
+                    <mat-select [(ngModel)]="consumerDriveProfilesEnabled">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
                     <mat-hint>
-                        Comma-separated profile families that should never be applied. Matching drives fall back to generic ATA rules. Leave empty to allow all vetted profiles.
+                        Apply vetted ATA consumer drive model or family overrides to SMART status evaluation and replacement-risk scoring. Disable to use generic ATA rules only.
+                        <a
+                            href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-blue-500 underline hover:text-blue-700"
+                            >Learn more</a
+                        >
                     </mat-hint>
                 </mat-form-field>
             </div>
-        }
 
-        <!-- Collector Error Notifications -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Notify on Collector smartctl Errors</mat-label>
-                <mat-select [(ngModel)]="notifyOnCollectorError">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>Alert when smartctl encounters errors during device scan or data collection</mat-hint>
-            </mat-form-field>
-        </div>
-
-        <!-- Missed Collector Ping Notifications -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Notify on Missed Collector Ping</mat-label>
-                <mat-select [(ngModel)]="notifyOnMissedPing">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>Alert when a collector stops sending data</mat-hint>
-            </mat-form-field>
-        </div>
-
-        @if (notifyOnMissedPing) {
-            <div class="flex flex-col mt-5 gt-md:flex-row">
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Missed Ping Timeout (minutes)</mat-label>
-                    <input matInput type="number" [(ngModel)]="missedPingTimeoutMinutes" min="1" />
-                    <mat-hint>Minutes before alerting (default: 60)</mat-hint>
-                </mat-form-field>
-
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                    <mat-label>Check Interval (minutes)</mat-label>
-                    <input matInput type="number" [(ngModel)]="missedPingCheckIntervalMins" min="1" />
-                    <mat-hint>How often to check (default: 5)</mat-hint>
-                </mat-form-field>
-            </div>
-        }
-        @if (notifyOnMissedPing) {
-            <div class="flex flex-col mt-5 gt-md:flex-row">
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Repeat Notification Cooldown (minutes)</mat-label>
-                    <input matInput type="number" [(ngModel)]="missedPingCooldownMinutes" min="0" />
-                    <mat-hint>Minimum time between repeat notifications per device (0 = use timeout)</mat-hint>
-                </mat-form-field>
-            </div>
-        }
-
-        <!-- Temperature Notifications -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Temperature Notifications</mat-label>
-                <mat-select [(ngModel)]="notifyOnTemperature">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>Alert once when a drive stays hot</mat-hint>
-            </mat-form-field>
-        </div>
-        @if (notifyOnTemperature) {
-            <div class="flex flex-col mt-5 gt-md:flex-row">
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Temperature Threshold ({{ temperatureUnit === 'fahrenheit' ? '°F' : '°C' }})</mat-label>
-                    <input
-                        matInput
-                        type="number"
-                        [(ngModel)]="temperatureThresholdDisplay"
-                        (blur)="normalizeTemperatureThreshold()"
-                        [min]="temperatureThresholdMin"
-                        [max]="temperatureThresholdMax"
-                        step="any"
-                        required
-                    />
-                    <mat-hint>Stored to the nearest whole degree Celsius</mat-hint>
-                </mat-form-field>
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                    <mat-label>Sustained Duration (minutes)</mat-label>
-                    <input matInput type="number" [(ngModel)]="temperatureDurationMinutes" min="0" [max]="maxTemperatureDurationMinutes" step="1" required />
-                    <mat-hint>0 = notify on the first reading at or above the threshold</mat-hint>
-                </mat-form-field>
-            </div>
-            @if (temperatureSettingsInvalid) {
-                <p role="alert" class="mt-5">
-                    Enter a threshold between {{ temperatureThresholdMin }} and {{ temperatureThresholdMax }} and a whole-minute duration between 0 and
-                    {{ maxTemperatureDurationMinutes }}.
-                </p>
-            }
-        }
-
-        <!-- Filesystem Usage Notifications -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Filesystem Usage Threshold (%)</mat-label>
-                <input matInput type="number" [(ngModel)]="filesystemUsageThresholdPercent" min="0" max="100" step="1" required />
-                <mat-hint>Alert when a Btrfs filesystem or ZFS pool reaches this usage; 0 disables</mat-hint>
-            </mat-form-field>
-        </div>
-        @if (filesystemUsageThresholdInvalid) {
-            <p role="alert" class="mt-5">Enter a whole number between 0 and 100.</p>
-        }
-
-        <!-- Notification Rate Limiting -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Notification Rate Limit (per hour)</mat-label>
-                <input matInput type="number" [(ngModel)]="notificationRateLimit" min="0" />
-                <mat-hint>Maximum notifications per hour across all types (0 = unlimited)</mat-hint>
-            </mat-form-field>
-        </div>
-
-        <!-- Quiet Hours -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Quiet Hours Start</mat-label>
-                <input matInput type="time" [(ngModel)]="notificationQuietStart" />
-                <mat-hint>Stop sending notifications at this time (leave empty to disable)</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                <mat-label>Quiet Hours End</mat-label>
-                <input matInput type="time" [(ngModel)]="notificationQuietEnd" />
-                <mat-hint>Resume and send queued digest at this time</mat-hint>
-            </mat-form-field>
-        </div>
-
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Heartbeat Notifications</mat-label>
-                <mat-select [(ngModel)]="heartbeatEnabled">
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>Periodic "all drives healthy" notification</mat-hint>
-            </mat-form-field>
-        </div>
-
-        @if (heartbeatEnabled) {
-            <div class="flex flex-col mt-5 gt-md:flex-row">
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Heartbeat Interval (hours)</mat-label>
-                    <input matInput type="number" [(ngModel)]="heartbeatIntervalHours" min="1" />
-                    <mat-hint>Hours between heartbeat notifications (default: 24)</mat-hint>
-                </mat-form-field>
-            </div>
-        }
-
-        <!-- Uptime Kuma Push Monitor -->
-        <div class="flex flex-col mt-5 gt-md:flex-row">
-            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                <mat-label>Uptime Kuma Push Monitor</mat-label>
-                <mat-select
-                    [ngModel]="uptimeKumaConfig?.enabled ?? uptimeKumaEnabled"
-                    (ngModelChange)="uptimeKumaEnabled = $event"
-                    [disabled]="(uptimeKumaConfig?.enabled ?? null) !== null"
-                >
-                    <mat-option [value]="true">Enabled</mat-option>
-                    <mat-option [value]="false">Disabled</mat-option>
-                </mat-select>
-                <mat-hint>{{ (uptimeKumaConfig?.enabled ?? null) !== null ? 'Set by the Scrutiny configuration' : 'Push health status to Uptime Kuma' }}</mat-hint>
-            </mat-form-field>
-        </div>
-
-        @if (uptimeKumaConfig?.enabled ?? uptimeKumaEnabled) {
-            <div>
+            @if (consumerDriveProfilesEnabled) {
                 <div class="flex flex-col mt-5 gt-md:flex-row">
                     <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                        <mat-label>Push URL</mat-label>
-                        @if (uptimeKumaConfig?.push_url_set) {
-                            <input matInput value="Set by the Scrutiny configuration" disabled />
-                        } @else {
-                            <input matInput [(ngModel)]="uptimeKumaPushURL" placeholder="https://kuma.example.com/api/push/YOUR_TOKEN" />
-                        }
-                        <mat-hint>Uptime Kuma Push Monitor URL (can also be set in scrutiny.yaml)</mat-hint>
+                        <mat-label>Consumer Drive Profile Denylist</mat-label>
+                        <input matInput [(ngModel)]="consumerDriveProfilesDenylist" placeholder="e.g. Seagate Barracuda 7200.14 (AF), Crucial MX500" />
+                        <mat-hint>
+                            Comma-separated profile families that should never be applied. Matching drives fall back to generic ATA rules. Leave empty to allow all vetted profiles.
+                        </mat-hint>
                     </mat-form-field>
                 </div>
+            }
 
-                <div class="flex flex-col mt-5 gt-md:flex-row items-center">
-                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                        <mat-label>Push Interval (seconds)</mat-label>
-                        <input matInput type="number" [(ngModel)]="uptimeKumaIntervalSeconds" min="10" />
-                        <mat-hint>Seconds between health pushes (default: 60)</mat-hint>
-                    </mat-form-field>
-
-                    <button mat-stroked-button class="ml-3" (click)="testUptimeKuma()" [disabled]="uptimeKumaTestLoading || !(uptimeKumaConfig?.push_url_set || uptimeKumaPushURL)">
-                        @if (!uptimeKumaTestLoading) {
-                            <mat-icon>send</mat-icon>
-                        }
-                        @if (uptimeKumaTestLoading) {
-                            <mat-icon>hourglass_empty</mat-icon>
-                        }
-                        <span class="ml-1">Test Push</span>
-                    </button>
-                </div>
-
-                @if (uptimeKumaTestResult === 'success') {
-                    <div class="mt-2 text-green-600 text-sm">Test push sent successfully.</div>
-                }
-                @if (uptimeKumaTestResult === 'error') {
-                    <div class="mt-2 text-red-600 text-sm">Test push failed. Check the push URL and try again.</div>
-                }
+            <!-- Collector Error Notifications -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Notify on Collector smartctl Errors</mat-label>
+                    <mat-select [(ngModel)]="notifyOnCollectorError">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                    <mat-hint>Alert when smartctl encounters errors during device scan or data collection</mat-hint>
+                </mat-form-field>
             </div>
-        }
 
-        <!-- Scheduled Reports Section -->
-        <mat-expansion-panel class="mt-5">
-            <mat-expansion-panel-header>
-                <mat-panel-title>Scheduled Reports</mat-panel-title>
-                <mat-panel-description> Configure automated health report delivery </mat-panel-description>
-            </mat-expansion-panel-header>
+            <!-- Missed Collector Ping Notifications -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Notify on Missed Collector Ping</mat-label>
+                    <mat-select [(ngModel)]="notifyOnMissedPing">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                    <mat-hint>Alert when a collector stops sending data</mat-hint>
+                </mat-form-field>
+            </div>
 
-            <div class="flex flex-col p-4">
-                <div class="flex flex-col gt-md:flex-row">
+            @if (notifyOnMissedPing) {
+                <div class="flex flex-col mt-5 gt-md:flex-row">
                     <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                        <mat-label>Scheduled Reports</mat-label>
-                        <mat-select [(ngModel)]="reportEnabled">
-                            <mat-option [value]="true">Enabled</mat-option>
-                            <mat-option [value]="false">Disabled</mat-option>
-                        </mat-select>
-                        <mat-hint>Master toggle for all scheduled reports</mat-hint>
+                        <mat-label>Missed Ping Timeout (minutes)</mat-label>
+                        <input matInput type="number" [(ngModel)]="missedPingTimeoutMinutes" min="1" />
+                        <mat-hint>Minutes before alerting (default: 60)</mat-hint>
+                    </mat-form-field>
+
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                        <mat-label>Check Interval (minutes)</mat-label>
+                        <input matInput type="number" [(ngModel)]="missedPingCheckIntervalMins" min="1" />
+                        <mat-hint>How often to check (default: 5)</mat-hint>
                     </mat-form-field>
                 </div>
+            }
+            @if (notifyOnMissedPing) {
+                <div class="flex flex-col mt-5 gt-md:flex-row">
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>Repeat Notification Cooldown (minutes)</mat-label>
+                        <input matInput type="number" [(ngModel)]="missedPingCooldownMinutes" min="0" />
+                        <mat-hint>Minimum time between repeat notifications per device (0 = use timeout)</mat-hint>
+                    </mat-form-field>
+                </div>
+            }
 
-                @if (reportEnabled) {
-                    <div>
-                        <div class="flex flex-col mt-5 gt-md:flex-row">
-                            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                                <mat-label>Daily Report</mat-label>
-                                <mat-select [(ngModel)]="reportDailyEnabled">
-                                    <mat-option [value]="true">Enabled</mat-option>
-                                    <mat-option [value]="false">Disabled</mat-option>
-                                </mat-select>
-                            </mat-form-field>
+            <!-- Temperature Notifications -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Temperature Notifications</mat-label>
+                    <mat-select [(ngModel)]="notifyOnTemperature">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                    <mat-hint>Alert once when a drive stays hot</mat-hint>
+                </mat-form-field>
+            </div>
+            @if (notifyOnTemperature) {
+                <div class="flex flex-col mt-5 gt-md:flex-row">
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>Temperature Threshold ({{ temperatureUnit === 'fahrenheit' ? '°F' : '°C' }})</mat-label>
+                        <input
+                            matInput
+                            type="number"
+                            [(ngModel)]="temperatureThresholdDisplay"
+                            (blur)="normalizeTemperatureThreshold()"
+                            [min]="temperatureThresholdMin"
+                            [max]="temperatureThresholdMax"
+                            step="any"
+                            required
+                        />
+                        <mat-hint>Stored to the nearest whole degree Celsius</mat-hint>
+                    </mat-form-field>
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                        <mat-label>Sustained Duration (minutes)</mat-label>
+                        <input matInput type="number" [(ngModel)]="temperatureDurationMinutes" min="0" [max]="maxTemperatureDurationMinutes" step="1" required />
+                        <mat-hint>0 = notify on the first reading at or above the threshold</mat-hint>
+                    </mat-form-field>
+                </div>
+                @if (temperatureSettingsInvalid) {
+                    <p role="alert" class="mt-5">
+                        Enter a threshold between {{ temperatureThresholdMin }} and {{ temperatureThresholdMax }} and a whole-minute duration between 0 and
+                        {{ maxTemperatureDurationMinutes }}.
+                    </p>
+                }
+            }
 
-                            @if (reportDailyEnabled) {
-                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                                    <mat-label>Daily Report Time</mat-label>
-                                    <input matInput type="time" [(ngModel)]="reportDailyTime" />
-                                    <mat-hint>Time of day to send (24h format)</mat-hint>
-                                </mat-form-field>
+            <!-- Filesystem Usage Notifications -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Filesystem Usage Threshold (%)</mat-label>
+                    <input matInput type="number" [(ngModel)]="filesystemUsageThresholdPercent" min="0" max="100" step="1" required />
+                    <mat-hint>Alert when a Btrfs filesystem or ZFS pool reaches this usage; 0 disables</mat-hint>
+                </mat-form-field>
+            </div>
+            @if (filesystemUsageThresholdInvalid) {
+                <p role="alert" class="mt-5">Enter a whole number between 0 and 100.</p>
+            }
+
+            <!-- Notification Rate Limiting -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Notification Rate Limit (per hour)</mat-label>
+                    <input matInput type="number" [(ngModel)]="notificationRateLimit" min="0" />
+                    <mat-hint>Maximum notifications per hour across all types (0 = unlimited)</mat-hint>
+                </mat-form-field>
+            </div>
+
+            <!-- Quiet Hours -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Quiet Hours Start</mat-label>
+                    <input matInput type="time" [(ngModel)]="notificationQuietStart" />
+                    <mat-hint>Stop sending notifications at this time (leave empty to disable)</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                    <mat-label>Quiet Hours End</mat-label>
+                    <input matInput type="time" [(ngModel)]="notificationQuietEnd" />
+                    <mat-hint>Resume and send queued digest at this time</mat-hint>
+                </mat-form-field>
+            </div>
+
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Heartbeat Notifications</mat-label>
+                    <mat-select [(ngModel)]="heartbeatEnabled">
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                    <mat-hint>Periodic "all drives healthy" notification</mat-hint>
+                </mat-form-field>
+            </div>
+
+            @if (heartbeatEnabled) {
+                <div class="flex flex-col mt-5 gt-md:flex-row">
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>Heartbeat Interval (hours)</mat-label>
+                        <input matInput type="number" [(ngModel)]="heartbeatIntervalHours" min="1" />
+                        <mat-hint>Hours between heartbeat notifications (default: 24)</mat-hint>
+                    </mat-form-field>
+                </div>
+            }
+
+            <!-- Uptime Kuma Push Monitor -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Uptime Kuma Push Monitor</mat-label>
+                    <mat-select
+                        [ngModel]="uptimeKumaConfig?.enabled ?? uptimeKumaEnabled"
+                        (ngModelChange)="uptimeKumaEnabled = $event"
+                        [disabled]="(uptimeKumaConfig?.enabled ?? null) !== null"
+                    >
+                        <mat-option [value]="true">Enabled</mat-option>
+                        <mat-option [value]="false">Disabled</mat-option>
+                    </mat-select>
+                    <mat-hint>{{ (uptimeKumaConfig?.enabled ?? null) !== null ? 'Set by the Scrutiny configuration' : 'Push health status to Uptime Kuma' }}</mat-hint>
+                </mat-form-field>
+            </div>
+
+            @if (uptimeKumaConfig?.enabled ?? uptimeKumaEnabled) {
+                <div>
+                    <div class="flex flex-col mt-5 gt-md:flex-row">
+                        <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                            <mat-label>Push URL</mat-label>
+                            @if (uptimeKumaConfig?.push_url_set) {
+                                <input matInput value="Set by the Scrutiny configuration" disabled />
+                            } @else {
+                                <input matInput [(ngModel)]="uptimeKumaPushURL" placeholder="https://kuma.example.com/api/push/YOUR_TOKEN" />
                             }
-                        </div>
+                            <mat-hint>Uptime Kuma Push Monitor URL (can also be set in scrutiny.yaml)</mat-hint>
+                        </mat-form-field>
+                    </div>
 
-                        <div class="flex flex-col mt-5 gt-md:flex-row">
-                            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                                <mat-label>Weekly Report</mat-label>
-                                <mat-select [(ngModel)]="reportWeeklyEnabled">
-                                    <mat-option [value]="true">Enabled</mat-option>
-                                    <mat-option [value]="false">Disabled</mat-option>
+                    <div class="flex flex-col mt-5 gt-md:flex-row items-center">
+                        <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                            <mat-label>Push Interval (seconds)</mat-label>
+                            <input matInput type="number" [(ngModel)]="uptimeKumaIntervalSeconds" min="10" />
+                            <mat-hint>Seconds between health pushes (default: 60)</mat-hint>
+                        </mat-form-field>
+
+                        <button
+                            mat-stroked-button
+                            class="ml-3"
+                            (click)="testUptimeKuma()"
+                            [disabled]="uptimeKumaTestLoading || !(uptimeKumaConfig?.push_url_set || uptimeKumaPushURL)"
+                        >
+                            @if (!uptimeKumaTestLoading) {
+                                <mat-icon>send</mat-icon>
+                            }
+                            @if (uptimeKumaTestLoading) {
+                                <mat-icon>hourglass_empty</mat-icon>
+                            }
+                            <span class="ml-1">Test Push</span>
+                        </button>
+                    </div>
+
+                    @if (uptimeKumaTestResult === 'success') {
+                        <div class="mt-2 text-green-600 text-sm">Test push sent successfully.</div>
+                    }
+                    @if (uptimeKumaTestResult === 'error') {
+                        <div class="mt-2 text-red-600 text-sm">Test push failed. Check the push URL and try again.</div>
+                    }
+                </div>
+            }
+
+            <!-- Scheduled Reports Section -->
+        }
+        @if (!section || section === 'Scheduled reports') {
+            <mat-expansion-panel [expanded]="!!section" class="mt-5">
+                <mat-expansion-panel-header>
+                    <mat-panel-title>Scheduled Reports</mat-panel-title>
+                    <mat-panel-description> Configure automated health report delivery </mat-panel-description>
+                </mat-expansion-panel-header>
+
+                <div class="flex flex-col p-4">
+                    <div class="flex flex-col gt-md:flex-row">
+                        <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                            <mat-label>Scheduled Reports</mat-label>
+                            <mat-select [(ngModel)]="reportEnabled">
+                                <mat-option [value]="true">Enabled</mat-option>
+                                <mat-option [value]="false">Disabled</mat-option>
+                            </mat-select>
+                            <mat-hint>Master toggle for all scheduled reports</mat-hint>
+                        </mat-form-field>
+                    </div>
+
+                    @if (reportEnabled) {
+                        <div>
+                            <div class="flex flex-col mt-5 gt-md:flex-row">
+                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                                    <mat-label>Daily Report</mat-label>
+                                    <mat-select [(ngModel)]="reportDailyEnabled">
+                                        <mat-option [value]="true">Enabled</mat-option>
+                                        <mat-option [value]="false">Disabled</mat-option>
+                                    </mat-select>
+                                </mat-form-field>
+
+                                @if (reportDailyEnabled) {
+                                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                                        <mat-label>Daily Report Time</mat-label>
+                                        <input matInput type="time" [(ngModel)]="reportDailyTime" />
+                                        <mat-hint>Time of day to send (24h format)</mat-hint>
+                                    </mat-form-field>
+                                }
+                            </div>
+
+                            <div class="flex flex-col mt-5 gt-md:flex-row">
+                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                                    <mat-label>Weekly Report</mat-label>
+                                    <mat-select [(ngModel)]="reportWeeklyEnabled">
+                                        <mat-option [value]="true">Enabled</mat-option>
+                                        <mat-option [value]="false">Disabled</mat-option>
+                                    </mat-select>
+                                </mat-form-field>
+
+                                @if (reportWeeklyEnabled) {
+                                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                                        <mat-label>Day of Week</mat-label>
+                                        <mat-select [(ngModel)]="reportWeeklyDay">
+                                            <mat-option [value]="0">Sunday</mat-option>
+                                            <mat-option [value]="1">Monday</mat-option>
+                                            <mat-option [value]="2">Tuesday</mat-option>
+                                            <mat-option [value]="3">Wednesday</mat-option>
+                                            <mat-option [value]="4">Thursday</mat-option>
+                                            <mat-option [value]="5">Friday</mat-option>
+                                            <mat-option [value]="6">Saturday</mat-option>
+                                        </mat-select>
+                                    </mat-form-field>
+                                }
+                                @if (reportWeeklyEnabled) {
+                                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                                        <mat-label>Weekly Report Time</mat-label>
+                                        <input matInput type="time" [(ngModel)]="reportWeeklyTime" />
+                                    </mat-form-field>
+                                }
+                            </div>
+
+                            <div class="flex flex-col mt-5 gt-md:flex-row">
+                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                                    <mat-label>Monthly Report</mat-label>
+                                    <mat-select [(ngModel)]="reportMonthlyEnabled">
+                                        <mat-option [value]="true">Enabled</mat-option>
+                                        <mat-option [value]="false">Disabled</mat-option>
+                                    </mat-select>
+                                </mat-form-field>
+
+                                @if (reportMonthlyEnabled) {
+                                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                                        <mat-label>Day of Month</mat-label>
+                                        <input matInput type="number" [(ngModel)]="reportMonthlyDay" min="1" max="28" />
+                                        <mat-hint>1-28</mat-hint>
+                                    </mat-form-field>
+                                }
+                                @if (reportMonthlyEnabled) {
+                                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
+                                        <mat-label>Monthly Report Time</mat-label>
+                                        <input matInput type="time" [(ngModel)]="reportMonthlyTime" />
+                                    </mat-form-field>
+                                }
+                            </div>
+
+                            <div class="flex flex-col mt-5 gt-md:flex-row">
+                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                                    <mat-label>PDF Generation</mat-label>
+                                    <mat-select [(ngModel)]="reportPDFEnabled">
+                                        <mat-option [value]="true">Enabled</mat-option>
+                                        <mat-option [value]="false">Disabled</mat-option>
+                                    </mat-select>
+                                    <mat-hint>Save PDF reports to disk</mat-hint>
+                                </mat-form-field>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </mat-expansion-panel>
+
+            <!-- SMART Attribute Overrides Section -->
+        }
+        @if (!section || section === 'SMART overrides') {
+            <mat-expansion-panel [expanded]="!!section" class="mt-5">
+                <mat-expansion-panel-header>
+                    <mat-panel-title>SMART Attribute Overrides</mat-panel-title>
+                    <mat-panel-description> Configure ignored attributes and custom thresholds </mat-panel-description>
+                </mat-expansion-panel-header>
+
+                <div class="flex flex-col p-4">
+                    <!-- Existing overrides table -->
+                    @if (overrides.length > 0) {
+                        <table mat-table [dataSource]="overrides" class="w-full scrutiny-dark-table">
+                            <ng-container matColumnDef="protocol">
+                                <th mat-header-cell *matHeaderCellDef>Protocol</th>
+                                <td mat-cell *matCellDef="let override">{{ override.protocol }}</td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="attribute_id">
+                                <th mat-header-cell *matHeaderCellDef>Attribute ID</th>
+                                <td mat-cell *matCellDef="let override">{{ override.attribute_id }}</td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="device">
+                                <th mat-header-cell *matHeaderCellDef>Device</th>
+                                <td mat-cell *matCellDef="let override">{{ overrideDeviceLabel(override) }}</td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="action">
+                                <th mat-header-cell *matHeaderCellDef>Action</th>
+                                <td mat-cell *matCellDef="let override">{{ getActionLabel(override.action) }}</td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="source">
+                                <th mat-header-cell *matHeaderCellDef>Source</th>
+                                <td mat-cell *matCellDef="let override">
+                                    <span class="px-2 py-1 text-xs rounded" [class.bg-blue-100]="override.source === 'ui'" [class.bg-gray-100]="override.source === 'config'">
+                                        {{ override.source }}
+                                    </span>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="actions">
+                                <th mat-header-cell *matHeaderCellDef></th>
+                                <td mat-cell *matCellDef="let override">
+                                    <button
+                                        mat-icon-button
+                                        (click)="removeOverride(override)"
+                                        [disabled]="override.source === 'config'"
+                                        matTooltip="Config file overrides cannot be deleted from UI"
+                                    >
+                                        <mat-icon>delete</mat-icon>
+                                    </button>
+                                </td>
+                            </ng-container>
+
+                            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                            <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+                        </table>
+                    }
+                    @if (overrides.length === 0) {
+                        <p class="text-gray-500 italic my-4">No attribute overrides configured</p>
+                    }
+
+                    <!-- Add new override form -->
+                    <div class="mt-4 p-4 border rounded">
+                        <h4 class="mb-4 font-medium">Add New Override</h4>
+
+                        <div class="flex flex-wrap gap-4">
+                            <mat-form-field class="field-sm">
+                                <mat-label>Protocol</mat-label>
+                                <mat-select [(ngModel)]="newOverride.protocol">
+                                    @for (p of protocols; track p) {
+                                        <mat-option [value]="p">{{ p }}</mat-option>
+                                    }
                                 </mat-select>
                             </mat-form-field>
 
-                            @if (reportWeeklyEnabled) {
-                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                                    <mat-label>Day of Week</mat-label>
-                                    <mat-select [(ngModel)]="reportWeeklyDay">
-                                        <mat-option [value]="0">Sunday</mat-option>
-                                        <mat-option [value]="1">Monday</mat-option>
-                                        <mat-option [value]="2">Tuesday</mat-option>
-                                        <mat-option [value]="3">Wednesday</mat-option>
-                                        <mat-option [value]="4">Thursday</mat-option>
-                                        <mat-option [value]="5">Friday</mat-option>
-                                        <mat-option [value]="6">Saturday</mat-option>
+                            <mat-form-field class="field-md">
+                                <mat-label>Attribute ID</mat-label>
+                                <input matInput [(ngModel)]="newOverride.attribute_id" placeholder="e.g., 5, media_errors" />
+                            </mat-form-field>
+
+                            <mat-form-field class="field-sm">
+                                <mat-label>Action</mat-label>
+                                <mat-select [(ngModel)]="newOverride.action">
+                                    @for (a of actions; track a.value) {
+                                        <mat-option [value]="a.value">{{ a.label }}</mat-option>
+                                    }
+                                </mat-select>
+                            </mat-form-field>
+
+                            @if (newOverride.action === 'force_status') {
+                                <mat-form-field class="field-sm">
+                                    <mat-label>Status</mat-label>
+                                    <mat-select [(ngModel)]="newOverride.status">
+                                        @for (s of statuses; track s) {
+                                            <mat-option [value]="s">{{ s }}</mat-option>
+                                        }
                                     </mat-select>
                                 </mat-form-field>
                             }
-                            @if (reportWeeklyEnabled) {
-                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                                    <mat-label>Weekly Report Time</mat-label>
-                                    <input matInput type="time" [(ngModel)]="reportWeeklyTime" />
+                            @if (newOverride.action === '') {
+                                <mat-form-field class="field-xs">
+                                    <mat-label>Warn Above</mat-label>
+                                    <input matInput type="number" [(ngModel)]="newOverride.warn_above" />
                                 </mat-form-field>
                             }
-                        </div>
-
-                        <div class="flex flex-col mt-5 gt-md:flex-row">
-                            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                                <mat-label>Monthly Report</mat-label>
-                                <mat-select [(ngModel)]="reportMonthlyEnabled">
-                                    <mat-option [value]="true">Enabled</mat-option>
-                                    <mat-option [value]="false">Disabled</mat-option>
-                                </mat-select>
-                            </mat-form-field>
-
-                            @if (reportMonthlyEnabled) {
-                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                                    <mat-label>Day of Month</mat-label>
-                                    <input matInput type="number" [(ngModel)]="reportMonthlyDay" min="1" max="28" />
-                                    <mat-hint>1-28</mat-hint>
+                            @if (newOverride.action === '') {
+                                <mat-form-field class="field-xs">
+                                    <mat-label>Fail Above</mat-label>
+                                    <input matInput type="number" [(ngModel)]="newOverride.fail_above" />
                                 </mat-form-field>
                             }
-                            @if (reportMonthlyEnabled) {
-                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                                    <mat-label>Monthly Report Time</mat-label>
-                                    <input matInput type="time" [(ngModel)]="reportMonthlyTime" />
-                                </mat-form-field>
-                            }
-                        </div>
 
-                        <div class="flex flex-col mt-5 gt-md:flex-row">
-                            <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                                <mat-label>PDF Generation</mat-label>
-                                <mat-select [(ngModel)]="reportPDFEnabled">
-                                    <mat-option [value]="true">Enabled</mat-option>
-                                    <mat-option [value]="false">Disabled</mat-option>
-                                </mat-select>
-                                <mat-hint>Save PDF reports to disk</mat-hint>
-                            </mat-form-field>
-
-                            @if (reportPDFEnabled) {
-                                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pl-3">
-                                    <mat-label>PDF Save Directory</mat-label>
-                                    <input matInput [(ngModel)]="reportPDFPath" />
-                                    <mat-hint>Directory to save PDF reports</mat-hint>
-                                </mat-form-field>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
-        </mat-expansion-panel>
-
-        <!-- SMART Attribute Overrides Section -->
-        <mat-expansion-panel class="mt-5">
-            <mat-expansion-panel-header>
-                <mat-panel-title>SMART Attribute Overrides</mat-panel-title>
-                <mat-panel-description> Configure ignored attributes and custom thresholds </mat-panel-description>
-            </mat-expansion-panel-header>
-
-            <div class="flex flex-col p-4">
-                <!-- Existing overrides table -->
-                @if (overrides.length > 0) {
-                    <table mat-table [dataSource]="overrides" class="w-full scrutiny-dark-table">
-                        <ng-container matColumnDef="protocol">
-                            <th mat-header-cell *matHeaderCellDef>Protocol</th>
-                            <td mat-cell *matCellDef="let override">{{ override.protocol }}</td>
-                        </ng-container>
-
-                        <ng-container matColumnDef="attribute_id">
-                            <th mat-header-cell *matHeaderCellDef>Attribute ID</th>
-                            <td mat-cell *matCellDef="let override">{{ override.attribute_id }}</td>
-                        </ng-container>
-
-                        <ng-container matColumnDef="device">
-                            <th mat-header-cell *matHeaderCellDef>Device</th>
-                            <td mat-cell *matCellDef="let override">{{ overrideDeviceLabel(override) }}</td>
-                        </ng-container>
-
-                        <ng-container matColumnDef="action">
-                            <th mat-header-cell *matHeaderCellDef>Action</th>
-                            <td mat-cell *matCellDef="let override">{{ getActionLabel(override.action) }}</td>
-                        </ng-container>
-
-                        <ng-container matColumnDef="source">
-                            <th mat-header-cell *matHeaderCellDef>Source</th>
-                            <td mat-cell *matCellDef="let override">
-                                <span class="px-2 py-1 text-xs rounded" [class.bg-blue-100]="override.source === 'ui'" [class.bg-gray-100]="override.source === 'config'">
-                                    {{ override.source }}
-                                </span>
-                            </td>
-                        </ng-container>
-
-                        <ng-container matColumnDef="actions">
-                            <th mat-header-cell *matHeaderCellDef></th>
-                            <td mat-cell *matCellDef="let override">
-                                <button
-                                    mat-icon-button
-                                    (click)="removeOverride(override)"
-                                    [disabled]="override.source === 'config'"
-                                    matTooltip="Config file overrides cannot be deleted from UI"
-                                >
-                                    <mat-icon>delete</mat-icon>
-                                </button>
-                            </td>
-                        </ng-container>
-
-                        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-                        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-                    </table>
-                }
-                @if (overrides.length === 0) {
-                    <p class="text-gray-500 italic my-4">No attribute overrides configured</p>
-                }
-
-                <!-- Add new override form -->
-                <div class="mt-4 p-4 border rounded">
-                    <h4 class="mb-4 font-medium">Add New Override</h4>
-
-                    <div class="flex flex-wrap gap-4">
-                        <mat-form-field class="field-sm">
-                            <mat-label>Protocol</mat-label>
-                            <mat-select [(ngModel)]="newOverride.protocol">
-                                @for (p of protocols; track p) {
-                                    <mat-option [value]="p">{{ p }}</mat-option>
-                                }
-                            </mat-select>
-                        </mat-form-field>
-
-                        <mat-form-field class="field-md">
-                            <mat-label>Attribute ID</mat-label>
-                            <input matInput [(ngModel)]="newOverride.attribute_id" placeholder="e.g., 5, media_errors" />
-                        </mat-form-field>
-
-                        <mat-form-field class="field-sm">
-                            <mat-label>Action</mat-label>
-                            <mat-select [(ngModel)]="newOverride.action">
-                                @for (a of actions; track a.value) {
-                                    <mat-option [value]="a.value">{{ a.label }}</mat-option>
-                                }
-                            </mat-select>
-                        </mat-form-field>
-
-                        @if (newOverride.action === 'force_status') {
-                            <mat-form-field class="field-sm">
-                                <mat-label>Status</mat-label>
-                                <mat-select [(ngModel)]="newOverride.status">
-                                    @for (s of statuses; track s) {
-                                        <mat-option [value]="s">{{ s }}</mat-option>
+                            <mat-form-field class="field-lg">
+                                <mat-label>Device (optional)</mat-label>
+                                <mat-select [(ngModel)]="newOverride.device_id">
+                                    <mat-option value="">All devices</mat-option>
+                                    @for (device of overrideDevices; track device.device_id) {
+                                        <mat-option [value]="device.device_id"
+                                            >{{ device.model_name }} ({{ device.serial_number || device.device_name || device.device_id }})</mat-option
+                                        >
                                     }
                                 </mat-select>
+                                <mat-hint>Uses stable Scrutiny device identity.</mat-hint>
                             </mat-form-field>
-                        }
-                        @if (newOverride.action === '') {
-                            <mat-form-field class="field-xs">
-                                <mat-label>Warn Above</mat-label>
-                                <input matInput type="number" [(ngModel)]="newOverride.warn_above" />
-                            </mat-form-field>
-                        }
-                        @if (newOverride.action === '') {
-                            <mat-form-field class="field-xs">
-                                <mat-label>Fail Above</mat-label>
-                                <input matInput type="number" [(ngModel)]="newOverride.fail_above" />
-                            </mat-form-field>
-                        }
+                        </div>
 
-                        <mat-form-field class="field-lg">
-                            <mat-label>Device (optional)</mat-label>
-                            <mat-select [(ngModel)]="newOverride.device_id">
-                                <mat-option value="">All devices</mat-option>
-                                @for (device of overrideDevices; track device.device_id) {
-                                    <mat-option [value]="device.device_id"
-                                        >{{ device.model_name }} ({{ device.serial_number || device.device_name || device.device_id }})</mat-option
-                                    >
-                                }
-                            </mat-select>
-                            <mat-hint>Uses stable Scrutiny device identity.</mat-hint>
-                        </mat-form-field>
+                        @if (overrideError) {
+                            <p class="text-red-600 mt-2" role="alert" aria-live="assertive">{{ overrideError }}</p>
+                        }
+                        <p id="override-form-hint" class="text-gray-500 mt-2">
+                            Choose a protocol and attribute ID. Custom thresholds need at least one value. Acknowledge needs a device: it pins the pass to that device's current
+                            value and fails again if the value changes.
+                        </p>
+
+                        <button
+                            mat-raised-button
+                            color="primary"
+                            class="mt-4"
+                            (click)="addOverride()"
+                            aria-describedby="override-form-hint"
+                            [disabled]="
+                                !newOverride.protocol ||
+                                !newOverride.attribute_id ||
+                                (newOverride.action === '' &&
+                                    (newOverride.warn_above === null || newOverride.warn_above === undefined) &&
+                                    (newOverride.fail_above === null || newOverride.fail_above === undefined)) ||
+                                (newOverride.action === 'force_status' && !newOverride.status) ||
+                                (newOverride.action === 'acknowledge' && !newOverride.device_id)
+                            "
+                        >
+                            Add Override
+                        </button>
                     </div>
-
-                    @if (overrideError) {
-                        <p class="text-red-600 mt-2" role="alert" aria-live="assertive">{{ overrideError }}</p>
-                    }
-                    <p id="override-form-hint" class="text-gray-500 mt-2">
-                        Choose a protocol and attribute ID. Custom thresholds need at least one value. Acknowledge needs a device: it pins the pass to that device's current value
-                        and fails again if the value changes.
-                    </p>
-
-                    <button
-                        mat-raised-button
-                        color="primary"
-                        class="mt-4"
-                        (click)="addOverride()"
-                        aria-describedby="override-form-hint"
-                        [disabled]="
-                            !newOverride.protocol ||
-                            !newOverride.attribute_id ||
-                            (newOverride.action === '' &&
-                                (newOverride.warn_above === null || newOverride.warn_above === undefined) &&
-                                (newOverride.fail_above === null || newOverride.fail_above === undefined)) ||
-                            (newOverride.action === 'force_status' && !newOverride.status) ||
-                            (newOverride.action === 'acknowledge' && !newOverride.device_id)
-                        "
-                    >
-                        Add Override
-                    </button>
                 </div>
-            </div>
-        </mat-expansion-panel>
+            </mat-expansion-panel>
 
-        <!-- Notification Channels -->
-        <mat-expansion-panel class="mt-5">
-            <mat-expansion-panel-header>
-                <mat-panel-title class="flex items-center gap-1">
-                    Notification Channels
-                    <app-help-link-icon
-                        href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/TROUBLESHOOTING_NOTIFICATIONS.md"
-                        tooltip="Notification channel documentation"
-                    ></app-help-link-icon>
-                </mat-panel-title>
-                <mat-panel-description> Configure where notifications are sent </mat-panel-description>
-            </mat-expansion-panel-header>
+            <!-- Notification Channels -->
+        }
+        @if (!section || section === 'Notification channels') {
+            <mat-expansion-panel [expanded]="!!section" class="mt-5">
+                <mat-expansion-panel-header>
+                    <mat-panel-title class="flex items-center gap-1">
+                        Notification Channels
+                        <app-help-link-icon
+                            href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/TROUBLESHOOTING_NOTIFICATIONS.md"
+                            tooltip="Notification channel documentation"
+                        ></app-help-link-icon>
+                    </mat-panel-title>
+                    <mat-panel-description>
+                        @if (hasSkippedTargets) {
+                            <strong role="status">Some notification channels are inactive</strong>
+                        } @else {
+                            Configure where notifications are sent
+                        }
+                    </mat-panel-description>
+                </mat-expansion-panel-header>
 
-            <div class="flex flex-col p-4">
-                <!-- URL list table -->
-                @if (notifyUrls.length > 0) {
-                    <table mat-table [dataSource]="notifyUrls" class="w-full scrutiny-dark-table">
-                        <ng-container matColumnDef="label">
-                            <th mat-header-cell *matHeaderCellDef>Label</th>
-                            <td mat-cell *matCellDef="let entry">
-                                {{ entry.label || '(no label)' }}
-                            </td>
-                        </ng-container>
+                <div class="flex flex-col p-4">
+                    <!-- URL list table -->
+                    <div class="mt-2 text-red-600 text-sm" role="alert">{{ notifyUrlError }}</div>
 
-                        <ng-container matColumnDef="url">
-                            <th mat-header-cell *matHeaderCellDef>URL</th>
-                            <td mat-cell *matCellDef="let entry">
-                                <code class="text-xs break-all">{{ entry.url }}</code>
-                            </td>
-                        </ng-container>
+                    @if (notifyUrls.length > 0) {
+                        <table mat-table [dataSource]="notifyUrls" class="w-full scrutiny-dark-table">
+                            <ng-container matColumnDef="label">
+                                <th mat-header-cell *matHeaderCellDef>Label</th>
+                                <td mat-cell *matCellDef="let entry">
+                                    {{ entry.label || '(no label)' }}
+                                </td>
+                            </ng-container>
 
-                        <ng-container matColumnDef="source">
-                            <th mat-header-cell *matHeaderCellDef>Source</th>
-                            <td mat-cell *matCellDef="let entry">
-                                <span class="px-2 py-1 text-xs rounded" [class.bg-blue-100]="entry.source === 'ui'" [class.bg-gray-100]="entry.source !== 'ui'">
-                                    {{ entry.source }}
-                                </span>
-                            </td>
-                        </ng-container>
+                            <ng-container matColumnDef="url">
+                                <th mat-header-cell *matHeaderCellDef>URL</th>
+                                <td mat-cell *matCellDef="let entry">
+                                    <code class="text-xs break-all">{{ entry.url }}</code>
+                                    @if (entry.skipReason) {
+                                        <p class="mt-1"><strong>Delivery disabled.</strong> {{ entry.skipReason }}</p>
+                                    }
+                                </td>
+                            </ng-container>
 
-                        <ng-container matColumnDef="heartbeat">
-                            <th mat-header-cell *matHeaderCellDef>Heartbeat</th>
-                            <td mat-cell *matCellDef="let entry">
-                                <mat-slide-toggle [checked]="entry.heartbeatEnabled" [disabled]="entry.source !== 'ui'" (change)="toggleHeartbeat(entry)" color="primary">
+                            <ng-container matColumnDef="source">
+                                <th mat-header-cell *matHeaderCellDef>Source</th>
+                                <td mat-cell *matCellDef="let entry">
+                                    <span class="px-2 py-1 text-xs rounded" [class.bg-blue-100]="entry.source === 'ui'" [class.bg-gray-100]="entry.source !== 'ui'">
+                                        {{ entry.source }}
+                                    </span>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="heartbeat">
+                                <th mat-header-cell *matHeaderCellDef>Heartbeat</th>
+                                <td mat-cell *matCellDef="let entry">
+                                    <mat-slide-toggle
+                                        aria-label="Send heartbeats"
+                                        [checked]="!entry.skipReason && entry.heartbeatEnabled"
+                                        [disabled]="entry.source !== 'ui' || !!entry.skipReason"
+                                        (change)="toggleHeartbeat(entry)"
+                                        color="primary"
+                                    >
+                                    </mat-slide-toggle>
+                                </td>
+                            </ng-container>
+
+                            <ng-container matColumnDef="actions">
+                                <th mat-header-cell *matHeaderCellDef></th>
+                                <td mat-cell *matCellDef="let entry">
+                                    <button
+                                        mat-icon-button
+                                        (click)="testNotifyUrl(entry)"
+                                        aria-label="Send test notification"
+                                        [disabled]="entry.source !== 'ui' || !!entry.skipReason || testingUrlId === entry.id"
+                                        matTooltip="Send test notification"
+                                    >
+                                        @if (testingUrlId !== entry.id) {
+                                            <mat-icon>send</mat-icon>
+                                        }
+                                        @if (testingUrlId === entry.id) {
+                                            <mat-icon>hourglass_empty</mat-icon>
+                                        }
+                                    </button>
+                                    <button
+                                        mat-icon-button
+                                        aria-label="Remove notification channel"
+                                        (click)="deleteNotifyUrl(entry)"
+                                        [disabled]="entry.source !== 'ui'"
+                                        [matTooltip]="entry.source !== 'ui' ? 'Config/env URLs cannot be removed from UI' : 'Remove'"
+                                    >
+                                        <mat-icon>delete</mat-icon>
+                                    </button>
+                                </td>
+                            </ng-container>
+
+                            <tr mat-header-row *matHeaderRowDef="notifyUrlColumns"></tr>
+                            <tr mat-row *matRowDef="let row; columns: notifyUrlColumns"></tr>
+                        </table>
+                    }
+                    @if (notifyUrls.length === 0) {
+                        <p class="text-gray-500 italic my-4">No notification channels configured. Add one below, or configure notify.urls in scrutiny.yaml.</p>
+                    }
+
+                    <!-- Add URL button -->
+                    <button mat-stroked-button class="mt-4" (click)="showAddUrlForm = !showAddUrlForm">
+                        <mat-icon>add</mat-icon>
+                        <span class="ml-1">Add Notification Channel</span>
+                    </button>
+
+                    <!-- Add URL form -->
+                    @if (showAddUrlForm) {
+                        <div class="mt-4 p-4 border rounded">
+                            <h4 class="mb-4 font-medium">Add Notification Channel</h4>
+
+                            <mat-form-field class="w-full mb-2">
+                                <mat-label>Label (optional)</mat-label>
+                                <input matInput [(ngModel)]="newUrlLabel" placeholder="e.g. My Discord Server" />
+                            </mat-form-field>
+
+                            <mat-form-field class="w-full mb-2">
+                                <mat-label>Engine</mat-label>
+                                <mat-select [(ngModel)]="selectedEngine">
+                                    <mat-option value="shoutrrr">Shoutrrr</mat-option>
+                                    <mat-option value="apprise">Apprise</mat-option>
+                                </mat-select>
+                            </mat-form-field>
+
+                            <mat-form-field class="w-full mb-2">
+                                <mat-label>Service</mat-label>
+                                @if (selectedEngine === 'shoutrrr') {
+                                    <mat-select [(ngModel)]="selectedShoutrrrService">
+                                        <mat-option value="custom">Custom Shoutrrr URL</mat-option>
+                                        <mat-option value="smtp">SMTP Email</mat-option>
+                                        <mat-option value="discord">Discord</mat-option>
+                                        <mat-option value="slack">Slack</mat-option>
+                                        <mat-option value="telegram">Telegram</mat-option>
+                                    </mat-select>
+                                }
+                                @if (selectedEngine === 'apprise') {
+                                    <mat-select [(ngModel)]="selectedAppriseService">
+                                        <mat-option value="custom">Custom Apprise URL</mat-option>
+                                        <mat-option value="email">Email</mat-option>
+                                        <mat-option value="discord">Discord</mat-option>
+                                        <mat-option value="slack">Slack</mat-option>
+                                        <mat-option value="telegram">Telegram</mat-option>
+                                    </mat-select>
+                                }
+                            </mat-form-field>
+
+                            @if (selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'custom') {
+                                <div>
+                                    <mat-form-field class="w-full">
+                                        <mat-label>Shoutrrr URL</mat-label>
+                                        <input matInput [(ngModel)]="newUrlRaw" placeholder="e.g. discord://token@webhookid" />
+                                        <mat-hint>Full Shoutrrr-format URL. See shoutrrr docs for supported services.</mat-hint>
+                                    </mat-form-field>
+                                </div>
+                            }
+                            @if (selectedEngine === 'apprise' && selectedAppriseService === 'custom') {
+                                <div>
+                                    <mat-form-field class="w-full">
+                                        <mat-label>Apprise URL</mat-label>
+                                        <input matInput [(ngModel)]="newAppriseUrlRaw" placeholder="e.g. mailto://example.com?to=alerts@example.com" />
+                                        <mat-hint>Enter a raw Apprise target URL. Scrutiny stores it with an explicit apprise+ prefix.</mat-hint>
+                                    </mat-form-field>
+                                </div>
+                            }
+                            @if ((selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'smtp') || (selectedEngine === 'apprise' && selectedAppriseService === 'email')) {
+                                <div class="flex flex-wrap gap-4">
+                                    <mat-form-field class="field-lg">
+                                        <mat-label>SMTP Host</mat-label>
+                                        <input matInput [(ngModel)]="smtpHost" placeholder="smtp.gmail.com" />
+                                    </mat-form-field>
+                                    <mat-form-field class="w-24">
+                                        <mat-label>Port</mat-label>
+                                        <input matInput type="number" [(ngModel)]="smtpPort" />
+                                    </mat-form-field>
+                                    <mat-form-field class="field-md">
+                                        <mat-label>Username</mat-label>
+                                        <input matInput [(ngModel)]="smtpUsername" />
+                                    </mat-form-field>
+                                    <mat-form-field class="field-md">
+                                        <mat-label>Password</mat-label>
+                                        <input matInput type="password" [(ngModel)]="smtpPassword" />
+                                    </mat-form-field>
+                                    <mat-form-field class="field-lg">
+                                        <mat-label>From Address</mat-label>
+                                        <input matInput [(ngModel)]="smtpFrom" placeholder="alerts@example.com" />
+                                    </mat-form-field>
+                                    <mat-form-field class="field-lg">
+                                        <mat-label>To Address</mat-label>
+                                        <input matInput [(ngModel)]="smtpTo" placeholder="admin@example.com" />
+                                        @if (selectedEngine === 'apprise') {
+                                            <mat-hint>Scrutiny generates an explicit apprise+mailtos:// URL using these values.</mat-hint>
+                                        }
+                                    </mat-form-field>
+                                </div>
+                            }
+                            @if (
+                                (selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'discord') || (selectedEngine === 'apprise' && selectedAppriseService === 'discord')
+                            ) {
+                                <div>
+                                    <mat-form-field class="w-full">
+                                        <mat-label>Discord Webhook URL</mat-label>
+                                        <input matInput [(ngModel)]="discordWebhookUrl" placeholder="https://discord.com/api/webhooks/..." />
+                                        @if (selectedEngine === 'shoutrrr') {
+                                            <mat-hint>Paste the full Discord webhook URL from channel settings</mat-hint>
+                                        }
+                                        @if (selectedEngine === 'apprise') {
+                                            <mat-hint>Apprise accepts the Discord webhook URL directly. Scrutiny stores it as apprise+https://...</mat-hint>
+                                        }
+                                    </mat-form-field>
+                                </div>
+                            }
+                            @if ((selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'slack') || (selectedEngine === 'apprise' && selectedAppriseService === 'slack')) {
+                                <div>
+                                    <mat-form-field class="w-full">
+                                        <mat-label>Slack Webhook URL</mat-label>
+                                        <input matInput [(ngModel)]="slackWebhookUrl" placeholder="https://hooks.slack.com/services/..." />
+                                        @if (selectedEngine === 'shoutrrr') {
+                                            <mat-hint>Paste the full Slack incoming webhook URL</mat-hint>
+                                        }
+                                        @if (selectedEngine === 'apprise') {
+                                            <mat-hint>Apprise accepts the Slack webhook URL directly. Scrutiny stores it as apprise+https://...</mat-hint>
+                                        }
+                                    </mat-form-field>
+                                </div>
+                            }
+                            @if (
+                                (selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'telegram') || (selectedEngine === 'apprise' && selectedAppriseService === 'telegram')
+                            ) {
+                                <div class="flex flex-wrap gap-4">
+                                    <mat-form-field class="field-lg">
+                                        <mat-label>Bot Token</mat-label>
+                                        <input matInput [(ngModel)]="telegramToken" placeholder="123456789:AABBccddEEff..." />
+                                    </mat-form-field>
+                                    <mat-form-field class="field-md">
+                                        <mat-label>Chat ID</mat-label>
+                                        <input matInput [(ngModel)]="telegramChatId" placeholder="-1001234567890" />
+                                        @if (selectedEngine === 'apprise') {
+                                            <mat-hint>Scrutiny generates an explicit apprise+tgram:// URL for Telegram.</mat-hint>
+                                        }
+                                    </mat-form-field>
+                                </div>
+                            }
+
+                            <div class="mt-4">
+                                <mat-slide-toggle [(ngModel)]="newUrlHeartbeatEnabled" color="primary" name="newUrlHeartbeatEnabled">
+                                    Send heartbeat pings to this URL
                                 </mat-slide-toggle>
-                            </td>
-                        </ng-container>
-
-                        <ng-container matColumnDef="actions">
-                            <th mat-header-cell *matHeaderCellDef></th>
-                            <td mat-cell *matCellDef="let entry">
-                                <button
-                                    mat-icon-button
-                                    (click)="testNotifyUrl(entry)"
-                                    [disabled]="entry.source !== 'ui' || testingUrlId === entry.id"
-                                    matTooltip="Send test notification"
-                                >
-                                    @if (testingUrlId !== entry.id) {
-                                        <mat-icon>send</mat-icon>
-                                    }
-                                    @if (testingUrlId === entry.id) {
-                                        <mat-icon>hourglass_empty</mat-icon>
-                                    }
-                                </button>
-                                <button
-                                    mat-icon-button
-                                    (click)="deleteNotifyUrl(entry)"
-                                    [disabled]="entry.source !== 'ui'"
-                                    [matTooltip]="entry.source !== 'ui' ? 'Config/env URLs cannot be removed from UI' : 'Remove'"
-                                >
-                                    <mat-icon>delete</mat-icon>
-                                </button>
-                            </td>
-                        </ng-container>
-
-                        <tr mat-header-row *matHeaderRowDef="notifyUrlColumns"></tr>
-                        <tr mat-row *matRowDef="let row; columns: notifyUrlColumns"></tr>
-                    </table>
-                }
-                @if (notifyUrls.length === 0) {
-                    <p class="text-gray-500 italic my-4">No notification channels configured. Add one below, or configure notify.urls in scrutiny.yaml.</p>
-                }
-
-                <!-- Add URL button -->
-                <button mat-stroked-button class="mt-4" (click)="showAddUrlForm = !showAddUrlForm">
-                    <mat-icon>add</mat-icon>
-                    <span class="ml-1">Add Notification Channel</span>
-                </button>
-
-                <!-- Add URL form -->
-                @if (showAddUrlForm) {
-                    <div class="mt-4 p-4 border rounded">
-                        <h4 class="mb-4 font-medium">Add Notification Channel</h4>
-
-                        <mat-form-field class="w-full mb-2">
-                            <mat-label>Label (optional)</mat-label>
-                            <input matInput [(ngModel)]="newUrlLabel" placeholder="e.g. My Discord Server" />
-                        </mat-form-field>
-
-                        <mat-form-field class="w-full mb-2">
-                            <mat-label>Engine</mat-label>
-                            <mat-select [(ngModel)]="selectedEngine">
-                                <mat-option value="shoutrrr">Shoutrrr</mat-option>
-                                <mat-option value="apprise">Apprise</mat-option>
-                            </mat-select>
-                        </mat-form-field>
-
-                        <mat-form-field class="w-full mb-2">
-                            <mat-label>Service</mat-label>
-                            @if (selectedEngine === 'shoutrrr') {
-                                <mat-select [(ngModel)]="selectedShoutrrrService">
-                                    <mat-option value="custom">Custom Shoutrrr URL</mat-option>
-                                    <mat-option value="smtp">SMTP Email</mat-option>
-                                    <mat-option value="discord">Discord</mat-option>
-                                    <mat-option value="slack">Slack</mat-option>
-                                    <mat-option value="telegram">Telegram</mat-option>
-                                </mat-select>
-                            }
-                            @if (selectedEngine === 'apprise') {
-                                <mat-select [(ngModel)]="selectedAppriseService">
-                                    <mat-option value="custom">Custom Apprise URL</mat-option>
-                                    <mat-option value="email">Email</mat-option>
-                                    <mat-option value="discord">Discord</mat-option>
-                                    <mat-option value="slack">Slack</mat-option>
-                                    <mat-option value="telegram">Telegram</mat-option>
-                                </mat-select>
-                            }
-                        </mat-form-field>
-
-                        @if (selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'custom') {
-                            <div>
-                                <mat-form-field class="w-full">
-                                    <mat-label>Shoutrrr URL</mat-label>
-                                    <input matInput [(ngModel)]="newUrlRaw" placeholder="e.g. discord://token@webhookid" />
-                                    <mat-hint>Full Shoutrrr-format URL. See shoutrrr docs for supported services.</mat-hint>
-                                </mat-form-field>
                             </div>
-                        }
-                        @if (selectedEngine === 'apprise' && selectedAppriseService === 'custom') {
-                            <div>
-                                <mat-form-field class="w-full">
-                                    <mat-label>Apprise URL</mat-label>
-                                    <input matInput [(ngModel)]="newAppriseUrlRaw" placeholder="e.g. mailto://example.com?to=alerts@example.com" />
-                                    <mat-hint>Enter a raw Apprise target URL. Scrutiny stores it with an explicit apprise+ prefix.</mat-hint>
-                                </mat-form-field>
-                            </div>
-                        }
-                        @if ((selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'smtp') || (selectedEngine === 'apprise' && selectedAppriseService === 'email')) {
-                            <div class="flex flex-wrap gap-4">
-                                <mat-form-field class="field-lg">
-                                    <mat-label>SMTP Host</mat-label>
-                                    <input matInput [(ngModel)]="smtpHost" placeholder="smtp.gmail.com" />
-                                </mat-form-field>
-                                <mat-form-field class="w-24">
-                                    <mat-label>Port</mat-label>
-                                    <input matInput type="number" [(ngModel)]="smtpPort" />
-                                </mat-form-field>
-                                <mat-form-field class="field-md">
-                                    <mat-label>Username</mat-label>
-                                    <input matInput [(ngModel)]="smtpUsername" />
-                                </mat-form-field>
-                                <mat-form-field class="field-md">
-                                    <mat-label>Password</mat-label>
-                                    <input matInput type="password" [(ngModel)]="smtpPassword" />
-                                </mat-form-field>
-                                <mat-form-field class="field-lg">
-                                    <mat-label>From Address</mat-label>
-                                    <input matInput [(ngModel)]="smtpFrom" placeholder="alerts@example.com" />
-                                </mat-form-field>
-                                <mat-form-field class="field-lg">
-                                    <mat-label>To Address</mat-label>
-                                    <input matInput [(ngModel)]="smtpTo" placeholder="admin@example.com" />
-                                    @if (selectedEngine === 'apprise') {
-                                        <mat-hint>Scrutiny generates an explicit apprise+mailtos:// URL using these values.</mat-hint>
-                                    }
-                                </mat-form-field>
-                            </div>
-                        }
-                        @if ((selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'discord') || (selectedEngine === 'apprise' && selectedAppriseService === 'discord')) {
-                            <div>
-                                <mat-form-field class="w-full">
-                                    <mat-label>Discord Webhook URL</mat-label>
-                                    <input matInput [(ngModel)]="discordWebhookUrl" placeholder="https://discord.com/api/webhooks/..." />
-                                    @if (selectedEngine === 'shoutrrr') {
-                                        <mat-hint>Paste the full Discord webhook URL from channel settings</mat-hint>
-                                    }
-                                    @if (selectedEngine === 'apprise') {
-                                        <mat-hint>Apprise accepts the Discord webhook URL directly. Scrutiny stores it as apprise+https://...</mat-hint>
-                                    }
-                                </mat-form-field>
-                            </div>
-                        }
-                        @if ((selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'slack') || (selectedEngine === 'apprise' && selectedAppriseService === 'slack')) {
-                            <div>
-                                <mat-form-field class="w-full">
-                                    <mat-label>Slack Webhook URL</mat-label>
-                                    <input matInput [(ngModel)]="slackWebhookUrl" placeholder="https://hooks.slack.com/services/..." />
-                                    @if (selectedEngine === 'shoutrrr') {
-                                        <mat-hint>Paste the full Slack incoming webhook URL</mat-hint>
-                                    }
-                                    @if (selectedEngine === 'apprise') {
-                                        <mat-hint>Apprise accepts the Slack webhook URL directly. Scrutiny stores it as apprise+https://...</mat-hint>
-                                    }
-                                </mat-form-field>
-                            </div>
-                        }
-                        @if ((selectedEngine === 'shoutrrr' && selectedShoutrrrService === 'telegram') || (selectedEngine === 'apprise' && selectedAppriseService === 'telegram')) {
-                            <div class="flex flex-wrap gap-4">
-                                <mat-form-field class="field-lg">
-                                    <mat-label>Bot Token</mat-label>
-                                    <input matInput [(ngModel)]="telegramToken" placeholder="123456789:AABBccddEEff..." />
-                                </mat-form-field>
-                                <mat-form-field class="field-md">
-                                    <mat-label>Chat ID</mat-label>
-                                    <input matInput [(ngModel)]="telegramChatId" placeholder="-1001234567890" />
-                                    @if (selectedEngine === 'apprise') {
-                                        <mat-hint>Scrutiny generates an explicit apprise+tgram:// URL for Telegram.</mat-hint>
-                                    }
-                                </mat-form-field>
-                            </div>
-                        }
 
-                        <div class="mt-4">
-                            <mat-slide-toggle [(ngModel)]="newUrlHeartbeatEnabled" color="primary" name="newUrlHeartbeatEnabled">
-                                Send heartbeat pings to this URL
-                            </mat-slide-toggle>
+                            <div class="flex gap-2 mt-4">
+                                <button mat-raised-button color="primary" (click)="addNotifyUrl()" [disabled]="!buildNotifyUrl()">Save</button>
+                                <button mat-button (click)="showAddUrlForm = false; resetAddForm()">Cancel</button>
+                            </div>
                         </div>
-
-                        <div class="flex gap-2 mt-4">
-                            <button mat-raised-button color="primary" (click)="addNotifyUrl()" [disabled]="!buildNotifyUrl()">Save</button>
-                            <button mat-button (click)="showAddUrlForm = false; resetAddForm()">Cancel</button>
-                        </div>
-                    </div>
-                }
-            </div>
-        </mat-expansion-panel>
-
-        <mat-expansion-panel>
-            <mat-expansion-panel-header>
-                <mat-panel-title>Navigation</mat-panel-title>
-                <mat-panel-description>Show or hide navigation links</mat-panel-description>
-            </mat-expansion-panel-header>
-            <div class="flex flex-col mt-5 gt-md:flex-row">
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>ZFS Pools</mat-label>
-                    <mat-select [(ngModel)]="showZFSPools">
-                        <mat-option [value]="true">Show</mat-option>
-                        <mat-option [value]="false">Hide</mat-option>
-                    </mat-select>
-                </mat-form-field>
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>MDADM RAID</mat-label>
-                    <mat-select [(ngModel)]="showMDADM">
-                        <mat-option [value]="true">Show</mat-option>
-                        <mat-option [value]="false">Hide</mat-option>
-                    </mat-select>
-                </mat-form-field>
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Btrfs</mat-label>
-                    <mat-select [(ngModel)]="showBtrfs">
-                        <mat-option [value]="true">Show</mat-option>
-                        <mat-option [value]="false">Hide</mat-option>
-                    </mat-select>
-                </mat-form-field>
-                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
-                    <mat-label>Workload</mat-label>
-                    <mat-select [(ngModel)]="showWorkload">
-                        <mat-option [value]="true">Show</mat-option>
-                        <mat-option [value]="false">Hide</mat-option>
-                    </mat-select>
-                </mat-form-field>
-            </div>
-        </mat-expansion-panel>
+                    }
+                </div>
+            </mat-expansion-panel>
+        }
+        @if (!section || section === 'Navigation') {
+            <mat-expansion-panel [expanded]="!!section">
+                <mat-expansion-panel-header>
+                    <mat-panel-title>Navigation</mat-panel-title>
+                    <mat-panel-description>Show or hide navigation links</mat-panel-description>
+                </mat-expansion-panel-header>
+                <div class="flex flex-col mt-5 gt-md:flex-row">
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>ZFS Pools</mat-label>
+                        <mat-select [(ngModel)]="showZFSPools">
+                            <mat-option [value]="true">Show</mat-option>
+                            <mat-option [value]="false">Hide</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>MDADM RAID</mat-label>
+                        <mat-select [(ngModel)]="showMDADM">
+                            <mat-option [value]="true">Show</mat-option>
+                            <mat-option [value]="false">Hide</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>Btrfs</mat-label>
+                        <mat-select [(ngModel)]="showBtrfs">
+                            <mat-option [value]="true">Show</mat-option>
+                            <mat-option [value]="false">Hide</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                        <mat-label>Workload</mat-label>
+                        <mat-select [(ngModel)]="showWorkload">
+                            <mat-option [value]="true">Show</mat-option>
+                            <mat-option [value]="false">Hide</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </mat-expansion-panel>
+        }
     </div>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close>Cancel</button>
-    <button mat-button mat-dialog-close (click)="saveSettings()" [disabled]="notificationSettingsInvalid" cdkFocusInitial>Save</button>
+    @if (immediate) {
+        <button mat-button mat-dialog-close>Close</button>
+    } @else {
+        <button mat-button mat-dialog-close>Cancel</button>
+        <button mat-button mat-dialog-close (click)="saveSettings()" [disabled]="notificationSettingsInvalid" cdkFocusInitial>Save</button>
+    }
 </mat-dialog-actions>

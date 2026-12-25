@@ -1,3 +1,5 @@
+import { inject } from '@angular/core';
+import { InterfaceService } from 'app/core/interface.service';
 import { Route } from '@angular/router';
 import { LayoutComponent } from 'app/layout/layout.component';
 import { EmptyLayoutComponent } from 'app/layout/layouts/empty/empty.component';
@@ -36,7 +38,19 @@ export const appRoutes: Route[] = [
         component: LayoutComponent,
         canActivate: [AuthGuard],
         children: [
-            // Example
+            ...['dashboard', 'mobile-drives', 'mobile-home'].map((path) => ({
+                path,
+                canMatch: [() => !inject(InterfaceService).classic],
+                loadComponent: () => import('app/modules/dashboard/register/drive-register.component').then((m) => m.DriveRegisterComponent),
+            })),
+            {
+                path: 'storage',
+                canMatch: [() => !inject(InterfaceService).classic],
+                loadComponent: () => import('app/modules/storage/storage-overview.component').then((m) => m.StorageOverviewComponent),
+            },
+            // Classic has individual storage pages and no combined overview.
+            { path: 'storage', pathMatch: 'full', redirectTo: 'dashboard' },
+            // Classic routes
             { path: 'dashboard', loadChildren: () => import('app/modules/dashboard/dashboard.module').then((m) => m.DashboardModule) },
             { path: 'device/:device_id', loadChildren: () => import('app/modules/detail/detail.module').then((m) => m.DetailModule) },
 

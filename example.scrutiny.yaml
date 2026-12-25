@@ -20,6 +20,10 @@
 #   web.listen.port                       -> SCRUTINY_WEB_LISTEN_PORT
 #   web.listen.host                       -> SCRUTINY_WEB_LISTEN_HOST
 #   web.listen.basepath                   -> SCRUTINY_WEB_LISTEN_BASEPATH
+#   web.listen.trusted_proxies            -> SCRUTINY_WEB_LISTEN_TRUSTED_PROXIES (space-separated)
+#   web.listen.max_body_bytes             -> SCRUTINY_WEB_LISTEN_MAX_BODY_BYTES
+#   web.reports.path                      -> SCRUTINY_WEB_REPORTS_PATH
+#   web.secrets.dir                       -> SCRUTINY_WEB_SECRETS_DIR
 #   web.database.location                 -> SCRUTINY_WEB_DATABASE_LOCATION
 #   web.database.journal_mode             -> SCRUTINY_WEB_DATABASE_JOURNAL_MODE
 #   web.database.type                     -> SCRUTINY_WEB_DATABASE_TYPE
@@ -81,6 +85,29 @@ web:
     # read_timeout_seconds: 10
     # write_timeout_seconds: 30
     # idle_timeout_seconds: 60
+
+    # Reverse proxies whose X-Forwarded-For header is trusted for the client IP (used by the login
+    # rate limiter and the logs). Default: none, so the TCP peer address is always used. Behind a
+    # reverse proxy, list its address or CIDR range, otherwise every client appears as the proxy.
+    trusted_proxies: [] # Example: ["172.18.0.0/16"]
+
+    # Largest accepted request body in bytes (default 16 MiB). Larger requests get HTTP 413.
+    # A smartctl report is tens of KiB; a FARM-merged report is a few hundred KiB. 0 disables the limit.
+    max_body_bytes: 16777216
+  devices:
+    # Archive a device automatically once it has not reported for this many days (default 0 = off).
+    # Archived devices drop out of the dashboard and missed-ping alerts and can be unarchived later.
+    # Devices that never reported are never archived. A device is archived only after the longer of
+    # this value and its own missed-ping timeout. A notification is sent when devices are archived.
+    # Auto-archived devices stay archived until you unarchive them manually; nothing unarchives them
+    # when they report again. Env: SCRUTINY_WEB_DEVICES_AUTO_ARCHIVE_STALE_DAYS
+    auto_archive_stale_days: 0
+  reports:
+    # Directory for generated PDF reports. Not settable through the API.
+    path: /opt/scrutiny/reports
+  secrets:
+    # Directory where generated secrets (.auth-token, .jwt-secret) are saved with mode 0600.
+    dir: /opt/scrutiny/config
   database:
     # can also set absolute path here
     location: /opt/scrutiny/config/scrutiny.db
@@ -111,11 +138,11 @@ web:
 
   # if you're running influxdb on a different host (or using a cloud-provider) you'll need to update the host & port below.
   # token, org, bucket are unnecessary for a new InfluxDB installation, as Scrutiny will automatically run the InfluxDB setup,
-  # and store the information in the config file. If you 're re-using an existing influxdb installation, you'll need to provide
-  # the `token`
+  # generate an admin token and password, and save them in web.secrets.dir (.influxdb-token, .influxdb-password).
+  # If you 're re-using an existing influxdb installation, you'll need to provide the `token`
   influxdb:
 #    scheme: 'http'
-    host: 0.0.0.0
+    host: localhost
     port: 8086
 #    token: 'my-token'
 #    org: 'my-org'
@@ -125,16 +152,18 @@ web:
     # These control how long metrics data is kept in each downsampling bucket
     # See docs/DOWNSAMPLING.md for details on the bucket structure
     #
-    # retention:
-    #   daily: 1296000    # 15 days (default) - raw metrics bucket
-    #   weekly: 5443200   # 9 weeks (default) - weekly aggregated data
-    #   monthly: 65318400 # 25 months (default) - monthly aggregated data
+    retention:
+      daily: 1814400    # 21 days (default) - raw metrics bucket
+      weekly: 7862400   # 13 weeks (default) - weekly aggregated data
+      monthly: 65318400 # 25 months (default) - monthly aggregated data
     #   # yearly bucket has infinite retention (not configurable)
 
   # Authentication settings
-  # When enabled, all API endpoints (except /api/health and /api/auth/*) require
-  # a valid Bearer token in the Authorization header. Disabled by default so
-  # existing deployments are unaffected.
+  # Disabled by default: every endpoint is open to anyone who can reach the server. When enabled,
+  # protected API routes require a Bearer token. Health, version, auth status and login stay
+  # public. If no token is set, the omnibus image generates one and saves it to
+  # /opt/scrutiny/config/.auth-token, and a hub/spoke web container refuses to start.
+  # See docs/AUTH.md.
   #
   # Environment variable overrides:
   #   web.auth.enabled          -> SCRUTINY_WEB_AUTH_ENABLED
@@ -145,17 +174,19 @@ web:
   #   web.auth.admin_password   -> SCRUTINY_WEB_AUTH_ADMIN_PASSWORD
   #   web.docs.public           -> SCRUTINY_WEB_DOCS_PUBLIC
   auth:
-    # Enable API authentication (default: false, all endpoints open)
-    # enabled: false
+    # API authentication (default: false). While it is off, the server logs a warning at every
+    # start and a token set below has no effect.
+    enabled: false
 
     # Master API token for collector and programmatic access.
-    # Required when auth is enabled. Collectors send this as:
+    # Required when auth is enabled, except in the omnibus image, which generates one.
+    # Collectors send this as:
     #   Authorization: Bearer <token>
     # token: 'your-secret-api-token-here'
 
     # Secret key for signing JWT session tokens (used for web UI sessions).
-    # If empty, a random secret is generated at startup -- tokens will not
-    # survive server restarts. Set a stable value for persistent sessions.
+    # If empty, a random secret is generated once and saved to
+    # <web.secrets.dir>/.jwt-secret, so sessions survive restarts.
     # jwt_secret: ''
 
     # JWT token expiry in hours (default: 24)
@@ -368,7 +399,7 @@ failures:
 #    - "hangouts://chat.googleapis.com/v1/spaces/FOO/messages?key=bar&token=baz"
 #    - "zulip://bot-mail:bot-key@zulip-domain/?stream=name-or-id&topic=name"
 #    - "join://shoutrrr:api-key@join/?devices=device1[,device2, ...][&icon=icon][&title=title]"
-#    - "script:///file/path/on/disk"
+#    - "script:///file/path/on/disk"   # config file only; script:// URLs cannot be added through the UI or API
 #    - "https://www.example.com/path"
 #    # Apprise targets must be explicit and prefixed with apprise+
 #    # This keeps existing Shoutrrr targets backward compatible while allowing
@@ -392,6 +423,13 @@ failures:
 #   metrics.notify_on_missed_ping: false          # Enable/disable feature
 #   metrics.missed_ping_timeout_minutes: 60       # Minutes before alerting
 #   metrics.missed_ping_check_interval_mins: 5    # How often to check
+#
+# Dashboard data: GET /api/summary reports last_seen and stale for each device. A device is stale
+# when its last SMART submission is older than its missed-ping timeout (per-device override, else
+# metrics.missed_ping_timeout_minutes). stale is reported only while missed ping notifications are
+# enabled, since the timeout must match the collector schedule (daily by default); last_seen is
+# always reported.
+# Muted devices are reported stale like any other; mute only suppresses notifications.
 #
 # Example API call to enable missed ping notifications:
 #   curl -X POST http://localhost:8080/api/settings \
@@ -435,7 +473,8 @@ failures:
 #   metrics.report_monthly_day: 1             # Day of month (1-28)
 #   metrics.report_monthly_time: "03:00"      # Time to send
 #   metrics.report_pdf_enabled: false         # Also save PDF to disk
-#   metrics.report_pdf_path: "/opt/scrutiny/reports"  # PDF output directory
+#
+# The PDF output directory is not a setting. Use web.reports.path in this file.
 #
 # Example API call to enable daily reports at 7 AM:
 #   curl -X POST http://localhost:8080/api/settings \

@@ -1,3 +1,6 @@
+import { RegisterState } from 'app/modules/dashboard/register/register-state.service';
+import { RegisterShellComponent } from './layouts/register/register-shell.component';
+import { InterfaceService } from 'app/core/interface.service';
 import { Component, OnDestroy, OnInit, ViewEncapsulation, DOCUMENT, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
@@ -14,14 +17,16 @@ import { MaterialLayoutComponent } from './layouts/horizontal/material/material.
 import { MobileLayoutComponent } from './layouts/mobile/mobile-layout.component';
 
 @Component({
+    providers: [RegisterState],
     selector: 'layout',
     templateUrl: './layout.component.html',
     styleUrls: ['./layout.component.scss'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [EmptyLayoutComponent, MaterialLayoutComponent, MobileLayoutComponent],
+    imports: [RegisterShellComponent, EmptyLayoutComponent, MaterialLayoutComponent, MobileLayoutComponent],
 })
 export class LayoutComponent implements OnInit, OnDestroy {
+    readonly ui = inject(InterfaceService);
     private readonly _activatedRoute = inject(ActivatedRoute);
     private readonly _scrutinyConfigService = inject(ScrutinyConfigService);
     private readonly _treoDrawerService = inject(TreoDrawerService);
@@ -36,7 +41,13 @@ export class LayoutComponent implements OnInit, OnDestroy {
     // Private
     private _isMobile: boolean = false;
     private readonly _unsubscribeAll: Subject<void>;
-    private readonly systemPrefersDark: boolean;
+    private readonly media = window.matchMedia('(prefers-color-scheme: dark)');
+    private readonly onSystemTheme = (): void => {
+        if (this.config?.theme === 'system') {
+            this._document.body.classList.toggle('treo-theme-dark', this.media.matches);
+            this._document.body.classList.toggle('treo-theme-light', !this.media.matches);
+        }
+    };
 
     /**
      * Constructor
@@ -51,7 +62,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
         // Set the private defaults
         this._unsubscribeAll = new Subject();
 
-        this.systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        this.media.addEventListener('change', this.onSystemTheme);
     }
 
     // -----------------------------------------------------------------------------------------------------
@@ -107,6 +118,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
      * On destroy
      */
     ngOnDestroy(): void {
+        this.media.removeEventListener('change', this.onSystemTheme);
         // Unsubscribe from all subscriptions
         this._unsubscribeAll.next();
         this._unsubscribeAll.complete();
@@ -121,7 +133,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
      */
     private determineTheme(config: AppConfig): string {
         if (config.theme === 'system') {
-            return this.systemPrefersDark ? 'dark' : 'light';
+            return this.media.matches ? 'dark' : 'light';
         } else {
             return config.theme;
         }

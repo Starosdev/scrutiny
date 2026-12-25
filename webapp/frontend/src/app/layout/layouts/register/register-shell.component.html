@@ -1,0 +1,69 @@
+@let flags = config()?.navigation;
+<header>
+    <div class="register-wrap toolbar">
+        <a routerLink="/dashboard" class="wordmark" aria-label="Scrutiny drives"></a>
+        <nav aria-label="Main">
+            <a routerLink="/dashboard" [attr.aria-current]="section() === 'drives' ? 'page' : null"> <mat-icon svgIcon="storage" /> Drives </a>
+            @if (flags?.show_zfs_pools !== false || flags?.show_btrfs !== false || flags?.show_mdadm !== false) {
+                <button type="button" [matMenuTriggerFor]="storage" [attr.aria-current]="section() === 'storage' ? 'page' : null">
+                    <mat-icon svgIcon="layers" /> Storage <span class="desktop">⌄</span>
+                </button>
+            }
+            @if (flags?.show_workload !== false) {
+                <a routerLink="/workload" [attr.aria-current]="section() === 'workload' ? 'page' : null"> <mat-icon svgIcon="heroicons_outline:chart-bar" /> Workload </a>
+            }
+            <a class="desktop" routerLink="/hosts" [attr.aria-current]="section() === 'hosts' ? 'page' : null">Hosts</a>
+            <button class="phone" type="button" [matMenuTriggerFor]="more" [attr.aria-current]="section() === 'hosts' || section() === 'mobile-settings' ? 'page' : null">
+                <mat-icon svgIcon="more_horiz" /> More
+            </button>
+        </nav>
+        <span class="spacer"></span>
+        <button type="button" [matMenuTriggerFor]="appearance" [attr.aria-label]="'Appearance, current theme ' + config()?.theme">
+            <mat-icon
+                [svgIcon]="config()?.theme === 'dark' ? 'heroicons_outline:moon' : config()?.theme === 'light' ? 'heroicons_outline:sun' : 'heroicons_outline:desktop-computer'"
+            />
+        </button>
+        <a class="desktop" routerLink="/mobile-settings" [attr.aria-current]="section() === 'mobile-settings' ? 'page' : null">Settings</a>
+        <button type="button" [matMenuTriggerFor]="more" class="desktop" aria-label="More options"><mat-icon svgIcon="more_vert" /></button>
+    </div>
+</header>
+<mat-menu #storage="matMenu">
+    <a mat-menu-item routerLink="/storage">All storage</a>
+    @if (flags?.show_zfs_pools !== false) {
+        <a mat-menu-item routerLink="/zfs-pools">ZFS pools</a>
+    }
+    @if (flags?.show_btrfs !== false) {
+        <a mat-menu-item routerLink="/btrfs-filesystems">Btrfs filesystems</a>
+    }
+    @if (flags?.show_mdadm !== false) {
+        <a mat-menu-item routerLink="/mdadm">MDADM arrays</a>
+    }
+</mat-menu>
+<mat-menu #appearance="matMenu">
+    @for (theme of themes; track theme) {
+        <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="config()?.theme === theme" (click)="setTheme(theme)">
+            @if (config()?.theme === theme) {
+                <mat-icon svgIcon="check" />
+            }
+            {{ theme === 'system' ? 'System' : theme === 'light' ? 'Light' : 'Dark' }}
+        </button>
+    }
+</mat-menu>
+<mat-menu #more="matMenu">
+    <a mat-menu-item routerLink="/mobile-home">Overview</a>
+    <a mat-menu-item routerLink="/hosts">Hosts</a>
+    <a mat-menu-item routerLink="/mobile-settings">Settings</a>
+    <button mat-menu-item type="button" (click)="ui.switchInterface()">Switch to Classic</button>
+    @if (signedIn()) {
+        <button mat-menu-item type="button" (click)="auth.logout()">Sign out</button>
+    }
+</mat-menu>
+<main tabindex="-1" class="register-wrap">
+    @if (settings.loadFailed() || settings.saveFailed()) {
+        <div role="alert" class="settings-error">
+            {{ settings.loadFailed() ? 'Settings unavailable. Status may use default thresholds.' : 'Settings could not be saved. Reload to see the server settings.' }}
+            <button (click)="reload()">Reload</button>
+        </div>
+    }
+    <router-outlet />
+</main>

@@ -169,3 +169,17 @@ func TestMissingSummaryFieldsNamesEveryAbsentField(t *testing.T) {
 		missingSummaryFields(false, false, false),
 	)
 }
+
+func TestRegisterCounterValues(t *testing.T) {
+	summaries, owners := summaryRecordFixture()
+	summaryRecordRepository().applySummaryRecord(summaries, owners, map[string]interface{}{
+		"device_wwn": "wwn-1", "attr.5.raw_value": int64(12), "attr.197.raw_value": int64(0),
+		"attr.media_errors.value": int64(9), "attr.scsi_grown_defect_list.value": int64(2),
+	})
+	result := summaries["dev-1"].SmartResults
+	require.Equal(t, tempPtr(12), result.Reallocated)
+	require.Equal(t, tempPtr(0), result.Pending)
+	require.Nil(t, result.Uncorrectable)
+	require.Equal(t, tempPtr(9), result.MediaErrors)
+	require.Equal(t, tempPtr(2), result.GrownDefects)
+}

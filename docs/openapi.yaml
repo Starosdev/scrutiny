@@ -1,11 +1,13 @@
 openapi: 3.0.3
 info:
   title: Scrutiny API
-  version: 1.0.0
+  version: "2"
   description: |
     Canonical API contract for the Starosdev Scrutiny fork.
 
     This spec tracks the routes currently registered in `webapp/backend/pkg/web/server.go`.
+    `info.version` is the API major version, the same value `GET /api/version` returns as `api_version`.
+    A Go test fails when a registered route and this spec disagree.
 servers:
   - url: /
 tags:
@@ -65,6 +67,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/version:
+    get:
+      tags: [Auth]
+      summary: Get server version, API version, and capability flags
+      description: Public so a client can check compatibility and whether to show a login form before it has a token. An anonymous caller gets `version`, `api_version` and `auth_required`. `capabilities` is included only when the request carries a valid credential of any scope.
+      security: []
+      responses:
+        "200":
+          description: Version information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResponse"
   /api/health:
     get:
       tags: [Health]
@@ -192,6 +207,22 @@ paths:
             type: integer
             enum: [5, 10, 25, 50, 100, 250]
           description: Hosts per page when `group_by=host` (5, 10, 25, or 50); otherwise devices per page (25, 50, 100, or 250). Defaults to the matching saved dashboard setting.
+        - name: view
+          in: query
+          schema: {type: string, enum: [register]}
+          description: With page, sort across hosts and include register metadata. Omit group_by and host.
+        - name: health
+          in: query
+          schema: {type: string, enum: [failed, unknown, passed]}
+          description: Filter the register before pagination. An enabled retained failure takes precedence over missing readings.
+        - name: search
+          in: query
+          schema: {type: string}
+          description: Case-insensitive register search across host, label, model, name and device identifiers.
+        - name: exact_host
+          in: query
+          schema: {type: string}
+          description: Exact host ID for the register, or empty for all hosts.
         - name: group_by
           in: query
           schema:
@@ -985,7 +1016,7 @@ paths:
           application/json:
             schema:
               type: object
-              description: URL may be a Shoutrrr target, an explicit Apprise target prefixed with apprise+, a script:// target, or a raw http(s) webhook.
+              description: URL may be a Shoutrrr target, an explicit Apprise target prefixed with apprise+, or a raw http(s) webhook. script:// targets are rejected with HTTP 400; configure them in notify.urls in scrutiny.yaml.
               properties:
                 url:
                   type: string
@@ -1059,6 +1090,92 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
+  /api/settings/tokens:
+    get:
+      tags: [Settings]
+      summary: List named API tokens
+      description: Admin scope. Returns metadata only; the token secret and its hash are never returned.
+      responses:
+        "200":
+          description: Token list, newest first, revoked tokens included
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  tokens:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ApiToken"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
+    post:
+      tags: [Settings]
+      summary: Create a named API token
+      description: Admin scope. The plaintext `token` is in this response only and cannot be retrieved later. Only its SHA-256 hash is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                scope:
+                  type: string
+                  enum: [read, collector, admin]
+                expires_at:
+                  type: string
+                  format: date-time
+                  description: Optional; must be in the future. Omit for a token that does not expire.
+              required: [name, scope]
+      responses:
+        "201":
+          description: Token created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  token:
+                    type: string
+                    description: Plaintext token, shown once. Send it as `Authorization Bearer <token>`.
+                  api_token:
+                    $ref: "#/components/schemas/ApiToken"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Authentication is off (`web.auth.enabled` is false), so tokens cannot be created
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
+  /api/settings/tokens/{id}:
+    delete:
+      tags: [Settings]
+      summary: Revoke a named API token
+      description: Admin scope. The token stops authenticating at once. The record stays, with `revoked` true.
+      parameters:
+        - $ref: "#/components/parameters/NumericId"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ErrorResponse"
   /api/reports/generate:
@@ -1610,7 +1727,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Master API token or JWT session token.
+      description: |
+        Master API token, JWT session token, or a named token from `POST /api/settings/tokens`.
+        Named tokens carry a scope. `read` allows GET endpoints that only read data, `collector` allows
+        collector uploads and registration, `admin` allows everything. The master token and session JWTs
+        are admin. A token without the needed scope gets HTTP 403.
     MetricsBearerAuth:
       type: http
       scheme: bearer
@@ -1675,7 +1796,7 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     Forbidden:
-      description: Operation disabled by server configuration
+      description: Operation disabled by server configuration, or the token lacks the required scope
       content:
         application/json:
           schema:
@@ -1781,6 +1902,63 @@ components:
               - type: object
                 additionalProperties: true
       required: [success]
+    VersionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        version:
+          type: string
+          description: Server release version
+        api_version:
+          type: string
+          description: API major version; matches `info.version` of this document
+        capabilities:
+          type: object
+          description: Present only for authenticated requests
+          properties:
+            auth_required:
+              type: boolean
+            scoped_tokens:
+              type: boolean
+              description: The server supports named tokens with read, collector, and admin scopes
+            collector_trigger_enabled:
+              type: boolean
+            zfs_pool_modifications_allowed:
+              type: boolean
+            metrics_enabled:
+              type: boolean
+            mqtt_enabled:
+              type: boolean
+        auth_required:
+          type: boolean
+      required: [success, version, api_version, auth_required]
+    ApiToken:
+      type: object
+      description: Token metadata. The secret and its hash are never included.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        scope:
+          type: string
+          enum: [read, collector, admin]
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Updated at most once a minute
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        revoked:
+          type: boolean
+      required: [id, name, scope, created_at, revoked]
     AuthStatusResponse:
       type: object
       properties:
@@ -2096,6 +2274,7 @@ components:
             device:
               $ref: "#/components/schemas/Device"
             smart_results:
+              description: Latest SMART sample per UTC day, newest first. Each date is the sample timestamp.
               type: array
               items:
                 $ref: "#/components/schemas/SmartMeasurement"
@@ -2397,8 +2576,6 @@ components:
               type: string
             report_pdf_enabled:
               type: boolean
-            report_pdf_path:
-              type: string
     UptimeKumaConfig:
       type: object
       description: Uptime Kuma values from the configuration file or environment. They take precedence over the saved settings.
@@ -2494,6 +2671,12 @@ components:
           type: string
         source:
           type: string
+        heartbeat_enabled:
+          type: boolean
+          description: Saved heartbeat preference. Skipped targets receive no heartbeats.
+        skip_reason:
+          type: string
+          description: Present only for a stored target that Scrutiny skips. Explains how to restore delivery.
       required: [url, source]
     GenerateReportResponse:
       type: object
@@ -2512,8 +2695,6 @@ components:
       type: object
       properties:
         name:
-          type: string
-        path:
           type: string
         mod_time:
           type: string
@@ -3358,6 +3539,32 @@ components:
         total_pages:
           type: integer
           minimum: 0
+        register:
+          type: object
+          description: Counts cover the entire active or archived scope before filters.
+          required: [order, hosts, failed, passed, unknown]
+          properties:
+            order:
+              type: array
+              description: Device IDs on the requested page in display order.
+              items: {type: string}
+            failed: {type: integer}
+            passed: {type: integer}
+            unknown: {type: integer}
+            hosts:
+              type: array
+              items:
+                type: object
+                required: [host, failed, passed, unknown]
+                properties:
+                  host: {type: string}
+                  failed: {type: integer}
+                  passed: {type: integer}
+                  unknown: {type: integer}
+                  marks:
+                    type: array
+                    description: Health in label order for groups of up to 20 drives.
+                    items: {type: string, enum: [failed, unknown, passed]}
         attention_count:
           type: integer
           minimum: 0
@@ -3372,6 +3579,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SmartTemperature"
+        last_seen:
+          type: string
+          format: date-time
+          description: Time of the device's last SMART submission. Omitted when the device never reported.
+        stale:
+          type: boolean
+          description: >-
+            True when the device has been silent longer than its missed-ping timeout (per-device override,
+            else the global timeout, default 60 minutes). False for archived devices. Muted devices are
+            reported like any other. Reported only when missed ping monitoring is enabled
+            (metrics.notify_on_missed_ping), because the timeout must match the collector schedule
+            (daily by default). Omitted when monitoring is disabled, staleness could not be determined
+            (last-seen query failed), or the device never reported. Last-seen data is cached for 30
+            seconds.
         filesystems:
           type: array
           description: Mounted filesystems backed by this drive.
@@ -3380,6 +3601,11 @@ components:
     SmartSummary:
       type: object
       properties:
+        reallocated: {type: integer, format: int64}
+        pending: {type: integer, format: int64}
+        uncorrectable: {type: integer, format: int64}
+        media_errors: {type: integer, format: int64}
+        grown_defects: {type: integer, format: int64}
         collector_date:
           type: string
           format: date-time
@@ -3391,8 +3617,12 @@ components:
           format: int64
         risk_score:
           type: integer
+          description: >-
+            Replacement risk from 0 to 100, stored at the last SMART upload. It uses the same calculation as
+            /api/device/{id}/replacement-risk over 30 days. Omitted until the device reports.
         risk_category:
           type: string
+          enum: [healthy, monitor, plan_replacement, replace_soon]
         temp:
           type: integer
           format: int64

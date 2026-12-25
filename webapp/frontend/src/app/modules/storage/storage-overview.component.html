@@ -1,0 +1,43 @@
+<section class="register-page" aria-label="Storage status">
+    @if (mode() === 'full') {
+        <div class="rg-heading">
+            <h1>Storage</h1>
+            <a routerLink="/dashboard">All drives</a>
+        </div>
+    }
+    @for (src of sources; track src.route) {
+        @let result = src.result();
+        @let enabled = config()?.navigation?.[src.flag] !== false;
+        @if (!result) {
+            <p role="status">Checking {{ src.title }}…</p>
+        } @else if (result.error) {
+            <div class="rg-notice rg-controls" role="alert">{{ src.title }} unavailable <button class="rg-button" (click)="src.retry.next()">Retry</button></div>
+        } @else {
+            @if (enabled && mode() !== 'warnings') {
+                <div class="source">
+                    <a [routerLink]="src.route">{{ src.title }} ›</a><small>{{ result.rows.length ? result.rows.length + ' reported' : 'None reported' }}</small>
+                </div>
+            }
+            @for (row of result.rows; track row.id) {
+                @let ok = healthy(row.status);
+                @if (!ok || (enabled && mode() === 'full')) {
+                    <a class="unit" [routerLink]="enabled ? [src.detail, row.id] : null">
+                        <span
+                            >{{ row.name }} <small>{{ row.host }}</small></span
+                        >
+                        <strong [class]="ok ? 'rg-passed' : 'rg-unknown'">{{ row.status || 'No status' }}</strong>
+                        @if (mode() === 'full' && row.total && row.used !== null && row.used !== undefined) {
+                            <span class="capacity">
+                                <progress [value]="row.used" [max]="row.total" aria-label="Used space"></progress>
+                                <small>{{ row.used | fileSize: config()?.file_size_si_units }} used of {{ row.total | fileSize: config()?.file_size_si_units }}</small>
+                            </span>
+                        }
+                        @if (enabled) {
+                            <span>Details ›</span>
+                        }
+                    </a>
+                }
+            }
+        }
+    }
+</section>

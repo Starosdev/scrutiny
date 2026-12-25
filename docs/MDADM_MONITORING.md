@@ -2,7 +2,7 @@
 
 Scrutiny supports Linux software RAID arrays managed by `mdadm`, and Unraid parity arrays.
 
-MDADM arrays appear on the dedicated MDADM page. The SMART dashboard contains SMART device cards only, so MDADM arrays do not affect SMART host search or host-count pagination.
+Open **Storage > MDADM arrays** or the MDADM page in Classic. An array warning can appear above the drive list. Arrays do not count toward SMART drive totals, host search results or host pagination.
 
 This guide covers:
 

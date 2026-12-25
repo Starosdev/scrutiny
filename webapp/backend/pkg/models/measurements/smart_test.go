@@ -2,7 +2,7 @@ package measurements_test
 
 import (
 	"encoding/json"
-	"io/ioutil"
+	"io"
 	"os"
 	"testing"
 	"time"
@@ -13,9 +13,9 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/overrides"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/thresholds"
-	"github.com/golang/mock/gomock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func expectConsumerDriveProfilesEnabledDefault(fakeConfig *mock_config.MockInterface) {
@@ -394,7 +394,7 @@ func TestFromCollectorSmartInfo(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -443,7 +443,7 @@ func TestFromCollectorSmartInfo_Fail_Smart(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -474,7 +474,7 @@ func TestFromCollectorSmartInfo_Fail_ScrutinySmart(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -488,6 +488,57 @@ func TestFromCollectorSmartInfo_Fail_ScrutinySmart(t *testing.T) {
 	require.Equal(t, "WWN-test", smartMdl.DeviceWWN)
 	require.Equal(t, pkg.DeviceStatusFailedScrutiny|pkg.DeviceStatusFailedSmart, smartMdl.Status)
 	require.Equal(t, 17, len(smartMdl.Attributes))
+}
+
+func TestFromCollectorSmartInfo_Fail_WhenFailedNowFlagsAttribute(t *testing.T) {
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+	fakeConfig := mock_config.NewMockInterface(mockCtrl)
+	expectConsumerDriveProfilesEnabledDefault(fakeConfig)
+	fakeConfig.EXPECT().GetIntSlice("failures.transient.ata").Return([]int{195}).AnyTimes()
+	fakeConfig.EXPECT().Get("smart.attribute_overrides").Return(nil).AnyTimes()
+
+	smartDataBytes, err := os.ReadFile("../testdata/smart-fail2.json")
+	require.NoError(t, err)
+	var smartJson collector.SmartInfo
+	require.NoError(t, json.Unmarshal(smartDataBytes, &smartJson))
+
+	smartMdl := measurements.Smart{}
+	require.NoError(t, smartMdl.FromCollectorSmartInfo(fakeConfig, "WWN-test", smartJson))
+
+	// Attribute 5 carries "when_failed": "now" in the real smartctl fixture.
+	attr := smartMdl.Attributes["5"].(*measurements.SmartAtaAttribute)
+	require.Equal(t, "now", attr.WhenFailed)
+	require.True(t, pkg.AttributeStatusHas(attr.Status, pkg.AttributeStatusFailedSmart))
+
+	// The same fixture with "past" yields the warning instead.
+	smartJson.AtaSmartAttributes.Table[indexOfAtaAttribute(t, smartJson, 5)].WhenFailed = "past"
+	smartMdl = measurements.Smart{}
+	require.NoError(t, smartMdl.FromCollectorSmartInfo(fakeConfig, "WWN-test", smartJson))
+	attr = smartMdl.Attributes["5"].(*measurements.SmartAtaAttribute)
+	require.False(t, pkg.AttributeStatusHas(attr.Status, pkg.AttributeStatusFailedSmart))
+	require.True(t, pkg.AttributeStatusHas(attr.Status, pkg.AttributeStatusWarningScrutiny))
+}
+
+func indexOfAtaAttribute(t *testing.T, info collector.SmartInfo, id int) int {
+	t.Helper()
+	for i, a := range info.AtaSmartAttributes.Table {
+		if a.ID == id {
+			return i
+		}
+	}
+	t.Fatalf("attribute %d not in fixture", id)
+	return -1
+}
+
+func TestProcessNvmeSmartInfo_CriticalWarningFailsSmart(t *testing.T) {
+	sm := measurements.Smart{}
+	sm.ProcessNvmeSmartInfo(nil, collector.NvmeSmartHealthInformationLog{CriticalWarning: 4, AvailableSpare: 100, AvailableSpareThreshold: 10})
+	require.Equal(t, pkg.DeviceStatusFailedSmart|pkg.DeviceStatusFailedScrutiny, sm.Status)
+
+	sm = measurements.Smart{}
+	sm.ProcessNvmeSmartInfo(nil, collector.NvmeSmartHealthInformationLog{AvailableSpare: 100, AvailableSpareThreshold: 10})
+	require.Equal(t, pkg.DeviceStatusPassed, sm.Status)
 }
 
 // smart-fail2-helium-only.json (#1108) fails only Helium_Level (22), a pre-fail attribute with no
@@ -565,7 +616,7 @@ func TestFromCollectorSmartInfo_Fail_ScrutinyNonCriticalFailed(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -602,7 +653,7 @@ func TestFromCollectorSmartInfo_ATA_Issue587VendorSpecificSsdAttribute(t *testin
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -637,7 +688,7 @@ func TestFromCollectorSmartInfo_ATA_HddHighFlyWritesStillUsesGenericScoring(t *t
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -671,7 +722,7 @@ func TestFromCollectorSmartInfo_ATA_SsdRuntimeBadBlockStillUsesGenericScoring(t 
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -707,7 +758,7 @@ func TestFromCollectorSmartInfo_NVMe_Fail_Scrutiny(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -745,7 +796,7 @@ func TestFromCollectorSmartInfo_Nvme(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -779,7 +830,7 @@ func TestFromCollectorSmartInfo_Scsi(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -825,7 +876,7 @@ func TestFromCollectorSmartInfo_Scsi_Fail_Scrutiny(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -877,7 +928,7 @@ func TestFromCollectorSmartInfo_Scsi_Verify_ErrorCounters(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -951,7 +1002,7 @@ func TestFromCollectorSmartInfo_Scsi_Verify_Absent(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -992,7 +1043,7 @@ func TestFromCollectorSmartInfo_Scsi_SasPhy(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1088,7 +1139,7 @@ func TestFromCollectorSmartInfo_Scsi_LifetimeCounters(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1375,7 +1426,7 @@ func TestFromCollectorSmartInfo_Scsi_SAS_SSD_Endurance(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1424,7 +1475,7 @@ func TestFromCollectorSmartInfo_Scsi_SAS_SSD_Endurance_ExceedsThreshold(t *testi
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1466,7 +1517,7 @@ func TestFromCollectorSmartInfo_Scsi_SAS_EnvironmentalReports(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1501,7 +1552,7 @@ func TestFromCollectorSmartInfo_Scsi_TemperatureAttributeType(t *testing.T) {
 	defer smartDataFile.Close()
 
 	var smartJson collector.SmartInfo
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1533,7 +1584,7 @@ func TestFromCollectorSmartInfo_Scsi_TemperatureAttributeType_EnvReports(t *test
 	defer smartDataFile.Close()
 
 	var smartJson collector.SmartInfo
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -1569,7 +1620,7 @@ func TestFromCollectorSmartInfo_ATA_DeviceStatistics(t *testing.T) {
 
 	var smartJson collector.SmartInfo
 
-	smartDataBytes, err := ioutil.ReadAll(smartDataFile)
+	smartDataBytes, err := io.ReadAll(smartDataFile)
 	require.NoError(t, err)
 	err = json.Unmarshal(smartDataBytes, &smartJson)
 	require.NoError(t, err)
@@ -2573,4 +2624,58 @@ func TestAttributeThresholdValueMatchesEvaluatedField(t *testing.T) {
 	nvmeValue, ok := measurements.AttributeThresholdValue(&measurements.SmartNvmeAttribute{Value: 9})
 	require.True(t, ok)
 	require.Equal(t, int64(9), nvmeValue)
+}
+
+func TestFromCollectorSmartInfo_AtaAttributeFailedSmartSetsDeviceStatus(t *testing.T) {
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+	fakeConfig := mock_config.NewMockInterface(mockCtrl)
+	expectConsumerDriveProfilesEnabledDefault(fakeConfig)
+	fakeConfig.EXPECT().GetIntSlice("failures.transient.ata").Return([]int{}).AnyTimes()
+	fakeConfig.EXPECT().Get("smart.attribute_overrides").Return(nil).AnyTimes()
+
+	smartDataBytes, err := os.ReadFile("../testdata/smart-fail2.json")
+	require.NoError(t, err)
+	var smartJson collector.SmartInfo
+	require.NoError(t, json.Unmarshal(smartDataBytes, &smartJson))
+	smartJson.SmartStatus.Passed = true // isolate the attribute path from smart_status
+
+	smartMdl := measurements.Smart{}
+	require.NoError(t, smartMdl.FromCollectorSmartInfo(fakeConfig, "WWN-test", smartJson))
+	require.True(t, pkg.DeviceStatusHas(smartMdl.Status, pkg.DeviceStatusFailedSmart))
+}
+
+func ingestFail2WithFailedNow(t *testing.T, transient []int, overrideList interface{}, attrID int) measurements.Smart {
+	t.Helper()
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+	fakeConfig := mock_config.NewMockInterface(mockCtrl)
+	expectConsumerDriveProfilesEnabledDefault(fakeConfig)
+	fakeConfig.EXPECT().GetIntSlice("failures.transient.ata").Return(transient).AnyTimes()
+	fakeConfig.EXPECT().Get("smart.attribute_overrides").Return(overrideList).AnyTimes()
+
+	smartDataBytes, err := os.ReadFile("../testdata/smart-fail2.json")
+	require.NoError(t, err)
+	var smartJson collector.SmartInfo
+	require.NoError(t, json.Unmarshal(smartDataBytes, &smartJson))
+	smartJson.SmartStatus.Passed = true // isolate the attribute path from smart_status
+	if attrID != 5 {
+		smartJson.AtaSmartAttributes.Table[indexOfAtaAttribute(t, smartJson, 5)].ID = attrID
+	}
+
+	smartMdl := measurements.Smart{}
+	require.NoError(t, smartMdl.FromCollectorSmartInfo(fakeConfig, "WWN-test", smartJson))
+	return smartMdl
+}
+
+func TestFromCollectorSmartInfo_TransientAttributeFailedNowDoesNotFailDevice(t *testing.T) {
+	// Attribute 195 is in the default failures.transient.ata list.
+	smartMdl := ingestFail2WithFailedNow(t, []int{195}, nil, 195)
+	require.False(t, pkg.DeviceStatusHas(smartMdl.Status, pkg.DeviceStatusFailedSmart))
+}
+
+func TestFromCollectorSmartInfo_IgnoredAttributeFailedNowDoesNotFailDevice(t *testing.T) {
+	ignore := []map[string]interface{}{{"protocol": "ATA", "attribute_id": "5", "action": "ignore"}}
+	smartMdl := ingestFail2WithFailedNow(t, []int{195}, ignore, 5)
+	require.False(t, pkg.DeviceStatusHas(smartMdl.Status, pkg.DeviceStatusFailedSmart))
 }

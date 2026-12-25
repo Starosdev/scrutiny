@@ -12,10 +12,10 @@ import (
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
-	"github.com/golang/mock/gomock"
 	influxdb2 "github.com/influxdata/influxdb-client-go/v2"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 // fixes #851: exercises the device_id history rules against a real InfluxDB (CI runs influxdb:2.9).
@@ -73,6 +73,8 @@ func TestSharedWWNHistory_Integration(t *testing.T) {
 		t.Helper()
 		history, err := repo.GetSmartAttributeHistory(ctx, deviceID, DURATION_KEY_WEEK, 0, 0, nil)
 		require.NoError(t, err)
+		require.NotEmpty(t, history)
+		require.Equal(t, now.Add(-time.Hour).UTC(), history[0].Date.UTC(), "latest sample must retain its collection time")
 		temps := []int64{}
 		for _, smart := range history {
 			temps = append(temps, smart.Temp)

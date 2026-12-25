@@ -26,6 +26,7 @@ func ArchiveDevice(c *gin.Context) {
 
 	// Remove device from Home Assistant when archived
 	removeMqttDevice(c, &device)
+	removeDeviceMetrics(c, device.DeviceID)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

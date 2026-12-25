@@ -3,11 +3,13 @@ package config_test
 import (
 	"os"
 	"path"
+	"strings"
 	"testing"
 
 	"github.com/analogj/scrutiny/collector/pkg/config"
 	"github.com/analogj/scrutiny/collector/pkg/models"
 	"github.com/sirupsen/logrus"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 )
 
@@ -341,4 +343,58 @@ func TestConfiguration_GetAPIToken_EnvVar(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, "env-token-value", testConfig.GetAPIToken())
+}
+
+func TestConfiguration_GetAPIToken_Precedence(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(path.Join(dir, ".auth-token"), []byte("file-token\n"), 0o600))
+	t.Setenv("SCRUTINY_WEB_SECRETS_DIR", dir)
+	t.Setenv("SCRUTINY_WEB_AUTH_TOKEN", "")
+	t.Setenv("COLLECTOR_API_TOKEN", "")
+
+	// only the generated file
+	testConfig, err := config.Create()
+	require.NoError(t, err)
+	require.Equal(t, "file-token", testConfig.GetAPIToken())
+
+	// the server token env var beats the file
+	t.Setenv("SCRUTINY_WEB_AUTH_TOKEN", "web-env-token")
+	testConfig, err = config.Create()
+	require.NoError(t, err)
+	require.Equal(t, "web-env-token", testConfig.GetAPIToken())
+
+	// COLLECTOR_API_TOKEN beats the server token env var
+	t.Setenv("COLLECTOR_API_TOKEN", "collector-env-token")
+	testConfig, err = config.Create()
+	require.NoError(t, err)
+	require.Equal(t, "collector-env-token", testConfig.GetAPIToken())
+
+	// explicit config beats everything
+	testConfig.Set("api.token", "explicit")
+	require.Equal(t, "explicit", testConfig.GetAPIToken())
+}
+
+func TestConfiguration_ExcludeAndParallelismDefaults(t *testing.T) {
+	testConfig, err := config.Create()
+	require.NoError(t, err)
+
+	require.Empty(t, testConfig.GetStringSlice("exclude"))
+	require.True(t, testConfig.GetBool("exclude_virtual_disks"))
+	require.Equal(t, 1, testConfig.GetInt("commands.metrics_parallelism"))
+}
+
+func TestExampleMatchesDefaults(t *testing.T) {
+	example := viper.New()
+	example.SetConfigFile("../../../example.collector.yaml")
+	require.NoError(t, example.ReadInConfig())
+	defaults, err := config.Create()
+	require.NoError(t, err)
+	for _, key := range []string{
+		"host.id", "api.endpoint", "api.timeout", "commands.metrics_parallelism", "exclude_virtual_disks",
+	} {
+		t.Setenv("COLLECTOR_"+strings.ToUpper(strings.ReplaceAll(key, ".", "_")), "")
+		require.True(t, example.InConfig(key), key)
+		require.True(t, defaults.IsSet(key), key)
+		require.Equal(t, defaults.GetString(key), example.GetString(key), key)
+	}
 }

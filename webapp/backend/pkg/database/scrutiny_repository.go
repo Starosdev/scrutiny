@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -174,7 +174,8 @@ func openSQLiteDatabase(appConfig config.Interface, globalLogger logrus.FieldLog
 }
 
 // setupInfluxClient creates the InfluxDB client and runs first-time setup when the server is
-// un-initialized.
+// un-initialized. Credentials come from resolveInfluxToken/resolveInfluxPassword: generated at first
+// setup, and the configured or legacy token for an InfluxDB that was already onboarded.
 func setupInfluxClient(ctx context.Context, appConfig config.Interface, globalLogger logrus.FieldLogger) (influxdb2.Client, error) {
 	// Create a new client using an InfluxDB server base URL and an authentication token
 	influxdbUrl := fmt.Sprintf("%s://%s:%s", appConfig.GetString("web.influxdb.scheme"), appConfig.GetString("web.influxdb.host"), appConfig.GetString("web.influxdb.port"))
@@ -185,46 +186,62 @@ func setupInfluxClient(ctx context.Context, appConfig config.Interface, globalLo
 	}
 	globalLogger.Infof("InfluxDB certificate verification: %t\n", !tlsConfig.InsecureSkipVerify)
 
-	client := influxdb2.NewClientWithOptions(
-		influxdbUrl,
-		appConfig.GetString("web.influxdb.token"),
-		influxdb2.DefaultOptions().SetTLSConfig(tlsConfig),
-	)
-
 	globalLogger.Debugf("Determine Influxdb setup status...")
 	influxSetupComplete, err := InfluxSetupComplete(influxdbUrl, tlsConfig)
 	if err != nil {
-		client.Close()
 		return nil, fmt.Errorf("failed to check influxdb setup status - %w", err)
 	}
+
+	token, tokenSource, err := resolveInfluxToken(appConfig, globalLogger, influxSetupComplete)
+	if err != nil {
+		return nil, err
+	}
+	client := influxdb2.NewClientWithOptions(
+		influxdbUrl,
+		token,
+		influxdb2.DefaultOptions().SetTLSConfig(tlsConfig),
+	)
 
 	if !influxSetupComplete {
 		globalLogger.Debugf("Influxdb un-initialized, running first-time setup...")
 
-		// if no token is provided, but we have a valid server, we're going to assume this is the first setup of our server.
-		// we will initialize with a predetermined username & password, that you should change.
+		password, err := resolveInfluxPassword(appConfig, globalLogger)
+		if err != nil {
+			client.Close()
+			return nil, err
+		}
 
-		// metrics bucket will have a retention period of 8 days (since it will be down-sampled once a week)
-		// in seconds (60seconds * 60minutes * 24hours * 15 days) = 1_296_000 (see EnsureBucket() function)
-		_, err := client.SetupWithToken(
+		// The metrics bucket is created with infinite retention here; EnsureBuckets applies the
+		// configured retention right after (see web.influxdb.retention.*).
+		_, err = client.SetupWithToken(
 			ctx,
 			appConfig.GetString("web.influxdb.init_username"),
-			appConfig.GetString("web.influxdb.init_password"),
+			password,
 			appConfig.GetString(cfgInfluxDBOrg),
 			appConfig.GetString(cfgInfluxDBBucket),
 			0,
-			appConfig.GetString("web.influxdb.token"),
+			token,
 		)
 		if err != nil {
 			client.Close()
 			return nil, err
 		}
+	} else {
+		warnIfInfluxRejectsToken(ctx, client, appConfig.GetString(cfgInfluxDBOrg), tokenSource, globalLogger)
 	}
 	return client, nil
 }
 
 func newScrutinyRepository(appConfig config.Interface, globalLogger logrus.FieldLogger, runMigrations bool) (_ DeviceRepo, err error) {
 	backgroundContext := context.Background()
+
+	// Refuse a too-old SQLite database before the connection pragmas (journal_mode=WAL) or the
+	// InfluxDB setup touch anything.
+	if runMigrations && appConfig.GetString(cfgDatabaseType) != dialectPostgres {
+		if precheckErr := precheckSQLiteDatabase(appConfig.GetString(cfgDatabaseLocation), globalLogger); precheckErr != nil {
+			return nil, precheckErr
+		}
+	}
 
 	database, err := openGormDatabase(appConfig, globalLogger)
 	if err != nil {
@@ -413,7 +430,7 @@ func InfluxSetupComplete(influxEndpoint string, tlsConfig *tls.Config) (bool, er
 	}
 	defer res.Body.Close()
 
-	body, err := ioutil.ReadAll(res.Body)
+	body, err := io.ReadAll(res.Body)
 	if err != nil {
 		return false, err
 	}
@@ -760,12 +777,16 @@ func (sr *scrutinyRepository) applySummaryRecord(summaries map[string]*models.De
 	}
 	smartSummary.PercentageUsed = extractPercentageUsed(values)
 	smartSummary.WearoutValue = extractWearoutValue(values)
+	smartSummary.Reallocated = asInt64Ptr(values["attr.5.raw_value"])
+	smartSummary.Pending = asInt64Ptr(values["attr.197.raw_value"])
+	smartSummary.Uncorrectable = asInt64Ptr(values["attr.198.raw_value"])
+	smartSummary.MediaErrors = asInt64Ptr(values["attr.media_errors.value"])
+	smartSummary.GrownDefects = asInt64Ptr(values["attr.scsi_grown_defect_list.value"])
 
-	// Compute simplified replacement risk from the fetched counter attrs.
-	protocol := summaries[devID].Device.DeviceProtocol
-	riskScore, riskCategory := summaryRiskScore(protocol, values)
-	smartSummary.RiskScore = &riskScore
-	smartSummary.RiskCategory = string(riskCategory)
+	if riskScore := summaries[devID].Device.ReplacementRiskScore; riskScore != nil {
+		smartSummary.RiskScore = riskScore
+		smartSummary.RiskCategory = string(models.ScoreToRiskCategory(*riskScore))
+	}
 
 	summaries[devID].SmartResults = smartSummary
 }

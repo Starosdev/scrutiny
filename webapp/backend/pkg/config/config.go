@@ -2,8 +2,10 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"strings"
 
+	"github.com/analogj/scrutiny/pkg/secrets"
 	"github.com/analogj/scrutiny/pkg/utils"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/errors"
 	"github.com/sirupsen/logrus"
@@ -11,6 +13,11 @@ import (
 )
 
 const DB_USER_SETTINGS_SUBKEY = "user"
+
+// DefaultMaxBodyBytes is the default web.listen.max_body_bytes (16 MiB).
+const DefaultMaxBodyBytes int64 = 16 << 20
+
+const webListenMaxBodyBytesKey = "web.listen.max_body_bytes"
 
 // WebZFSAllowPoolModificationsKey controls whether user-facing ZFS pool mutation endpoints are enabled.
 const WebZFSAllowPoolModificationsKey = "web.zfs.allow_pool_modifications"
@@ -49,6 +56,15 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.listen.read_timeout_seconds", 10)
 	c.SetDefault("web.listen.write_timeout_seconds", 30)
 	c.SetDefault("web.listen.idle_timeout_seconds", 60)
+	// Reverse proxies whose X-Forwarded-For header is trusted for the client IP (login rate limiting, logs).
+	// Empty (default) trusts no proxy, so the TCP peer address is always used.
+	c.SetDefault("web.listen.trusted_proxies", []string{})
+	// Largest accepted request body, in bytes. The biggest realistic collector payload (a FARM-merged
+	// smartctl report) is a few hundred KiB; 16 MiB leaves two orders of magnitude of headroom.
+	c.SetDefault(webListenMaxBodyBytesKey, DefaultMaxBodyBytes)
+	c.SetDefault("web.devices.auto_archive_stale_days", 0) // 0 = never auto-archive silent devices
+	// Directory for generated PDF reports. Not settable through the API.
+	c.SetDefault("web.reports.path", "/opt/scrutiny/reports")
 	c.SetDefault("web.src.frontend.path", "/opt/scrutiny/web")
 	c.SetDefault("web.database.location", "/opt/scrutiny/config/scrutiny.db")
 	c.SetDefault("web.database.journal_mode", "WAL")
@@ -70,16 +86,21 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.influxdb.org", "scrutiny")
 	c.SetDefault("web.influxdb.bucket", "metrics")
 	c.SetDefault("web.influxdb.init_username", "admin")
-	c.SetDefault("web.influxdb.init_password", "password12345")
-	c.SetDefault("web.influxdb.token", "scrutiny-default-admin-token")
+	// Empty by default: at first InfluxDB setup Scrutiny generates both and saves them under
+	// web.secrets.dir. Installs initialized by 1.x/2.0-beta still authenticate with the legacy
+	// default token (see database.LegacyInfluxToken).
+	c.SetDefault("web.influxdb.init_password", "")
+	c.SetDefault("web.influxdb.token", "")
 	c.SetDefault("web.influxdb.tls.insecure_skip_verify", false)
 	c.SetDefault("web.influxdb.retention_policy", true)
 
 	// InfluxDB retention period settings (in seconds)
-	// daily bucket: 15 days = 60*60*24*15 = 1,296,000 seconds
-	c.SetDefault("web.influxdb.retention.daily", 1_296_000)
-	// weekly bucket: 9 weeks = 60*60*24*7*9 = 5,443,200 seconds
-	c.SetDefault("web.influxdb.retention.weekly", 5_443_200)
+	// daily bucket: 21 days = 60*60*24*21 = 1,814,400 seconds. The weekly downsample task reads
+	// days 7-14, so this leaves 7 days for a missed task run to catch up before data ages out.
+	c.SetDefault("web.influxdb.retention.daily", 1_814_400)
+	// weekly bucket: 13 weeks = 60*60*24*7*13 = 7,862,400 seconds. The monthly task reads up to
+	// 2 months back, so this leaves about a month of margin.
+	c.SetDefault("web.influxdb.retention.weekly", 7_862_400)
 	// monthly bucket: 25 months = 60*60*24*7*(52+52+4) = 65,318,400 seconds
 	c.SetDefault("web.influxdb.retention.monthly", 65_318_400)
 
@@ -108,10 +129,12 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.mqtt.retain", true)
 
 	// Authentication settings
-	// Auth is disabled by default for backward compatibility with existing deployments.
-	// When enabled, all API endpoints (except /api/health and /api/auth/*) require
-	// a valid Bearer token in the Authorization header.
+	// Auth is disabled by default. When enabled, all API endpoints (except /api/health and /api/auth/*)
+	// require a valid Bearer token in the Authorization header. The omnibus image generates a token when
+	// none is set; hub/spoke deployments must set web.auth.token.
 	c.SetDefault("web.auth.enabled", false)
+	// Directory where generated secrets (auth token, JWT secret) are persisted with mode 0600.
+	c.SetDefault("web.secrets.dir", secrets.DefaultDir)
 	c.SetDefault("web.auth.token", "")
 	c.SetDefault("web.auth.jwt_secret", "")
 	c.SetDefault("web.auth.jwt_expiry_hours", 24)
@@ -192,19 +215,6 @@ func (c *configuration) ReadConfig(configFilePath string, logger *logrus.Entry) 
 // This function ensures that the merged config works correctly.
 func (c *configuration) ValidateConfig() error {
 
-	//the following keys are deprecated, and no longer supported
-	/*
-		- notify.filter_attributes (replaced by metrics.status.filter_attributes SETTING)
-		- notify.level (replaced by metrics.notify.level and metrics.status.threshold SETTING)
-	*/
-	//TODO add docs and upgrade doc.
-	if c.IsSet("notify.filter_attributes") {
-		return errors.ConfigValidationError("`notify.filter_attributes` configuration option is deprecated. Replaced by option in Dashboard Settings page")
-	}
-	if c.IsSet("notify.level") {
-		return errors.ConfigValidationError("`notify.level` configuration option is deprecated. Replaced by option in Dashboard Settings page")
-	}
-
 	switch c.GetString("web.database.type") {
 	case "sqlite":
 	case "postgres":
@@ -215,10 +225,9 @@ func (c *configuration) ValidateConfig() error {
 		return errors.ConfigValidationError("`web.database.type` must be sqlite or postgres")
 	}
 
-	// When authentication is enabled, a master API token must be provided.
-	// Without a token, there would be no way to authenticate.
-	if c.GetBool("web.auth.enabled") && c.GetString("web.auth.token") == "" {
-		return errors.ConfigValidationError("`web.auth.token` is required when `web.auth.enabled` is true. Set it in scrutiny.yaml or via SCRUTINY_WEB_AUTH_TOKEN env var.")
+	// GetInt64 turns text such as "16MB" into 0, which would disable the limit.
+	if n, err := strconv.ParseInt(c.GetString(webListenMaxBodyBytesKey), 10, 64); err != nil || n < 0 {
+		return errors.ConfigValidationError("`web.listen.max_body_bytes` must be a whole number of bytes, for example 16777216. Use 0 to disable the limit.")
 	}
 
 	return nil

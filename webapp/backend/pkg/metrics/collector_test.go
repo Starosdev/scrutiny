@@ -1,9 +1,11 @@
 package metrics
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	metricsModels "github.com/analogj/scrutiny/webapp/backend/pkg/models/metrics"
@@ -11,6 +13,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func TestCollectorIncludesZFSAndWorkloadMetrics(t *testing.T) {
@@ -207,6 +210,35 @@ func TestCollectorExportsLatestSelfTestStatus(t *testing.T) {
 		"device_id": "dev-1",
 		"wwn":       "wwn-1",
 	})
+}
+
+func TestCollectorLoadInitialDataSkipsArchivedDevices(t *testing.T) {
+	repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+	repo.EXPECT().GetSummary(gomock.Any()).Return(map[string]*models.DeviceSummary{
+		"active":   {Device: models.Device{DeviceID: "active", DeviceProtocol: "NVMe"}},
+		"archived": {Device: models.Device{DeviceID: "archived", DeviceProtocol: "NVMe", Archived: true}},
+	}, nil)
+	repo.EXPECT().GetSmartAttributeHistory(gomock.Any(), gomock.Any(), "forever", 1, 0, nil).
+		Return([]measurements.Smart{{Temp: 30}}, nil).AnyTimes()
+	repo.EXPECT().GetWorkloadInsights(gomock.Any(), gomock.Any()).Return(nil, nil)
+	repo.EXPECT().GetZFSPoolsSummary(gomock.Any()).Return(nil, nil)
+
+	collector := NewCollector(logrus.New().WithField("test", t.Name()))
+	require.NoError(t, collector.LoadInitialData(repo, context.Background()))
+
+	require.Contains(t, collector.devices, "active")
+	require.NotContains(t, collector.devices, "archived")
+}
+
+func TestCollectorUpdateDeviceMetricsDropsArchivedDevice(t *testing.T) {
+	collector := NewCollector(logrus.New().WithField("test", t.Name()))
+	device := models.Device{DeviceID: "dev-1"}
+	collector.UpdateDeviceMetrics(&device, &measurements.Smart{}, models.DeviceSelfTestHealth{})
+	require.Contains(t, collector.devices, "dev-1")
+
+	device.Archived = true
+	collector.UpdateDeviceMetrics(&device, &measurements.Smart{}, models.DeviceSelfTestHealth{})
+	require.NotContains(t, collector.devices, "dev-1")
 }
 
 func TestCollectorOmitsOptionalWorkloadMetricsAndHandlesUnknownStates(t *testing.T) {

@@ -86,3 +86,90 @@ tr.attribute-row:not(.attribute-expanded-row):active {
     }
 }
 
+
+.device-view {
+    overflow-wrap: anywhere;
+    .neighbors { margin-bottom: 20px; }
+    .neighbors a { display: flex; align-items: center; min-height: 44px; }
+    .neighbors a:first-child { margin-right: auto; }
+    .evidence-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 44px; align-items: start; }
+    .diagnosis h2 { font-weight: 700; }
+    .evidence-grid.full { display: block; }
+    .readings { min-width: 0; }
+    .readings .rg-heading { margin-bottom: 10px; }
+    button:not(.rg-button) { min-height: 44px; font-weight: 600; color: var(--rg-link); }
+    .diagnosis {
+        border-top: 2px solid var(--rg-edge); border-bottom: 1px solid var(--rg-rule);
+        padding-block: 18px; display: flex; justify-content: space-between; gap: 18px;
+        &.failure { border-top-color: var(--rg-fail); }
+        p { margin: 6px 0 0; color: var(--rg-muted); }
+        button { text-align: right; font-size: 18px; flex-shrink: 0; max-width: 40%; }
+        button.rg-failed { color: var(--rg-fail); }
+    }
+    .advice, .reasons, .diagnosis p { max-width: 80ch; }
+    .advice { margin: 18px 0; }
+    .reasons dt { font-weight: 600; margin-top: 14px; }
+    .reasons dd { margin: 3px 0; color: var(--rg-muted); }
+    .reading-table {
+        overflow-x: auto;
+        th:first-child { min-width: 9em; }
+        td, th:not(:first-child) { white-space: nowrap; }
+        caption, td span { display: none; }
+    }
+    @media (max-width: 540px) {
+        .reading-table.long {
+            table, tbody { display: block; }
+            caption { display: block; color: var(--rg-muted); text-align: left; margin-bottom: 6px; }
+            thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+            tr { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+            th { grid-column: 1 / -1; border: none; padding-bottom: 0; }
+            th small { display: inline; margin-left: 8px; }
+            td span { display: block; font: 500 12px Inter, sans-serif; color: var(--rg-muted); }
+        }
+    }
+    .sections {
+        display: flex; overflow: auto; gap: 24px; margin-block: 16px; border-bottom: 1px solid var(--rg-rule);
+        button { white-space: nowrap; flex: none; color: var(--rg-muted); border-bottom: 3px solid transparent; }
+        button[aria-pressed=true] { color: var(--rg-ink); border-color: var(--rg-link); }
+        button:focus-visible { outline-offset: -3px; }
+    }
+    table { width: 100%; margin-bottom: 10px; }
+    th, td { border-bottom: 1px solid var(--rg-rule); padding: 8px 12px; text-align: right; }
+    thead { background: var(--rg-tint); color: var(--rg-muted); font-size: 13px; }
+    th:first-child, th button { text-align: left; }
+    th button:not(.rg-button) { color: inherit; min-height: 32px; }
+    th button:hover { text-decoration: underline; }
+    td, dd { font: 500 14px 'IBM Plex Mono', monospace; }
+    .hot { background: var(--rg-soft); }
+    .hot td:last-child, .hot small { color: var(--rg-fail); }
+    .identity {
+        border: 1px solid var(--rg-edge); border-radius: 7px; padding: 24px 20px 10px;
+        box-shadow: inset 0 0 0 4px var(--rg-tint);
+        svg { color: var(--rg-muted); }
+        .rg-controls div { flex: 1; }
+        code { font-size: 25px; }
+        dl { margin: 18px 0 0; }
+        dl div { border-top: 1px solid var(--rg-rule); padding-block: 11px; display: flex; justify-content: space-between; gap: 10px; }
+        dt { color: var(--rg-muted); }
+        dd { margin: 0; text-align: right; }
+    }
+    @media (max-width: 980px) {
+        .evidence-grid { display: block; }
+        .identity, .wide { display: none; }
+        .neighbors { margin-bottom: 8px; font-size: 13px; }
+        .sections { justify-content: space-between; gap: 10px; font-size: 14px; margin-block: 8px; }
+        .advice { margin: 12px 0; }
+        th, td { padding: 7px 4px; font-size: 13px; }
+        .diagnosis { flex-wrap: wrap; gap: 6px; padding-block: 12px; }
+        .diagnosis button { text-align: left; max-width: 100%; }
+        .diagnosis small { display: inline; margin-left: 6px; }
+        > .rg-heading { flex-wrap: nowrap; align-items: flex-start; }
+    }
+    @media (max-width: 959px) and (max-height: 480px) {
+        .neighbors { margin-bottom: 0; }
+        > .rg-heading { margin-bottom: 8px; }
+        .diagnosis { padding-block: 8px; }
+        .advice { margin: 8px 0; }
+    }
+}
+.register-sections { padding: 0; color: var(--rg-ink); }

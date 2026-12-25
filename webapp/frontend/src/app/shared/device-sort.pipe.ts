@@ -11,7 +11,7 @@ export class DeviceSortPipe implements PipeTransform {
         // Mirrors summaryStatusValue in the backend summary page sort.
         return function (a: any, b: any): number {
             function severity(deviceSummary): number {
-                if (!deviceSummary.smart) {
+                if (!deviceSummary.smart && !deviceSummary.device.has_forced_failure && !(deviceSummary.device.device_status & statusThreshold)) {
                     return 1; // unknown, matches the badge shown without SMART results
                 }
                 if (deviceSummary.device.has_forced_failure) {

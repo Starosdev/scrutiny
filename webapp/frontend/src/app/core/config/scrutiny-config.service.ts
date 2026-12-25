@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { TREO_APP_CONFIG } from '@treo/services/config/config.constants';
 import { BehaviorSubject, EMPTY, Observable, Subject } from 'rxjs';
@@ -11,6 +11,8 @@ import { merge } from 'lodash';
     providedIn: 'root',
 })
 export class ScrutinyConfigService {
+    readonly saveFailed = signal(false);
+    readonly loadFailed = signal(false);
     private readonly _httpClient = inject(HttpClient);
 
     // Private
@@ -32,6 +34,7 @@ export class ScrutinyConfigService {
                 concatMap((value) =>
                     this._save(value).pipe(
                         catchError((error) => {
+                            this.saveFailed.set(true);
                             console.error('Failed to save settings:', error);
                             return EMPTY;
                         })
@@ -75,6 +78,7 @@ export class ScrutinyConfigService {
                         };
                     }),
                     tap((settings: AppConfig) => {
+                        this.loadFailed.set(false);
                         this._config.next(settings);
                     })
                 )
@@ -82,6 +86,7 @@ export class ScrutinyConfigService {
                     error: (error) => {
                         // Let the next subscriber, such as the settings dialog, try again.
                         this._hasLoadedRemoteConfig = false;
+                        this.loadFailed.set(true);
                         console.error('Failed to load settings:', error);
                     },
                 });
@@ -135,7 +140,10 @@ export class ScrutinyConfigService {
                     uptime_kuma_config: response.uptime_kuma_config ?? current.uptime_kuma_config,
                 };
             }),
-            tap((settings: AppConfig) => this._config.next(settings))
+            tap((settings: AppConfig) => {
+                this.saveFailed.set(false);
+                this._config.next(settings);
+            })
         );
     }
 

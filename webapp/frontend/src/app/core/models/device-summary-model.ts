@@ -11,6 +11,11 @@ export interface DeviceSummaryModel {
 }
 
 export interface SmartSummary {
+    reallocated?: number;
+    pending?: number;
+    uncorrectable?: number;
+    media_errors?: number;
+    grown_defects?: number;
     collector_date?: string;
     temp?: number;
     power_on_hours?: number;
@@ -19,7 +24,7 @@ export interface SmartSummary {
     percentage_used?: number;
     // wearout_value: ATA attributes 177, 233, 231, 232 (0-100%, higher = healthier)
     wearout_value?: number;
-    // Replacement risk indicator (simplified score; full detail at /api/device/:id/replacement-risk)
+    // Replacement risk stored at the last upload; breakdown at /api/device/:id/replacement-risk
     risk_score?: number;
     risk_category?: 'healthy' | 'monitor' | 'plan_replacement' | 'replace_soon';
 }

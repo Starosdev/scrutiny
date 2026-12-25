@@ -68,6 +68,7 @@ func updateHostsArchived(c *gin.Context, archived bool) {
 				}
 				if archived {
 					removeMqttDevice(c, &devices[i])
+					removeDeviceMetrics(c, devices[i].DeviceID)
 				} else {
 					devices[i].Archived = false
 					publishMqttDeviceDiscovery(c, &devices[i])
@@ -117,6 +118,7 @@ func PurgeHosts(c *gin.Context) {
 		for i := range devices {
 			if devices[i].HostId == result.HostID {
 				removeMqttDevice(c, &devices[i])
+				removeDeviceMetrics(c, devices[i].DeviceID)
 			}
 		}
 	}

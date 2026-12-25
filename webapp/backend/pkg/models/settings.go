@@ -29,7 +29,6 @@ type Settings struct {
 		TemperatureDurationMinutes      int    `json:"temperature_duration_minutes" mapstructure:"temperature_duration_minutes"`
 		FilesystemUsageThresholdPercent int    `json:"filesystem_usage_threshold_percent" mapstructure:"filesystem_usage_threshold_percent"`
 		NotificationQuietStart          string `json:"notification_quiet_start" mapstructure:"notification_quiet_start"`
-		ReportPDFPath                   string `json:"report_pdf_path" mapstructure:"report_pdf_path"`
 		ReportMonthlyTime               string `json:"report_monthly_time" mapstructure:"report_monthly_time"`
 		ReportWeeklyTime                string `json:"report_weekly_time" mapstructure:"report_weekly_time"`
 		ReportDailyTime                 string `json:"report_daily_time" mapstructure:"report_daily_time"`
@@ -85,6 +84,15 @@ type Settings struct {
 		ShowWorkload bool `json:"show_workload" mapstructure:"show_workload"`
 	} `json:"navigation" mapstructure:"navigation"`
 	// Scheduled report settings
+}
+
+// Redacted returns a copy with every secret-bearing field cleared, for callers below admin scope.
+// The Uptime Kuma push URL carries its push token in the path, so it lets the holder forge heartbeats.
+// TestSettingsRedactedClearsEverythingNotAllowlisted forces a decision for each new string field.
+func (s *Settings) Redacted() Settings {
+	c := *s
+	c.Metrics.UptimeKumaPushURL = ""
+	return c
 }
 
 // defaultStr sets *p to def if *p is empty.
@@ -147,5 +155,4 @@ func (s *Settings) ApplyDefaults() {
 	defaultStr(&s.Metrics.ReportWeeklyTime, "08:00")
 	defaultInt(&s.Metrics.ReportMonthlyDay, 1) // 1st of the month
 	defaultStr(&s.Metrics.ReportMonthlyTime, "08:00")
-	defaultStr(&s.Metrics.ReportPDFPath, "/opt/scrutiny/reports")
 }

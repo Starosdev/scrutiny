@@ -53,11 +53,15 @@ type DeviceRepo interface {
 	// It returns ErrAmbiguousWWN when more than one device holds the WWN.
 	GetDeviceByWWN(ctx context.Context, wwn string) (models.Device, error)
 	UpdateDeviceArchived(ctx context.Context, deviceID string, archived bool) error
+	// AutoArchiveDevice archives a device on behalf of the missed-ping monitor and sets its
+	// auto_archived flag, which UpdateDeviceArchived clears.
+	AutoArchiveDevice(ctx context.Context, deviceID string) error
 	UpdateDeviceMuted(ctx context.Context, deviceID string, muted bool) error
 	UpdateDeviceLabel(ctx context.Context, deviceID string, label string) error
 	UpdateDeviceMaxTBW(ctx context.Context, deviceID string, maxTBW float64) error
 	UpdateDeviceSmartDisplayMode(ctx context.Context, deviceID string, mode string) error
 	UpdateDeviceHasForcedFailure(ctx context.Context, deviceID string, hasForcedFailure bool) error
+	UpdateDeviceReplacementRiskScore(ctx context.Context, deviceID string, score int) error
 	UpdateDeviceMissedPingTimeout(ctx context.Context, deviceID string, timeoutMinutes int) error
 	MergeDevices(ctx context.Context, sourceDeviceID string, destinationDeviceID string) error
 	DeleteDevice(ctx context.Context, deviceID string) error
@@ -178,4 +182,14 @@ type DeviceRepo interface {
 	SaveNotifyUrl(ctx context.Context, notifyUrl *models.NotifyUrl) error
 	DeleteNotifyUrl(ctx context.Context, id uint) error
 	UpdateNotifyUrlHeartbeat(ctx context.Context, id uint, enabled bool) error
+
+	// API token operations (named, scoped bearer tokens; only the hash is stored)
+	CreateAPIToken(ctx context.Context, token *models.ApiToken) error
+	ListAPITokens(ctx context.Context) ([]models.ApiToken, error)
+	// RevokeAPIToken marks the token revoked; it returns gorm.ErrRecordNotFound for an unknown id.
+	RevokeAPIToken(ctx context.Context, id uint) error
+	// GetActiveAPITokenByHash returns the token with this hash if it is neither revoked nor expired.
+	GetActiveAPITokenByHash(ctx context.Context, tokenHash string) (*models.ApiToken, error)
+	// TouchAPIToken records a use of the token, writing at most once per minute.
+	TouchAPIToken(ctx context.Context, id uint) error
 }

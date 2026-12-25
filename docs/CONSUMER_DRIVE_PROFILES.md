@@ -86,7 +86,7 @@ Low-confidence entries are ignored and fall back to generic ATA behavior.
 
 The feature is enabled by default and can be disabled globally in the dashboard:
 
-- `Settings` -> `Consumer Drive Profiles`
+- **Settings > Health and alerts > Consumer Drive Profiles**
 
 Persisted setting key:
 
@@ -98,7 +98,7 @@ When disabled, Scrutiny uses generic ATA rules even for drives that would otherw
 
 Operators can exclude specific profile families without disabling the whole feature:
 
-- `Settings` -> `Consumer Drive Profile Denylist`
+- **Settings > Health and alerts > Consumer Drive Profile Denylist**
 
 Persisted setting key:
 

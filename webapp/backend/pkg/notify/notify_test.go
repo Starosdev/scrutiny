@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,9 +23,9 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	"github.com/gin-gonic/gin"
-	"github.com/golang/mock/gomock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func writeExecutable(t *testing.T, dir, name, content string) string {
@@ -135,6 +138,18 @@ func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithCriticalAttrs(t 
 
 	//assert
 	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+}
+
+func TestShouldNotify_NvmeCriticalWarning_SmartThreshold(t *testing.T) {
+	t.Parallel()
+	smartAttrs := measurements.Smart{}
+	smartAttrs.ProcessNvmeSmartInfo(nil, collector.NvmeSmartHealthInformationLog{CriticalWarning: 1, AvailableSpare: 100, AvailableSpareThreshold: 10})
+	device := models.Device{DeviceStatus: smartAttrs.Status, DeviceProtocol: pkg.DeviceProtocolNvme}
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
+
+	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, pkg.MetricsStatusThresholdSmart, pkg.MetricsStatusFilterAttributesCritical, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithMultipleCriticalAttrs(t *testing.T) {
@@ -508,6 +523,21 @@ func TestShouldNotify_WarnLevel_PassedDeviceWithWarnAttr(t *testing.T) {
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert: warn level should trigger on a device with only warning attributes
 	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+}
+
+// A when_failed "past" attribute is a Scrutiny warning: it notifies at warn level and not at fail level.
+func TestShouldNotify_WarnLevel_WhenFailedPastAttribute(t *testing.T) {
+	t.Parallel()
+	attr := (&measurements.SmartAtaAttribute{AttributeId: 5, WhenFailed: "past"}).PopulateAttributeStatus(nil, false)
+	require.Equal(t, pkg.AttributeStatusWarningScrutiny, attr.Status)
+	device := models.Device{DeviceStatus: pkg.DeviceStatusPassed}
+	smartAttrs := measurements.Smart{Attributes: map[string]measurements.SmartAttribute{"5": attr}}
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
+
+	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_WarnLevel_PassedDeviceWithFailLevelSetting(t *testing.T) {
@@ -1140,6 +1170,8 @@ func TestSendAppriseNotification_Text(t *testing.T) {
 	require.Contains(t, string(argsData), "text")
 	require.Contains(t, string(argsData), "mailto://example.com?to=alerts@example.com")
 	require.NotContains(t, string(argsData), "apprise+mailto://")
+	// "--" must come right before the target so it can never be parsed as an option.
+	require.Regexp(t, `--\s+mailto://example\.com`, string(argsData))
 }
 
 func TestSendAppriseNotification_HTML(t *testing.T) {
@@ -1267,6 +1299,23 @@ func TestSendSMTPNotification_MultipartAlternative(t *testing.T) {
 	require.Contains(t, data, "Content-Type: text/html; charset=UTF-8")
 	require.Contains(t, data, "plain text body")
 	require.Contains(t, data, "<p>html body</p>")
+}
+
+func TestSendToUrls_ShoutrrrGeneric(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.Method != http.MethodPost || string(body) != "Drive warning" || r.URL.Path != "/notify" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	n := Notify{Logger: logrus.StandardLogger(), Payload: Payload{Message: "Drive warning"}}
+	target := "generic://" + server.Listener.Addr().String()
+	require.NoError(t, n.SendToUrls([]string{target + "/notify?disabletls=yes"}))
+	require.Error(t, n.SendToUrls([]string{target + "/missing?disabletls=yes"}))
 }
 
 func TestSendToUrls_SMTPUsesNativeSender(t *testing.T) {

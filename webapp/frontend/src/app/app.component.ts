@@ -1,5 +1,7 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, ChangeDetectionStrategy, inject, DOCUMENT, signal } from '@angular/core';
+import { InterfaceService } from './core/interface.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 
 @Component({
     selector: 'app-root',
@@ -8,4 +10,14 @@ import { RouterOutlet } from '@angular/router';
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [RouterOutlet],
 })
-export class AppComponent {}
+export class AppComponent {
+    readonly failed = signal('');
+    readonly router = inject(Router);
+    constructor() {
+        this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+            if (event instanceof NavigationError) this.failed.set(event.url);
+            if (event instanceof NavigationEnd || event instanceof NavigationStart) this.failed.set('');
+        });
+        inject(DOCUMENT).body.classList.toggle('register-ui', !inject(InterfaceService).classic);
+    }
+}

@@ -1,16 +1,20 @@
 # SMART Host Management
 
-Scrutiny groups SMART devices by non-empty collector `host_id` values. Open **Hosts** from desktop navigation or **Settings > SMART Host Management** on mobile.
+Scrutiny groups SMART devices by non-empty collector `host_id` values. Open **Hosts** from desktop navigation or **More > Hosts** on mobile. In Classic mobile use **Settings > SMART Host Management**.
 
 The host page does not include ZFS pools, MDADM arrays, Btrfs filesystems, filesystem-capacity records, or devices whose collector did not send a host ID.
 
 ## SMART dashboard navigation
 
-The SMART dashboard keeps all devices from each host on the same page. It shows host search and page controls when the current view has more than one SMART host group. Active and archived views count groups separately. Devices without a host ID share one group.
+The default **Drives** list sorts failures across hosts. Select a host beside the list or use **Filter > Host** on smaller screens. Search includes drive labels, names, identifiers, models and hosts. Filtering happens before paging on servers that support the register. Older servers show a page-only notice. The host selector filters results. It never selects devices for an administrative action.
+
+### Cards and Classic
+
+The card dashboard keeps all devices from each host on the same page. It shows host search and page controls when the current view has more than one SMART host group. Active and archived views count groups separately. Devices without a host ID share one group.
 
 Use **Search hosts** to filter host IDs across all pages. Search is case-insensitive. The search field and **Clear** remain available even when no hosts match.
 
-Dashboard Settings shows **Hosts Per Page** when there are multiple active SMART host groups. Choose 5, 10, 25, or 50 hosts per page. The default is 10. Scrutiny keeps your selection when the field is hidden.
+**Settings > Display** (Dashboard Settings in Classic) shows **Hosts Per Page** when there are multiple active SMART host groups. Choose 5, 10, 25, or 50 hosts per page. The default is 10. Scrutiny keeps your selection when the field is hidden.
 
 Archiving, unarchiving, or deleting a device reloads the current page. If that page no longer exists, Scrutiny loads the last valid page. MDADM arrays remain on the dedicated MDADM page.
 

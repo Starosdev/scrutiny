@@ -189,7 +189,7 @@ After enabling ZFS monitoring:
 
 2. Open the Scrutiny web UI
 
-3. Click on "ZFS Pools" in the navigation bar
+3. Open **Storage > ZFS pools** or **ZFS Pools** in Classic.
 
 4. You should see your ZFS pools listed with their current status
 
@@ -269,7 +269,7 @@ Every metrics upload is compared with the state stored from the previous upload.
 - the pool status changes away from `ONLINE` (`DEGRADED`, `FAULTED`, `OFFLINE`, `UNAVAIL`, `REMOVED`), including a change from one unhealthy status to another,
 - a pool-level error total grows (`total_read_errors`, `total_write_errors`, `total_checksum_errors`),
 - a scrub finishes with `scrub_errors_count` above 0,
-- `capacity_percent` reaches the **Filesystem Usage Threshold** set in the dashboard settings (`metrics.filesystem_usage_threshold_percent`, 1 to 100; 0 disables it).
+- `capacity_percent` reaches the **Filesystem Usage Threshold** under **Settings > Health and alerts** (`metrics.filesystem_usage_threshold_percent`, 1 to 100; 0 disables it).
 
 One notification carries every reason found in that upload. Its `failure_type` is the most severe one: `ZFSPoolDegraded`, then `ZFSDeviceErrors`, then `ZFSScrubErrors`, then `ZFSUsageHigh`. The `device_type` is `ZFS` and `device_serial` is the pool GUID.
 

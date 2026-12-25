@@ -40,22 +40,37 @@ export class MDADMDetailComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit(): void {
-        const uuid = this._route.snapshot.paramMap.get('uuid');
-
         this._configService.config$.pipe(takeUntil(this._unsubscribeAll)).subscribe((config) => {
             this.config = config;
             this._changeDetectorRef.markForCheck();
         });
+        this.loadArray();
+    }
 
+    failed = false;
+    loadArray(): void {
+        this.failed = false;
+        const uuid = this._route.snapshot.paramMap.get('uuid');
         this._mdadmService
             .getDetails(uuid)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((response) => {
-                this.array = response.data.array;
-                this.history = response.data.history || [];
-                this.latestMetrics = response.data.latest_metrics || null;
-                this._prepareChartData();
-                this._changeDetectorRef.markForCheck();
+            .subscribe({
+                error: () => {
+                    this.failed = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+                next: (response) => {
+                    if (!response?.data?.array) {
+                        this.failed = true;
+                        this._changeDetectorRef.markForCheck();
+                        return;
+                    }
+                    this.array = response.data.array;
+                    this.history = response.data.history || [];
+                    this.latestMetrics = response.data.latest_metrics || null;
+                    this._prepareChartData();
+                    this._changeDetectorRef.markForCheck();
+                },
             });
     }
 
@@ -81,7 +96,7 @@ export class MDADMDetailComponent implements OnInit, OnDestroy {
                 fontFamily: 'inherit',
                 foreColor: 'inherit',
                 width: '100%',
-                height: 350,
+                height: '100%',
                 type: 'line',
                 sparkline: { enabled: false },
             },
@@ -109,8 +124,8 @@ export class MDADMDetailComponent implements OnInit, OnDestroy {
                 forceNiceScale: true,
             },
             legend: {
-                position: 'top',
-                horizontalAlign: 'right',
+                position: 'bottom',
+                horizontalAlign: 'center',
             },
         };
     }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Subject, timer } from 'rxjs';
 import { exhaustMap, first, takeUntil, timeout } from 'rxjs/operators';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
@@ -89,6 +89,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     dialog = inject(MatDialog);
     private readonly router = inject(Router);
 
+    @Input() embedded = false;
+    @Input() temperatureOnly = false;
     summaryData: { [key: string]: DeviceSummaryModel };
     hostGroups: { [hostId: string]: string[] } = {};
     filesystemSummaryData: { filesystems: Record<string, FilesystemCapacityModel[]>; hosts: Record<string, FilesystemHostStatusModel> } | null = null;
@@ -152,7 +154,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
                 this.config = config;
                 this._syncDashboardShellMaxWidth();
 
-                if (oldConfig) {
+                if (oldConfig && !this.embedded) {
                     this.refreshComponent();
                 }
             }
@@ -180,24 +182,48 @@ export class DashboardComponent implements OnInit, OnDestroy {
             this._prepareChartData();
             this._changeDetectorRef.markForCheck();
         });
+        if (!this.embedded || this.temperatureOnly) this.loadTemperatureDevices();
+        if (!this.temperatureOnly) this.loadFilesystemSummary();
+    }
+
+    temperatureError = false;
+    filesystemError = false;
+
+    loadTemperatureDevices(): void {
+        this.temperatureError = false;
         this._dashboardService
             .getTemperatureDeviceOptions()
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((devices) => {
-                this.temperatureDevices = devices;
-                this.temperatureSelection.restore(devices.map((device) => device.device_id));
-                if (this.temperatureSelection.ids.length > 0) {
-                    this.loadSelectedTemperatureHistory();
-                }
-                this._changeDetectorRef.markForCheck();
+            .subscribe({
+                error: () => {
+                    this.temperatureError = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+                next: (devices) => {
+                    this.temperatureDevices = devices;
+                    this.temperatureSelection.restore(devices.map((device) => device.device_id));
+                    if (this.temperatureSelection.ids.length > 0) {
+                        this.loadSelectedTemperatureHistory();
+                    }
+                    this._changeDetectorRef.markForCheck();
+                },
             });
+    }
 
+    loadFilesystemSummary(): void {
+        this.filesystemError = false;
         this._dashboardService
             .getFilesystemSummaryData()
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((data) => {
-                this.filesystemSummaryData = data;
-                this._changeDetectorRef.markForCheck();
+            .subscribe({
+                error: () => {
+                    this.filesystemError = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+                next: (data) => {
+                    this.filesystemSummaryData = data;
+                    this._changeDetectorRef.markForCheck();
+                },
             });
     }
 
@@ -219,7 +245,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         const currentUrl = this.router.url;
         this.router.routeReuseStrategy.shouldReuseRoute = () => false;
         this.router.onSameUrlNavigation = 'reload';
-        this.router.navigate([currentUrl]);
+        this.router.navigateByUrl(currentUrl);
     }
 
     private _syncDashboardShellMaxWidth(): void {
@@ -635,13 +661,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this._dashboardService
             .getSummaryTempData(this.tempDurationKey, selectedDeviceIDs)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((tempHistoryData) => {
-                if (requestID !== this.temperatureRequestID) {
-                    return;
-                }
-                this.temperatureHistory = tempHistoryData;
-                this._updateTemperatureChartSeries(this._deviceDataTemperatureSeries());
-                this._changeDetectorRef.markForCheck();
+            .subscribe({
+                error: () => {
+                    if (requestID !== this.temperatureRequestID) return;
+                    this.temperatureError = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+                next: (tempHistoryData) => {
+                    if (requestID !== this.temperatureRequestID) {
+                        return;
+                    }
+                    this.temperatureError = false;
+                    this.temperatureHistory = tempHistoryData;
+                    this._updateTemperatureChartSeries(this._deviceDataTemperatureSeries());
+                    this._changeDetectorRef.markForCheck();
+                },
             });
     }
 

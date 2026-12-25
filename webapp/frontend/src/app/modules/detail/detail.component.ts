@@ -1,6 +1,15 @@
+import { DashboardDeviceArchiveDialogComponent } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.component';
+import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
+import { DashboardDeviceDeleteDialogComponent } from 'app/layout/common/dashboard-device-delete-dialog/dashboard-device-delete-dialog.component';
+import { staleReading } from '../dashboard/register/drive-health';
+import { InterfaceService } from 'app/core/interface.service';
+import { RegisterState } from '../dashboard/register/register-state.service';
+import { Router, RouterLink } from '@angular/router';
+import { readingChange } from './reading-change';
+import { ReadingTraceComponent } from './reading-trace.component';
 import humanizeDuration from 'humanize-duration';
-import { AfterViewInit, Component, LOCALE_ID, OnDestroy, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
-import { Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { AfterViewInit, ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
+import { DatePipe, Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { AppConfig } from 'app/core/config/app.config';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
@@ -26,7 +35,7 @@ import {
     MatFooterRowDef,
     MatFooterRow,
 } from '@angular/material/table';
-import { Subject } from 'rxjs';
+import { Subject, Observable, Subscription } from 'rxjs';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { TreoMediaWatcherService } from '@treo/services/media-watcher';
@@ -82,6 +91,14 @@ const ataNameAliases = new Map([
     ['reported ue counts', 'reported uncorrectable errors'],
     ['command timeouts', 'command timeout'],
     ['temperature celsius', 'temperature'],
+    ['temperature internal', 'temperature'],
+    ['drive temperature', 'temperature'],
+    ['device temperature', 'temperature'],
+    // Scrutiny converts these to hours.
+    ['power on minutes', 'power on hours'],
+    ['power on half minutes', 'power on hours'],
+    ['power on seconds', 'power on hours'],
+    ['power on hours and msec', 'power on hours'],
     ['reallocated event count', 'reallocation event count'],
     ['current pending sector', 'current pending sector count'],
     ['pending sector count', 'current pending sector count'],
@@ -113,6 +130,9 @@ function canonicalAtaName(label: string): string {
     ],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
+        RouterLink,
+        DatePipe,
+        ReadingTraceComponent,
         MatIconButton,
         MatIcon,
         MatTooltip,
@@ -156,6 +176,28 @@ function canonicalAtaName(label: string): string {
     ],
 })
 export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
+    readonly classic = inject(InterfaceService).classic;
+    private readonly changes = inject(ChangeDetectorRef);
+    riskError = false;
+    testsError = false;
+    benchmarkError = false;
+
+    retryReports(): void {
+        if (this.riskError) this._loadReplacementRisk(this.device.device_id);
+        if (this.testsError) this._loadSelfTests(this.device.device_id);
+        if (this.benchmarkError) this._loadPerformanceData(this.device.device_id, this.perfDurationKey);
+    }
+    readonly register = inject(RegisterState);
+    section = 'Evidence';
+    evidence: ReturnType<typeof readingChange>[] = [];
+    longReadings = false;
+    reasons: { reason: string; attributes: string[] }[] = [];
+    samples: { date: string; value: number }[] = [];
+    temperatures: { date: string; value: number }[] = [];
+    private readonly deviceChanged = new Subject<void>();
+    // Also fires when the same drive reloads, so it must not cancel dialogs or actions.
+    private readonly detailsLoaded = new Subject<void>();
+    private detailsReload = Subscription.EMPTY;
     private readonly _detailService = inject(DetailService);
     dialog = inject(MatDialog);
     private readonly _configService = inject(ScrutinyConfigService);
@@ -207,7 +249,9 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     smartAttributeTableColumns: string[];
 
     @ViewChild('smartAttributeTable', { read: MatSort })
-    smartAttributeTableMatSort: MatSort;
+    set smartAttributeTableMatSort(value: MatSort) {
+        this.smartAttributeDataSource.sort = value;
+    }
 
     // Replacement risk
     replacementRisk: ReplacementRiskModel | null = null;
@@ -249,7 +293,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
      * threshold and forced failure overrides, so the badge colors match the dashboard.
      */
     get displayedStatus(): string {
-        return DeviceStatusPipe.deviceStatusForModelWithThreshold(this.device, !!this.smart_results, this.config?.metrics?.status_threshold);
+        return DeviceStatusPipe.deviceStatusForModelWithThreshold(this.device, !!this.smart_results?.length, this.config?.metrics?.status_threshold);
     }
     // -----------------------------------------------------------------------------------------------------
     // @ Lifecycle hooks
@@ -262,11 +306,14 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         // Detect mobile breakpoint
         this._mediaWatcherService.onMediaChange$.pipe(takeUntil(this._unsubscribeAll)).subscribe(({ matchingAliases }) => {
             this.isMobile = matchingAliases.includes('lt-md');
+            this.changes.markForCheck();
         });
 
         // Subscribe to config changes
         this._configService.config$.pipe(takeUntil(this._unsubscribeAll)).subscribe((config: AppConfig) => {
             this.config = config;
+            if (!this.classic && this.smart_results?.length) this.prepareEvidence();
+            this.changes.markForCheck();
         });
 
         // Load attribute overrides
@@ -280,22 +327,40 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         // Get the data
         this._detailService.data$.pipe(takeUntil(this._unsubscribeAll)).subscribe((respWrapper) => {
-            // Store the data
-            // this.data = data;
+            if (!respWrapper?.data?.device) return;
+            this.detailsLoaded.next();
+            this.changes.markForCheck();
+            this.testsError = false;
+            this.reloadFailed = false;
+            if (this.device?.device_id !== respWrapper.data.device.device_id) {
+                this.deviceChanged.next();
+                this.actionFailed = false;
+                this.section = 'Evidence';
+                this.expandedAttribute = null;
+                this.selfTests = [];
+                this.replacementRisk = null;
+                this.performanceHistory = [];
+                this.performanceEverLoaded = false;
+                this.hasPerformanceData = false;
+                this.hasEnoughSamplesForCharts = false;
+            }
             this.device = respWrapper.data.device;
+            if (!this.classic && this.position >= 0) this.register.focusId = this.device.device_id;
             // Which overrides apply depends on the device, so rebuild once it is known.
             this._buildOverrideMap();
-            this.smart_results = respWrapper.data.smart_results;
+            this.smart_results = respWrapper.data.smart_results ?? [];
             this.filesystems = respWrapper.data.filesystems ?? [];
             this.filesystemStatus = respWrapper.data.filesystem_status ?? null;
             this.filesystemCollectorReporting = respWrapper.data.filesystem_collector_reporting ?? false;
-            this.metadata = respWrapper.metadata;
+            this.metadata = respWrapper.metadata ?? {};
 
             // Initialize display mode from device preference (default to 'scrutiny')
             this.displayMode = (this.device.smart_display_mode as 'scrutiny' | 'raw' | 'normalized') || 'scrutiny';
 
             // Store the table data
             this.smartAttributeDataSource.data = this._generateSmartAttributeTableDataSource(this.smart_results);
+
+            if (!this.classic) this.prepareEvidence();
 
             // Prepare the chart data
             this._prepareChartData();
@@ -338,15 +403,14 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                     return data[sortHeaderId];
             }
         };
-
-        // Make the data source sortable
-        this.smartAttributeDataSource.sort = this.smartAttributeTableMatSort;
     }
 
     /**
      * On destroy
      */
     ngOnDestroy(): void {
+        this.deviceChanged.complete();
+        this.detailsLoaded.complete();
         // Unsubscribe from all subscriptions
         this._unsubscribeAll.next();
         this._unsubscribeAll.complete();
@@ -355,6 +419,71 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     // -----------------------------------------------------------------------------------------------------
     // @ Private methods
     // -----------------------------------------------------------------------------------------------------
+
+    get position(): number {
+        return this.register.order.indexOf(this.device?.device_id);
+    }
+
+    get statusSource(): string {
+        if (this.device?.has_forced_failure) return 'Forced failure override';
+        const mask = this.device.device_status & (this.config?.metrics?.status_threshold || 3);
+        return ['', 'SMART failed', 'Scrutiny failed', 'SMART and Scrutiny both failed'][mask];
+    }
+
+    readonly secondarySections = ['Temperature', 'Benchmarks', 'Filesystems', 'Identity', 'Risk'];
+    get hasFailureReason(): boolean {
+        return this.evidence.some((row) => !!row.attr.status_reason && this.getAttributeStatusName(row.attr.status) === 'failed');
+    }
+
+    get headline(): string {
+        const first = this.evidence[0];
+        if (!this.smart_results.length) return this.displayedStatus === 'failed' ? 'Last known failure' : 'No SMART readings';
+        if (first && this.getAttributeStatusName(first.attr.status) === 'failed') {
+            if (this.isAta() && String(first.attr.attribute_id) === '5' && /reallocated sectors/i.test(this.getAttributeName(first.attr)) && first.change > 0) {
+                return first.change + ' more sectors reallocated';
+            }
+            return this.getAttributeName(first.attr);
+        }
+        if (this.displayedStatus === 'failed') return 'Drive check failed';
+        if (first && this.getAttributeStatusName(first.attr.status) === 'warn') return 'Attribute warning';
+        return 'Enabled checks passed';
+    }
+
+    private prepareEvidence(): void {
+        const latest = this.smart_results[0];
+        const attrs = latest?.attrs ?? {};
+        const rank = (key: string) => {
+            const status = this.getAttributeStatusName(attrs[key].status);
+            if (status === 'failed') return 0;
+            if (status === 'warn') return 1;
+            return this.getAttributeCritical(attrs[key]) ? 2 : 3;
+        };
+        const keys = Object.keys(attrs).sort((a, b) => rank(a) - rank(b));
+        this.evidence = keys.filter((key, index) => index < 3 || rank(key) < 2).map((key) => readingChange(this.smart_results, key, this.isAta()));
+        this.longReadings = this.evidence.some(({ before, latest, change }) => [before, latest, change].some((value) => value != null && String(value).length > 7));
+        const groups = new Map<string, string[]>();
+        for (const { attr } of this.evidence) {
+            const reason = attr.status_reason?.trim();
+            if (!attr.status || !reason) continue;
+            const names = groups.get(reason) ?? [];
+            names.push(this.getAttributeName(attr));
+            groups.set(reason, names);
+        }
+        this.reasons = Array.from(groups, ([reason, attributes]) => ({ reason, attributes }));
+        this.temperatures = this.smart_results.map((s) => ({
+            date: s.date,
+            value: this.config?.temperature_unit === 'fahrenheit' && Number.isFinite(s.temp) ? TemperaturePipe.celsiusToFahrenheit(s.temp) : s.temp,
+        }));
+        this.samples = this.smart_results.map((s) => {
+            const attr = s.attrs?.[keys[0]];
+            return { date: s.date, value: this.isAta() ? attr?.raw_value : attr?.value };
+        });
+    }
+
+    showAll(): void {
+        if (this.onlyCritical) this.toggleOnlyCritical();
+        this.section = 'SMART';
+    }
 
     getAttributeStatusName(attributeStatus: number): string {
         // tslint:disable:no-bitwise
@@ -406,7 +535,12 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     getAttributeName(attribute: SmartAttributeModel): string {
-        return this.ataNameOverride(attribute) || this.metadata[attribute.attribute_id]?.display_name || 'Unknown Attribute Name';
+        return (
+            this.ataNameOverride(attribute) ||
+            this.metadata[attribute.attribute_id]?.display_name ||
+            attribute.name ||
+            (this.classic ? 'Unknown Attribute Name' : 'Attribute ' + attribute.attribute_id)
+        );
     }
 
     getAttributeDescription(attributeData: SmartAttributeModel): string {
@@ -446,8 +580,13 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         const attributeMetadata = this.metadata[attributeData.attribute_id];
 
         // EXCEPTION: Transformed attributes (like temperature) always use transformed value
-        // because raw value is packed bytes that aren't human-readable
-        if (attributeMetadata?.display_type === 'transformed' && attributeData.transformed_value) {
+        // because raw value is packed bytes that aren't human-readable.
+        // The conversion is chosen by ID, so it does not apply when the drive reports a different counter there.
+        const isTransformed = attributeMetadata?.display_type === 'transformed';
+        const isOtherCounter = isTransformed && !!this.ataNameOverride(attributeData);
+        // Samples stored before the conversion existed carry 0 with a nonzero raw value.
+        const isConverted = attributeData.transformed_value || (attributeData.transformed_value === 0 && attributeData.raw_value === 0);
+        if (isTransformed && !isOtherCounter && isConverted) {
             return attributeData.transformed_value;
         }
 
@@ -461,7 +600,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             case 'scrutiny':
             default:
                 // Current behavior - use metadata display_type
-                if (attributeMetadata?.display_type === 'raw') {
+                if (attributeMetadata?.display_type === 'raw' || isOtherCounter) {
                     return attributeData.raw_value ?? attributeData.value;
                 }
                 return attributeData.value;
@@ -982,20 +1121,69 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         this._detailService.getData(this.device.device_id).pipe(takeUntil(this._unsubscribeAll)).subscribe();
     }
 
+    readonly staleReading = staleReading;
+    private readonly router = inject(Router);
+    private readonly archive = inject(DashboardDeviceArchiveDialogService);
+    actionFailed = false;
+    reloadFailed = false;
+
+    manage(action: 'archive' | 'delete'): void {
+        const d = this.device;
+        const data = { deviceId: d.device_id, title: [d.label || d.model_name, d.host_id, d.device_name].filter(Boolean).join(' / ') };
+        this.actionFailed = false;
+        let response: Observable<{ success: boolean }>;
+        if (action === 'delete') response = this.dialog.open(DashboardDeviceDeleteDialogComponent, { data }).afterClosed();
+        else if (d.archived) response = this.archive.unarchiveDevice(d.device_id);
+        else response = this.dialog.open(DashboardDeviceArchiveDialogComponent, { data }).afterClosed();
+        response.pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll)).subscribe({
+            next: (result) => {
+                if (result?.success) {
+                    this.register.clearComparison();
+                    this.router.navigateByUrl(this.register.returnTo);
+                } else if (result) this.reportActionFailure();
+            },
+            error: () => this.reportActionFailure(),
+        });
+    }
+
+    private reportActionFailure(): void {
+        this.actionFailed = true;
+        this.changes.markForCheck();
+    }
+
+    reloadDetails(): void {
+        this.detailsReload.unsubscribe();
+        this.detailsReload = this._detailService
+            .getData(this.device.device_id)
+            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .subscribe({
+                error: () => {
+                    this.reloadFailed = true;
+                    this.changes.markForCheck();
+                },
+            });
+    }
+
+    confirmReset(): void {
+        if (window.confirm('Reset the stored failure for ' + (this.device.label || this.device.device_name) + '? This does not repair the drive.')) this.resetDeviceStatus();
+    }
+
     resetDeviceStatus(): void {
         if (!this.device) return;
 
+        this.actionFailed = false;
         this._detailService
             .resetStatus(this.device.device_id)
-            .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe(() => {
-                this._detailService.getData(this.device.device_id).pipe(takeUntil(this._unsubscribeAll)).subscribe();
+            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .subscribe({
+                next: () => this.reloadDetails(),
+                error: () => this.reportActionFailure(),
             });
     }
 
     riskCategoryLabel(category: RiskCategory): string {
         const labels: Record<RiskCategory, string> = {
-            healthy: 'Healthy',
+            healthy: this.classic ? 'Healthy' : 'Low',
             monitor: 'Monitor',
             plan_replacement: 'Plan Replacement',
             replace_soon: 'Replace Soon',
@@ -1048,33 +1236,41 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     private _loadReplacementRisk(deviceId: string): void {
+        this.riskError = false;
         this._detailService
             .getReplacementRisk(deviceId)
-            .pipe(takeUntil(this._unsubscribeAll))
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
             .subscribe({
                 next: (resp) => {
+                    this.changes.markForCheck();
                     this.replacementRisk = resp?.data ?? null;
                 },
                 error: () => {
+                    this.riskError = true;
+                    this.changes.markForCheck();
                     this.replacementRisk = null;
                 },
             });
     }
 
     private _loadSelfTests(deviceId: string): void {
+        this.testsError = false;
         this.selfTestsLoading = true;
         this.selfTestsLoaded = false;
 
         this._detailService
             .getSelfTestData(deviceId)
-            .pipe(takeUntil(this._unsubscribeAll))
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
             .subscribe({
                 next: (resp) => {
+                    this.changes.markForCheck();
                     this.selfTests = resp?.data?.self_tests ?? [];
                     this.selfTestsLoading = false;
                     this.selfTestsLoaded = true;
                 },
                 error: () => {
+                    this.testsError = true;
+                    this.changes.markForCheck();
                     this.selfTests = [];
                     this.selfTestsLoading = false;
                     this.selfTestsLoaded = true;
@@ -1091,9 +1287,11 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         const globalMissedPingTimeout = this.config?.metrics?.missed_ping_timeout_minutes || 15;
 
+        const deviceId = this.device.device_id;
         const dialogRef = this.dialog.open(DetailSettingsComponent, {
             width: '600px',
             data: {
+                deviceId,
                 curMuted: this.device.muted,
                 curLabel: this.device.label,
                 curMissedPingTimeoutOverride: this.device.missed_ping_timeout_override || 0,
@@ -1101,30 +1299,13 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             },
         });
 
-        dialogRef.afterClosed().subscribe((result: undefined | null | { muted: boolean; label: string; missedPingTimeoutOverride: number }) => {
-            if (!result || !this.device) return;
-
-            const promises: Promise<any>[] = [];
-
-            if (result.muted !== this.device.muted) {
-                promises.push(this._detailService.setMuted(this.device.device_id, result.muted).toPromise());
-            }
-
-            if (result.label !== this.device.label) {
-                promises.push(this._detailService.setLabel(this.device.device_id, result.label).toPromise());
-            }
-
-            const currentOverride = this.device.missed_ping_timeout_override || 0;
-            if (result.missedPingTimeoutOverride !== currentOverride) {
-                promises.push(this._detailService.setMissedPingTimeout(this.device.device_id, result.missedPingTimeoutOverride).toPromise());
-            }
-
-            if (promises.length > 0) {
-                Promise.all(promises).then(() => {
-                    return this._detailService.getData(this.device.device_id).toPromise();
-                });
-            }
-        });
+        const settings = dialogRef.componentInstance;
+        dialogRef
+            .afterClosed()
+            .pipe(takeUntil(this.deviceChanged), takeUntil(this._unsubscribeAll))
+            .subscribe(() => {
+                if (settings.changed) this.reloadDetails();
+            });
     }
 
     /**
@@ -1316,12 +1497,14 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     // -----------------------------------------------------------------------------------------------------
 
     private _loadPerformanceData(wwn: string, duration: string): void {
+        this.benchmarkError = false;
         this.performanceLoading = true;
         this._detailService
             .getPerformanceData(wwn, duration)
-            .pipe(takeUntil(this._unsubscribeAll))
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
             .subscribe({
                 next: (resp: PerformanceResponseWrapper) => {
+                    this.changes.markForCheck();
                     this.performanceLoading = false;
                     if (resp.success && resp.data?.history && resp.data.history.length > 0) {
                         this.performanceHistory = resp.data.history;
@@ -1344,6 +1527,8 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                     }
                 },
                 error: () => {
+                    this.benchmarkError = true;
+                    this.changes.markForCheck();
                     this.performanceLoading = false;
                     this.hasPerformanceData = false;
                 },
@@ -1431,6 +1616,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.throughputChartOptions = {
             chart: baseChart,
+            dataLabels: { enabled: false },
             colors: ['#667eea', '#e66a7a'],
             fill: { colors: ['#b2bef4', '#f4b2ba'], opacity: 0.5, type: 'gradient' },
             series: [
@@ -1486,6 +1672,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.iopsChartOptions = {
             chart: baseChart,
+            dataLabels: { enabled: false },
             colors: iopsColors,
             fill: { colors: iopsFillColors, opacity: 0.5, type: 'gradient' },
             series: iopsSeries,
@@ -1524,6 +1711,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.latencyChartOptions = {
             chart: baseChart,
+            dataLabels: { enabled: false },
             colors: ['#667eea', '#e6a23c', '#e66a7a'],
             fill: { colors: ['#b2bef4', '#f4dbb2', '#f4b2ba'], opacity: 0.5, type: 'gradient' },
             series: [

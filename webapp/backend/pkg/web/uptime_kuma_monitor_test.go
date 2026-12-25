@@ -5,14 +5,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
-	"github.com/golang/mock/gomock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func TestBuildPushMessage_AllHealthy(t *testing.T) {
@@ -128,5 +129,13 @@ func TestUptimeKumaEnabledConfigOverridesSavedSetting(t *testing.T) {
 
 			require.Equal(t, tc.push, pushed)
 		})
+	}
+}
+
+func TestSendPush_ErrorOmitsToken(t *testing.T) {
+	for _, pushURL := range []string{"http://127.0.0.1:1/api/push/hunter2", "http://127.0.0.1:hunter2/api/push"} {
+		err := sendPush(pushURL, "up", "ok", time.Now(), false)
+		require.Error(t, err)
+		require.NotContains(t, err.Error(), "hunter2")
 	}
 }
