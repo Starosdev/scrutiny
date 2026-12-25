@@ -39,7 +39,7 @@ Attributes:
   - 199 UltraDMA CRC Error Count = 0 (warning: status forced by user configuration)
 ```
 
-- The list follows your notification level, status threshold, and critical-only filter. With **Repeat Notifications** off, it contains only the attributes that are new or changed.
+- The list follows your notification level, status threshold, and critical-only filter. With **Repeat Notifications** off, it contains only the attributes that are new or changed, except when the drive newly fails its overall health check: that alert lists every attribute that currently qualifies.
 - A drive that fails its overall health check without a failing attribute sends an alert without this list.
 - When the drive status is still passed and only a warning triggered the alert, the failure type is `ScrutinyWarning` and the subject starts with `Scrutiny SMART warning detected on`. Earlier releases sent `ScrutinyFailure` for these alerts. Update any script or webhook that matches on that value.
 

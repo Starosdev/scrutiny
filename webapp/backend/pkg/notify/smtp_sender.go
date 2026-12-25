@@ -91,13 +91,13 @@ func (n *Notify) buildSMTPConfig(serviceURL *url.URL) (*shoutrrrsmtp.Config, err
 }
 
 // emailSubject returns the payload subject with the optional notify.subject_prefix in front.
-// Fields also removes line breaks, which would otherwise end the Subject header.
+// Fields also removes line breaks, for example in a device label, which would otherwise end the Subject header.
 func (n *Notify) emailSubject() string {
-	if n.Config == nil {
-		return n.Payload.Subject
+	subject := n.Payload.Subject
+	if n.Config != nil {
+		subject = n.Config.GetString("notify.subject_prefix") + " " + subject
 	}
-	prefix := strings.Join(strings.Fields(n.Config.GetString("notify.subject_prefix")), " ")
-	return strings.TrimSpace(prefix + " " + n.Payload.Subject)
+	return strings.Join(strings.Fields(subject), " ")
 }
 
 // negotiateSMTP performs the EHLO/STARTTLS/AUTH handshake on an open SMTP client.

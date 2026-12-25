@@ -127,4 +127,7 @@ func TestEmailSubject_Prefix(t *testing.T) {
 		require.Equal(t, want, n.emailSubject())
 		require.Equal(t, "Alert", n.Payload.Subject, "other targets keep the plain subject")
 	}
+
+	n := Notify{Payload: Payload{Subject: "Alert on\r\nBcc: x@example.com"}}
+	require.Equal(t, "Alert on Bcc: x@example.com", n.emailSubject(), "line breaks cannot end the header")
 }
