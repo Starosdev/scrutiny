@@ -35,3 +35,14 @@ func TestRemovedDeprecatedNotifyKeysNoLongerFailValidation(t *testing.T) {
 	cfg.Set("notify.filter_attributes", "all")
 	require.NoError(t, cfg.(*configuration).ValidateConfig())
 }
+
+func TestMaxBodyBytes_RejectsInvalidValues(t *testing.T) {
+	for _, value := range []string{"16MB", "-1", "1.5", "lots"} {
+		t.Setenv("SCRUTINY_WEB_LISTEN_MAX_BODY_BYTES", value)
+		require.ErrorContains(t, new(configuration).Init(), "web.listen.max_body_bytes", value)
+	}
+	for _, value := range []string{"0", "33554432"} {
+		t.Setenv("SCRUTINY_WEB_LISTEN_MAX_BODY_BYTES", value)
+		require.NoError(t, new(configuration).Init(), value)
+	}
+}
