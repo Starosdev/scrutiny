@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -23,7 +24,7 @@ import (
 
 // collectorRouter serves the ZFS and Btrfs collector routes over a repository that keeps the last
 // registered state, and counts delivered notifications.
-func collectorRouter(t *testing.T, repeat bool) (router *gin.Engine, deliveries *atomic.Int32) {
+func collectorRouter(t *testing.T, repeat bool, settingsErr error) (router *gin.Engine, deliveries *atomic.Int32) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	deliveries = &atomic.Int32{}
@@ -35,12 +36,15 @@ func collectorRouter(t *testing.T, repeat bool) (router *gin.Engine, deliveries 
 	cfg, err := config.Create()
 	require.NoError(t, err)
 	cfg.Set("notify.urls", []string{server.URL})
-	settings := &models.Settings{}
-	settings.ApplyDefaults()
-	settings.Metrics.RepeatNotifications = repeat
+	var settings *models.Settings
+	if settingsErr == nil {
+		settings = &models.Settings{}
+		settings.ApplyDefaults()
+		settings.Metrics.RepeatNotifications = repeat
+	}
 
 	repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
-	repo.EXPECT().LoadSettings(gomock.Any()).Return(settings, nil).AnyTimes()
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(settings, settingsErr).AnyTimes()
 	repo.EXPECT().GetNotifyUrls(gomock.Any()).Return(nil, nil).AnyTimes()
 
 	pools := map[string]models.ZFSPool{}
@@ -137,7 +141,7 @@ func TestCollectorRunNotifiesOncePerProblem(t *testing.T) {
 		"btrfs":               btrfsRun,
 	} {
 		t.Run(name+" repeat off", func(t *testing.T) {
-			router, deliveries := collectorRouter(t, false)
+			router, deliveries := collectorRouter(t, false, nil)
 			run(t, router, models.ZFSPoolStatusOnline, 0)
 			require.Equal(t, int32(0), deliveries.Load(), "healthy")
 			run(t, router, models.ZFSPoolStatusDegraded, 0)
@@ -148,21 +152,27 @@ func TestCollectorRunNotifiesOncePerProblem(t *testing.T) {
 			require.Equal(t, int32(2), deliveries.Load(), "new errors")
 		})
 		t.Run(name+" first run with a problem, repeat off", func(t *testing.T) {
-			router, deliveries := collectorRouter(t, false)
+			router, deliveries := collectorRouter(t, false, nil)
 			run(t, router, models.ZFSPoolStatusDegraded, 1)
 			require.Equal(t, int32(1), deliveries.Load())
 		})
 		t.Run(name+" repeat on", func(t *testing.T) {
-			router, deliveries := collectorRouter(t, true)
+			router, deliveries := collectorRouter(t, true, nil)
 			run(t, router, models.ZFSPoolStatusDegraded, 0)
 			run(t, router, models.ZFSPoolStatusDegraded, 0)
 			require.Equal(t, int32(2), deliveries.Load(), "one per run, not one per request")
+		})
+		t.Run(name+" unreadable settings", func(t *testing.T) {
+			router, deliveries := collectorRouter(t, false, errors.New("settings unavailable"))
+			run(t, router, models.ZFSPoolStatusDegraded, 0)
+			run(t, router, models.ZFSPoolStatusDegraded, 0)
+			require.Equal(t, int32(1), deliveries.Load(), "treated as repeat off by both requests")
 		})
 	}
 }
 
 func TestRegisterZFSPoolsStaysSilentForAMutedPool(t *testing.T) {
-	router, deliveries := collectorRouter(t, false)
+	router, deliveries := collectorRouter(t, false, nil)
 	register := func(status models.ZFSPoolStatus) {
 		postCollectorJSON(t, router, "/zfs/pools/register", models.ZFSPoolWrapper{Data: []models.ZFSPool{{GUID: "1234567890", Name: "muted", Status: status}}})
 	}
