@@ -23,4 +23,19 @@ describe('BtrfsFilesystemDetailService', () => {
             done();
         });
     });
+
+    it('reloads the details after acknowledging', () => {
+        const response = { success: true, data: { filesystem: { uuid: 'abc' }, metrics_history: [] } } as any;
+        httpClientSpy.post.and.returnValue(of({ success: true }));
+        httpClientSpy.get.and.returnValue(of(response));
+        let latest: unknown;
+        service.data$.subscribe((value) => (latest = value));
+
+        service.setAcknowledged('abc', true).subscribe();
+        expect(httpClientSpy.post.calls.mostRecent().args[0]).toMatch(/\/api\/btrfs\/filesystem\/abc\/acknowledge$/);
+        expect(latest).toEqual(response);
+
+        service.setAcknowledged('abc', false).subscribe();
+        expect(httpClientSpy.post.calls.mostRecent().args[0]).toMatch(/\/abc\/unacknowledge$/);
+    });
 });

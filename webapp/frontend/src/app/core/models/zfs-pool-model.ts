@@ -7,6 +7,10 @@ export interface ZFSPoolModel {
     archived: boolean;
     muted: boolean;
 
+    // Absent when nothing is acknowledged. unacknowledged_errors is set only in the details response.
+    acknowledged_errors?: { at: string };
+    unacknowledged_errors?: boolean;
+
     status: ZFSPoolStatus;
     size: number;
     allocated: number;

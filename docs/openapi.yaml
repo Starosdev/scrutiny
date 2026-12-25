@@ -1361,6 +1361,36 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/zfs/pool/{guid}/acknowledge:
+    post:
+      tags: [ZFS]
+      summary: Acknowledge the current errors of a ZFS pool
+      description: >-
+        Repeat notifications skip the device and scrub errors present now. New errors still notify.
+      parameters:
+        - $ref: "#/components/parameters/Guid"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/zfs/pool/{guid}/unacknowledge:
+    post:
+      tags: [ZFS]
+      summary: Clear the acknowledged errors of a ZFS pool
+      description: >-
+        Acknowledged errors that are still present notify again.
+      parameters:
+        - $ref: "#/components/parameters/Guid"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/zfs/pool/{guid}/label:
     post:
       tags: [ZFS]
@@ -1507,6 +1537,32 @@ paths:
     post:
       tags: [Btrfs]
       summary: Unmute a Btrfs filesystem
+      parameters:
+        - $ref: "#/components/parameters/Uuid"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/btrfs/filesystem/{uuid}/acknowledge:
+    post:
+      tags: [Btrfs]
+      summary: Acknowledge the current errors of a Btrfs filesystem
+      description: >-
+        Repeat notifications skip the device and scrub errors present now. New errors still notify.
+      parameters:
+        - $ref: "#/components/parameters/Uuid"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/btrfs/filesystem/{uuid}/unacknowledge:
+    post:
+      tags: [Btrfs]
+      summary: Clear the acknowledged errors of a Btrfs filesystem
+      description: >-
+        Acknowledged errors that are still present notify again.
       parameters:
         - $ref: "#/components/parameters/Uuid"
       responses:
@@ -2857,6 +2913,21 @@ components:
           type: boolean
         muted:
           type: boolean
+        acknowledged_errors:
+          type: object
+          description: >-
+            Error counters and scrub result at the time the user acknowledged them.
+            Absent when nothing is acknowledged. Ignored in uploads.
+          properties:
+            at:
+              type: string
+              format: date-time
+          additionalProperties: true
+        unacknowledged_errors:
+          type: boolean
+          description: >-
+            True when device or scrub errors are above the acknowledged state.
+            Set only in the details response, and absent when false.
       additionalProperties: true
     ZFSPoolWrapper:
       type: object
@@ -2918,6 +2989,21 @@ components:
         free_estimated:
           type: integer
           format: int64
+        acknowledged_errors:
+          type: object
+          description: >-
+            Error counters and scrub result at the time the user acknowledged them.
+            Absent when nothing is acknowledged. Ignored in uploads.
+          properties:
+            at:
+              type: string
+              format: date-time
+          additionalProperties: true
+        unacknowledged_errors:
+          type: boolean
+          description: >-
+            True when device or scrub errors are above the acknowledged state.
+            Set only in the details response, and absent when false.
       additionalProperties: true
     BtrfsFilesystemWrapper:
       type: object

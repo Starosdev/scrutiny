@@ -52,13 +52,15 @@ type ZFSPoolWrapper struct {
 // zfs list and exclude parity; both are 0 for pools last reported by a collector
 // that predates them.
 type ZFSPool struct {
-	CreatedAt            time.Time       `json:"created_at"`
-	UpdatedAt            time.Time       `json:"updated_at"`
-	LastSeenAt           time.Time       `json:"last_seen_at"`
-	LastInventoryAt      time.Time       `json:"last_inventory_at"`
-	DeletedAt            *time.Time      `json:"deleted_at,omitempty"`
-	ScrubEndTime         *time.Time      `json:"scrub_end_time,omitempty"`
-	ScrubStartTime       *time.Time      `json:"scrub_start_time,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	LastSeenAt      time.Time  `json:"last_seen_at"`
+	LastInventoryAt time.Time  `json:"last_inventory_at"`
+	DeletedAt       *time.Time `json:"deleted_at,omitempty"`
+	ScrubEndTime    *time.Time `json:"scrub_end_time,omitempty"`
+	ScrubStartTime  *time.Time `json:"scrub_start_time,omitempty"`
+	// AcknowledgedErrors is the state the user acknowledged. Repeat notifications cover only errors above it.
+	AcknowledgedErrors   *ZFSErrorState  `json:"acknowledged_errors,omitempty" gorm:"type:text;serializer:json"`
 	ScrubState           ZFSScrubState   `json:"scrub_state"`
 	HostID               string          `json:"host_id"`
 	Health               string          `json:"health"`
@@ -86,6 +88,8 @@ type ZFSPool struct {
 	Muted                bool            `json:"muted"`
 	Archived             bool            `json:"archived"`
 	Presence             ZFSPoolPresence `json:"presence" gorm:"-"`
+	// UnacknowledgedErrors is set only in the details response.
+	UnacknowledgedErrors bool `json:"unacknowledged_errors,omitempty" gorm:"-"`
 }
 
 // ResolvePresence derives current presence from authoritative inventory timestamps.

@@ -71,6 +71,11 @@ type BtrfsFilesystem struct {
 	MultipleProfiles   bool                  `json:"multiple_profiles"`
 	Archived           bool                  `json:"archived"`
 	Muted              bool                  `json:"muted"`
+
+	// AcknowledgedErrors is the state the user acknowledged. Repeat notifications cover only errors above it.
+	AcknowledgedErrors *BtrfsErrorState `json:"acknowledged_errors,omitempty" gorm:"type:text;serializer:json"`
+	// UnacknowledgedErrors is set only in the details response.
+	UnacknowledgedErrors bool `json:"unacknowledged_errors,omitempty" gorm:"-"`
 }
 
 func (f *BtrfsFilesystem) IsHealthy() bool {

@@ -27,6 +27,16 @@ func UnmuteBtrfsFilesystem(c *gin.Context) {
 	updateBtrfsMuted(c, false)
 }
 
+// AcknowledgeBtrfsFilesystem stops repeat notifications for the errors the filesystem has now
+func AcknowledgeBtrfsFilesystem(c *gin.Context) {
+	updateBtrfsAcknowledged(c, true)
+}
+
+// UnacknowledgeBtrfsFilesystem lets acknowledged errors notify again
+func UnacknowledgeBtrfsFilesystem(c *gin.Context) {
+	updateBtrfsAcknowledged(c, false)
+}
+
 func UpdateBtrfsFilesystemLabel(c *gin.Context) {
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
@@ -104,6 +114,23 @@ func updateBtrfsMuted(c *gin.Context, muted bool) {
 	}
 	if err := deviceRepo.UpdateBtrfsFilesystemMuted(c, uuid, muted); err != nil {
 		logger.Errorln("An error occurred while updating Btrfs mute state", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+func updateBtrfsAcknowledged(c *gin.Context, acknowledged bool) {
+	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
+	logger := c.MustGet("LOGGER").(*logrus.Entry)
+	uuid := c.Param("uuid")
+	if err := validation.ValidateUUID(uuid); err != nil {
+		logger.Warnf(msgInvalidBtrfsUUID, uuid)
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+	if err := deviceRepo.UpdateBtrfsFilesystemAcknowledged(c, uuid, acknowledged); err != nil {
+		logger.Errorln("An error occurred while updating acknowledged Btrfs errors", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 		return
 	}

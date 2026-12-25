@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { switchMap, tap } from 'rxjs/operators';
 import { getBasePath } from 'app/app.routing';
 import { BtrfsFilesystemDetailsResponseWrapper } from 'app/core/models/btrfs-filesystem-summary-model';
 
@@ -29,6 +29,12 @@ export class BtrfsFilesystemDetailService {
 
     setMuted(uuid: string, muted: boolean): Observable<any> {
         return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${muted ? 'mute' : 'unmute'}`, {});
+    }
+
+    /** Acknowledges the current errors, or clears the acknowledgment, then reloads the details. */
+    setAcknowledged(uuid: string, acknowledged: boolean): Observable<any> {
+        const action = acknowledged ? 'acknowledge' : 'unacknowledge';
+        return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${action}`, {}).pipe(switchMap(() => this.getData(uuid)));
     }
 
     setLabel(uuid: string, label: string): Observable<any> {

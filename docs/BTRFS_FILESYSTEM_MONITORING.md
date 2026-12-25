@@ -214,6 +214,20 @@ One notification carries every reason found in that upload. Its `failure_type` i
 
 Notifications go through the shared notification gate, so quiet hours and the rate limit apply. With **Repeat Notifications** enabled, a problem that is still present notifies on every upload; otherwise only a new problem notifies. A muted or archived filesystem never notifies.
 
+### Acknowledge errors that are already known
+
+Btrfs keeps device error counters until they are reset, and the result of a scrub until the next one. With **Repeat Notifications** enabled, the same errors therefore notify on every upload, even after you have dealt with the cause.
+
+To stop that, open the filesystem's page and select **Acknowledge errors**. Scrutiny stores the current error counters and scrub result, and repeat notifications then skip them. You still get a notification when:
+
+- an error counter rises above its acknowledged value
+- a newer scrub finishes with errors
+- the filesystem is degraded, or usage reaches the threshold, because an acknowledgment never covers those
+
+If a counter drops below its acknowledged value, it was reset on the host. Scrutiny then counts that counter from zero again, so the next error on it notifies. **Undo acknowledgment** makes the errors notify again.
+
+You can also reset the counters on the host with `btrfs device stats -z <mount point>`. That stops the device error notification too, but it erases the error history. A scrub result is replaced by the next scrub.
+
 ## API Endpoints
 
 The Btrfs monitoring feature exposes the following API endpoints:
@@ -228,5 +242,7 @@ The Btrfs monitoring feature exposes the following API endpoints:
 | POST | `/api/btrfs/filesystem/:uuid/unarchive` | Unarchive a filesystem |
 | POST | `/api/btrfs/filesystem/:uuid/mute` | Mute notifications for a filesystem |
 | POST | `/api/btrfs/filesystem/:uuid/unmute` | Unmute notifications |
+| POST | `/api/btrfs/filesystem/:uuid/acknowledge` | Acknowledge the current device and scrub errors |
+| POST | `/api/btrfs/filesystem/:uuid/unacknowledge` | Clear the acknowledgment |
 | POST | `/api/btrfs/filesystem/:uuid/label` | Set a custom label for a filesystem |
 | DELETE | `/api/btrfs/filesystem/:uuid` | Delete a filesystem and its data |

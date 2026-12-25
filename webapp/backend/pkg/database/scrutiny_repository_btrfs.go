@@ -23,6 +23,7 @@ func (sr *scrutinyRepository) RegisterBtrfsFilesystem(ctx context.Context, files
 
 	switch {
 	case errors.Is(result.Error, gorm.ErrRecordNotFound):
+		filesystem.AcknowledgedErrors = nil // only the user sets this, never an upload
 		if err := sr.gormClient.WithContext(ctx).Create(filesystem).Error; err != nil {
 			return err
 		}
@@ -71,6 +72,11 @@ func (sr *scrutinyRepository) RegisterBtrfsFilesystem(ctx context.Context, files
 		}).Error; err != nil {
 			return err
 		}
+		if acknowledged, changed := filesystem.AcknowledgedAfter(existing.AcknowledgedErrors); changed {
+			if err := sr.saveBtrfsAcknowledgedErrors(ctx, filesystem.UUID, acknowledged); err != nil {
+				return err
+			}
+		}
 	}
 
 	if err := sr.gormClient.WithContext(ctx).Where(queryBtrfsFilesystemUUID, filesystem.UUID).Delete(&models.BtrfsDevice{}).Error; err != nil {
@@ -107,6 +113,7 @@ func (sr *scrutinyRepository) GetBtrfsFilesystemDetails(ctx context.Context, uui
 		return filesystem, err
 	}
 	filesystem.Devices = devices
+	filesystem.UnacknowledgedErrors = filesystem.DeviceErrorsSince(filesystem.AcknowledgedErrors) || filesystem.ScrubErrorsSince(filesystem.AcknowledgedErrors)
 	return filesystem, nil
 }
 
@@ -124,6 +131,25 @@ func (sr *scrutinyRepository) UpdateBtrfsFilesystemMuted(ctx context.Context, uu
 		return fmt.Errorf(errBtrfsFilesystemNotFound, err)
 	}
 	return sr.gormClient.Model(&filesystem).Where(queryUUID, uuid).Update("muted", muted).Error
+}
+
+// UpdateBtrfsFilesystemAcknowledged acknowledges the errors the filesystem has now, or clears the acknowledgment.
+func (sr *scrutinyRepository) UpdateBtrfsFilesystemAcknowledged(ctx context.Context, uuid string, acknowledged bool) error {
+	filesystem, err := sr.GetBtrfsFilesystemDetails(ctx, uuid)
+	if err != nil {
+		return fmt.Errorf(errBtrfsFilesystemNotFound, err)
+	}
+	var state *models.BtrfsErrorState
+	if acknowledged {
+		state = filesystem.ErrorState(time.Now())
+	}
+	return sr.saveBtrfsAcknowledgedErrors(ctx, uuid, state)
+}
+
+// saveBtrfsAcknowledgedErrors updates from a struct because a map or single-column update skips the JSON serializer.
+func (sr *scrutinyRepository) saveBtrfsAcknowledgedErrors(ctx context.Context, uuid string, state *models.BtrfsErrorState) error {
+	return sr.gormClient.WithContext(ctx).Model(&models.BtrfsFilesystem{}).Where(queryUUID, uuid).
+		Select("AcknowledgedErrors").UpdateColumns(&models.BtrfsFilesystem{AcknowledgedErrors: state}).Error
 }
 
 func (sr *scrutinyRepository) UpdateBtrfsFilesystemLabel(ctx context.Context, uuid string, label string) error {

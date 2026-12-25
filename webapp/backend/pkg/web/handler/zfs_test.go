@@ -174,3 +174,24 @@ func TestUploadZFSPoolMetricsNotifiesOnFirstUploadOfADegradedPool(t *testing.T) 
 	require.Equal(t, []string{"details", "register"}, calls)
 	require.Equal(t, int32(1), deliveries.Load())
 }
+
+func TestAcknowledgeZFSPool(t *testing.T) {
+	const guid = "1234567890"
+	router := setupZFSUploadRouter(t, func(repo *mock_database.MockDeviceRepo) {
+		repo.EXPECT().UpdateZFSPoolAcknowledged(gomock.Any(), guid, true).Return(nil)
+		repo.EXPECT().UpdateZFSPoolAcknowledged(gomock.Any(), guid, false).Return(errors.New("db down"))
+	})
+	router.POST("/pool/:guid/acknowledge", handler.AcknowledgeZFSPool)
+	router.POST("/pool/:guid/unacknowledge", handler.UnacknowledgeZFSPool)
+
+	for path, want := range map[string]int{
+		"/pool/" + guid + "/acknowledge":   http.StatusOK,
+		"/pool/" + guid + "/unacknowledge": http.StatusInternalServerError,
+		"/pool/not-a-guid/acknowledge":     http.StatusBadRequest,
+	} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodPost, path, nil)
+		router.ServeHTTP(w, req)
+		require.Equal(t, want, w.Code, path)
+	}
+}
