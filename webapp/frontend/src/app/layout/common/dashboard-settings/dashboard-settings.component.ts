@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
     AppConfig,
@@ -35,7 +35,7 @@ import { NotifyUrlService } from 'app/core/config/notify-url.service';
 import { getBasePath } from 'app/app.routing';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel, MatHint } from '@angular/material/form-field';
 import { MatSelect } from '@angular/material/select';
@@ -92,7 +92,11 @@ import { TemperaturePipe } from 'app/shared/temperature.pipe';
         HelpLinkIconComponent,
     ],
 })
-export class DashboardSettingsComponent implements OnInit {
+export class DashboardSettingsComponent implements OnInit, OnDestroy {
+    readonly section = inject<{ section?: string }>(MAT_DIALOG_DATA, { optional: true })?.section ?? '';
+    get immediate(): boolean {
+        return this.section === 'SMART overrides' || this.section === 'Notification channels';
+    }
     private readonly _configService = inject(ScrutinyConfigService);
     private readonly _overrideService = inject(AttributeOverrideService);
     private readonly _dashboardService = inject(DashboardService);
@@ -192,6 +196,7 @@ export class DashboardSettingsComponent implements OnInit {
     }
 
     get notificationSettingsInvalid(): boolean {
+        if (this.section && this.section !== 'Health and alerts') return false;
         return this.temperatureSettingsInvalid || this.filesystemUsageThresholdInvalid;
     }
 
@@ -239,7 +244,6 @@ export class DashboardSettingsComponent implements OnInit {
     reportMonthlyDay: number;
     reportMonthlyTime: string;
     reportPDFEnabled: boolean;
-    reportPDFPath: string;
 
     // Attribute overrides
     overrides: AttributeOverride[] = [];
@@ -264,6 +268,7 @@ export class DashboardSettingsComponent implements OnInit {
 
     // Notification URL management
     notifyUrls: NotifyUrlEntry[] = [];
+    notifyUrlError = '';
     notifyUrlColumns: string[] = ['label', 'url', 'source', 'heartbeat', 'actions'];
     showAddUrlForm = false;
     selectedEngine: 'shoutrrr' | 'apprise' = 'shoutrrr';
@@ -296,6 +301,11 @@ export class DashboardSettingsComponent implements OnInit {
     constructor() {
         // Set the private defaults
         this._unsubscribeAll = new Subject();
+    }
+
+    ngOnDestroy(): void {
+        this._unsubscribeAll.next();
+        this._unsubscribeAll.complete();
     }
 
     ngOnInit(): void {
@@ -372,15 +382,23 @@ export class DashboardSettingsComponent implements OnInit {
             this.reportMonthlyDay = config.metrics.report_monthly_day ?? 1;
             this.reportMonthlyTime = config.metrics.report_monthly_time ?? '08:00';
             this.reportPDFEnabled = config.metrics.report_pdf_enabled ?? false;
-            this.reportPDFPath = config.metrics.report_pdf_path ?? '/opt/scrutiny/reports';
         });
 
         // Load attribute overrides
-        this.loadOverrides();
-        this.loadOverrideDevices();
-
-        // Load notification URLs
-        this.loadNotifyUrls();
+        if (!this.section || this.section === 'SMART overrides') {
+            this.loadOverrides();
+            this.loadOverrideDevices();
+        }
+        if (!this.section || this.section === 'Notification channels') this.loadNotifyUrls();
+        if (this.section === 'Display') {
+            this._dashboardService
+                .getSummaryPage({ page: 1, groupBy: 'host' })
+                .pipe(takeUntil(this._unsubscribeAll))
+                .subscribe((page) => {
+                    this.hasMultipleActiveHosts = page.pagination?.unfiltered_host_count > 1;
+                    this._changeDetectorRef.markForCheck();
+                });
+        }
     }
 
     loadOverrides(): void {
@@ -477,12 +495,17 @@ export class DashboardSettingsComponent implements OnInit {
 
     // Notification URL methods
 
+    get hasSkippedTargets(): boolean {
+        return this.notifyUrls.some((entry) => !!entry.skipReason);
+    }
+
     loadNotifyUrls(): void {
         this._notifyUrlService
             .getNotifyUrls()
             .pipe(takeUntil(this._unsubscribeAll))
             .subscribe((urls) => {
                 this.notifyUrls = urls;
+                this._changeDetectorRef.markForCheck();
             });
     }
 
@@ -495,6 +518,8 @@ export class DashboardSettingsComponent implements OnInit {
             .pipe(takeUntil(this._unsubscribeAll))
             .subscribe(() => {
                 this.notifyUrls = this.notifyUrls.filter((u) => u.id !== entry.id);
+                this._changeDetectorRef.markForCheck();
+                this.notifyUrlError = '';
             });
     }
 
@@ -503,6 +528,7 @@ export class DashboardSettingsComponent implements OnInit {
             return;
         }
         this.testingUrlId = entry.id;
+        this.notifyUrlError = '';
         this._notifyUrlService
             .testNotifyUrl(entry.id)
             .pipe(takeUntil(this._unsubscribeAll))
@@ -510,8 +536,9 @@ export class DashboardSettingsComponent implements OnInit {
                 next: () => {
                     this.testingUrlId = null;
                 },
-                error: () => {
+                error: (err) => {
                     this.testingUrlId = null;
+                    this.notifyUrlError = this.notifyUrlErrorMessage(err, 'Test notification failed.');
                 },
             });
     }
@@ -618,18 +645,30 @@ export class DashboardSettingsComponent implements OnInit {
             return;
         }
         const label = this.newUrlLabel.trim();
+        this.notifyUrlError = '';
 
         this._notifyUrlService
             .addNotifyUrl(url, label, this.newUrlHeartbeatEnabled)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((saved) => {
-                this.notifyUrls = [...this.notifyUrls, saved];
-                this.showAddUrlForm = false;
-                this.resetAddForm();
+            .subscribe({
+                next: (saved) => {
+                    this.notifyUrls = [...this.notifyUrls, saved];
+                    this.showAddUrlForm = false;
+                    this.resetAddForm();
+                },
+                error: (err) => {
+                    this.notifyUrlError = this.notifyUrlErrorMessage(err, 'Could not save the notification URL.');
+                },
             });
     }
 
+    // Prefer the server's message (for example the 400 for script:// or unsafe apprise+ URLs).
+    notifyUrlErrorMessage(err: any, fallback: string): string {
+        return err?.error?.error || err?.error?.errors?.[0] || fallback;
+    }
+
     resetAddForm(): void {
+        this.notifyUrlError = '';
         this.selectedEngine = 'shoutrrr';
         this.selectedShoutrrrService = 'custom';
         this.selectedAppriseService = 'custom';
@@ -710,10 +749,17 @@ export class DashboardSettingsComponent implements OnInit {
                 report_monthly_day: this.reportMonthlyDay,
                 report_monthly_time: this.reportMonthlyTime,
                 report_pdf_enabled: this.reportPDFEnabled,
-                report_pdf_path: this.reportPDFPath,
             },
         };
-        this._configService.config = newSettings;
+        // Send only fields shown in this panel. The service merges them with the latest server settings.
+        const { navigation, metrics, collector, ...display } = newSettings;
+        const report = this.section === 'Scheduled reports';
+        if (this.section === 'Display') this._configService.config = display;
+        else if (this.section === 'Navigation') this._configService.config = { navigation };
+        else if (report || this.section === 'Health and alerts') {
+            const selected = Object.fromEntries(Object.entries(metrics).filter(([key]) => key.startsWith('report_') === report));
+            this._configService.config = report ? { metrics: selected } : { metrics: selected, collector };
+        } else if (!this.section) this._configService.config = newSettings;
     }
 
     testUptimeKuma(): void {

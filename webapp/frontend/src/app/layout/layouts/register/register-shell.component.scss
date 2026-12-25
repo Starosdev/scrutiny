@@ -1,0 +1,42 @@
+:host {
+    display: block;
+    background: var(--rg-paper);
+    color: var(--rg-ink);
+    width: 100%;
+    min-width: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    scroll-padding-block: 12px 84px;
+}
+header { border-bottom: 1px solid var(--rg-rule); }
+.register-wrap { padding-inline: min(3.7%, 56px); }
+.toolbar, nav, a, button { display: flex; align-items: center; }
+.toolbar { gap: 18px; height: 70px; }
+.spacer { flex: 1; }
+.wordmark { width: 153px; background: url('../../../../assets/images/logo/scrutiny-logo-dark-text.png') center/contain no-repeat; }
+:host-context(.treo-theme-dark) .wordmark { background-image: url('../../../../assets/images/logo/scrutiny-logo-white-text.png'); }
+nav { margin-left: 30px; gap: 26px; height: 100%; }
+nav > * { height: 100%; }
+nav mat-icon, .phone { display: none !important; }
+a, button { min-width: 44px; min-height: 44px; justify-content: center; color: var(--rg-muted); font-size: 15px; font-weight: 600; gap: 5px; }
+a:hover,button:hover { color: var(--rg-link); text-decoration: none; }
+[aria-current] { box-shadow: inset 0 -3px var(--rg-link); color: var(--rg-ink); }
+main { padding-block: 30px 44px; }
+@media (max-width: 959px) {
+    .desktop { display: none; }
+    .phone, nav mat-icon { display: flex !important; }
+    .wordmark { width: 130px; }
+    .toolbar { height: 57px; }
+    .register-wrap { padding-inline: 16px; }
+    nav {
+        position: fixed; bottom: 0; inset-inline: 0; height: auto; margin: 0; gap: 0;
+        border-top: 1px solid var(--rg-rule); background: var(--rg-tint); z-index: 10;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    nav > * { flex: 1; height: 64px; flex-direction: column; font-size: 12px; }
+    [aria-current] { box-shadow: inset 0 3px var(--rg-link); color: var(--rg-link); }
+    main { padding-block: 19px calc(88px + env(safe-area-inset-bottom)); }
+}
+
+.settings-error { color: var(--rg-fail); padding: 10px; border-block: 1px solid; margin-bottom: 16px; }
+.settings-error button { display: inline-flex; margin-left: 12px; }

@@ -1,6 +1,6 @@
 import { Injectable, DOCUMENT, inject } from '@angular/core';
 
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { filter, take } from 'rxjs/operators';
 
 @Injectable()
@@ -32,7 +32,7 @@ export class TreoSplashScreenService {
         // Hide it on the first NavigationEnd event
         this._router.events
             .pipe(
-                filter((event) => event instanceof NavigationEnd),
+                filter((event) => event instanceof NavigationEnd || event instanceof NavigationError),
                 take(1)
             )
             .subscribe(() => {

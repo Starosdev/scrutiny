@@ -50,6 +50,9 @@ describe('MDADMDetailComponent', () => {
         const chart: HTMLElement = fixture.nativeElement.querySelector('apx-chart');
         await waitFor(() => chart.querySelector('.apexcharts-line') !== null);
 
+        const toolbar = chart.querySelector('.apexcharts-toolbar').getBoundingClientRect();
+        const legend = chart.querySelector('.apexcharts-legend').getBoundingClientRect();
+        expect(legend.top).toBeGreaterThan(toolbar.bottom);
         const box = chart.parentElement;
         expect(chart.querySelector('svg').getBoundingClientRect().height).toBe(box.clientHeight);
         expect(box.scrollHeight).toBe(box.clientHeight);

@@ -1,3 +1,7 @@
+import { RegisterState } from '../dashboard/register/register-state.service';
+import { Router, provideRouter } from '@angular/router';
+import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
+import { InterfaceService } from 'app/core/interface.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { DetailComponent } from './detail.component';
@@ -16,7 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { LOCALE_ID } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { SmartModel } from 'app/core/models/measurements/smart-model';
 import { SmartAttributeModel } from 'app/core/models/measurements/smart-attribute-model';
 import { PerformanceModel } from 'app/core/models/measurements/performance-model';
@@ -51,7 +55,7 @@ describe('DetailComponent', () => {
             theme: 'light',
         };
 
-        mockDetailService = jasmine.createSpyObj('DetailService', ['getData', 'getSelfTestData', 'getPerformanceData', 'getReplacementRisk'], {
+        mockDetailService = jasmine.createSpyObj('DetailService', ['resetStatus', 'getData', 'getSelfTestData', 'getPerformanceData', 'getReplacementRisk'], {
             data$: dataSubject.asObservable(),
         });
         mockDetailService.getSelfTestData.and.returnValue(
@@ -90,6 +94,10 @@ describe('DetailComponent', () => {
                 DetailComponent,
             ],
             providers: [
+                RegisterState,
+                provideRouter([]),
+                { provide: DashboardDeviceArchiveDialogService, useValue: {} },
+                { provide: InterfaceService, useValue: { classic: true } },
                 { provide: DetailService, useValue: mockDetailService },
                 { provide: ScrutinyConfigService, useValue: mockConfigService },
                 { provide: MatDialog, useValue: mockDialog },
@@ -128,6 +136,21 @@ describe('DetailComponent', () => {
         });
 
         expect(mockDetailService.getSelfTestData).toHaveBeenCalledWith('device-1');
+    });
+
+    it('reports a failed self-test request in Classic', () => {
+        mockDetailService.getSelfTestData.and.returnValue(throwError(() => new Error('unavailable')));
+        fixture.detectChanges();
+        dataSubject.next({
+            data: {
+                device: { device_id: 'device-1', device_protocol: 'ATA', smart_display_mode: 'scrutiny' },
+                smart_results: [],
+            },
+            metadata: {},
+        });
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Self-test history unavailable.');
     });
 
     it('should load self-tests when SCSI device details arrive', () => {
@@ -321,6 +344,160 @@ describe('DetailComponent', () => {
         });
     });
 
+    it('keeps Classic terminology and groups identical reasons with the affected attributes in Evidence', () => {
+        expect(component.riskCategoryLabel('healthy')).toBe('Healthy');
+        fixture.destroy();
+        const ui = TestBed.inject(InterfaceService);
+        Object.assign(ui, { classic: false });
+        fixture = TestBed.createComponent(DetailComponent);
+        component = fixture.componentInstance;
+        component.ngOnInit();
+        dataSubject.next({
+            data: {
+                device: { device_id: 'test', device_protocol: 'ATA', device_status: 2 },
+                smart_results: [
+                    {
+                        date: '2026-01-01',
+                        attrs: {
+                            '5': { attribute_id: 5, name: 'Reallocated', raw_value: 8, status: 4, status_reason: 'Critical' },
+                            '197': { attribute_id: 197, name: 'Pending', raw_value: 12345678901, status: 4, status_reason: 'Critical' },
+                            '198': { attribute_id: 198, name: 'Offline', raw_value: 1, status: 2, status_reason: 'Warning' },
+                        },
+                    },
+                ],
+            },
+            metadata: {},
+        });
+        expect(component.displayedStatus).toBe('failed');
+        expect(component.riskCategoryLabel('healthy')).toBe('Low');
+        expect(component.longReadings).toBeTrue();
+        expect(component.reasons).toEqual([
+            { reason: 'Critical', attributes: ['Reallocated', 'Pending'] },
+            { reason: 'Warning', attributes: ['Offline'] },
+        ]);
+        dataSubject.next({ data: { device: { device_id: 'other', device_protocol: 'NVMe' }, smart_results: [] } });
+        expect(component.longReadings).toBeFalse();
+        expect(component.reasons).toEqual([]);
+    });
+
+    it('explains retained failures, overrides and daily counter changes', () => {
+        Object.assign(TestBed.inject(InterfaceService), { classic: false });
+        const detail = TestBed.createComponent(DetailComponent).componentInstance;
+        detail.ngOnInit();
+        const device = { device_id: 'disk', device_protocol: 'ATA', device_status: 3 };
+        const sample = (raw_value: number, status: number) => ({
+            date: '2026-01-01',
+            temp: 20,
+            attrs: { 5: { attribute_id: 5, name: 'Reallocated Sectors', raw_value, status, status_reason: 'Sector count' } },
+        });
+        const update = (device_status: number, ...smart_results: unknown[]) => dataSubject.next({ data: { device: { ...device, device_status }, smart_results }, metadata: {} });
+        update(0);
+        expect(detail.headline).toBe('No SMART readings');
+        update(3);
+        expect(detail.statusSource).toBe('SMART and Scrutiny both failed');
+        expect(detail.headline).toBe('Last known failure');
+        update(3, sample(6, 4), { ...sample(2, 4), date: '2025-12-31' });
+        expect(detail.headline).toBe('4 more sectors reallocated');
+        expect(detail.hasFailureReason).toBeTrue();
+        update(1, sample(0, 1));
+        expect(detail.headline).toBe('Reallocated Sectors');
+        update(1, sample(0, 0));
+        expect(detail.headline).toBe('Drive check failed');
+        update(0, sample(0, 2));
+        expect(detail.headline).toBe('Attribute warning');
+        update(0, sample(0, 0));
+        expect(detail.headline).toBe('Enabled checks passed');
+        detail.device.has_forced_failure = true;
+        expect(detail.statusSource).toBe('Forced failure override');
+        detail.showAll();
+        expect(detail.section).toBe('SMART');
+    });
+
+    it('handles archive, delete and unarchive failures and returns only after success', () => {
+        const router = TestBed.inject(Router);
+        const back = spyOn(router, 'navigateByUrl');
+        const unarchiveDevice = jasmine.createSpy('unarchive').and.returnValue(of({ success: true }));
+        Object.assign(TestBed.inject(DashboardDeviceArchiveDialogService), { unarchiveDevice });
+        component.device.device_id = 'disk';
+        mockDialog.open.and.returnValues(
+            { afterClosed: () => of(undefined) } as never,
+            { afterClosed: () => of({ success: false }) } as never,
+            { afterClosed: () => throwError(() => new Error('offline')) } as never
+        );
+        component.manage('delete');
+        expect(component.actionFailed).toBeFalse();
+        component.manage('archive');
+        expect(component.actionFailed).toBeTrue();
+        component.manage('delete');
+        expect(component.actionFailed).toBeTrue();
+        expect(back).not.toHaveBeenCalled();
+        component.device.archived = true;
+        component.manage('archive');
+        expect(unarchiveDevice).toHaveBeenCalledWith('disk');
+        expect(back).toHaveBeenCalledOnceWith('/dashboard');
+    });
+
+    it('refreshes partial settings and reports failed reads and resets', () => {
+        component.device.device_id = 'disk';
+        mockDialog.open.and.returnValue({ componentInstance: { changed: true }, afterClosed: () => of(undefined) } as never);
+        mockDetailService.getData.and.returnValue(throwError(() => new Error('offline')));
+        component.openSettingsDialog();
+        expect(mockDetailService.getData).toHaveBeenCalledOnceWith('disk');
+        expect(component.actionFailed).toBeFalse();
+        expect(component.reloadFailed).toBeTrue();
+        component.reloadFailed = false;
+        spyOn(window, 'confirm').and.returnValues(false, true);
+        mockDetailService.resetStatus.and.returnValue(of({ success: true } as never));
+        component.confirmReset();
+        expect(mockDetailService.resetStatus).not.toHaveBeenCalled();
+        component.confirmReset();
+        expect(mockDetailService.resetStatus).toHaveBeenCalledOnceWith('disk');
+        expect(component.actionFailed).toBeFalse();
+        expect(component.reloadFailed).toBeTrue();
+        mockDetailService.resetStatus.and.returnValue(throwError(() => new Error('offline')));
+        component.resetDeviceStatus();
+        expect(component.actionFailed).toBeTrue();
+    });
+
+    it('keeps an open dialog working when the same drive reloads, but not when the drive changes', () => {
+        component.ngOnInit();
+        const load = (device_id: string) => dataSubject.next({ data: { device: { device_id, device_protocol: 'ATA' }, smart_results: [] }, metadata: {} });
+        load('disk');
+        component.reloadFailed = true;
+        const closed = new Subject<void>();
+        mockDialog.open.and.returnValue({ componentInstance: { changed: true }, afterClosed: () => closed } as never);
+        const reload = new Subject<never>();
+        mockDetailService.getData.and.returnValue(reload);
+
+        component.openSettingsDialog();
+        load('disk');
+        expect(component.reloadFailed).toBeFalse();
+        closed.next();
+        expect(mockDetailService.getData).toHaveBeenCalledOnceWith('disk');
+
+        component.reloadDetails();
+        expect(reload.observers.length).withContext('a newer reload replaces the older one').toBe(1);
+
+        component.openSettingsDialog();
+        load('other');
+        closed.next();
+        expect(mockDetailService.getData).toHaveBeenCalledTimes(2);
+        expect(reload.observed).toBeFalse();
+    });
+
+    it('retries only unavailable reports', () => {
+        component.device.device_id = 'disk';
+        component.retryReports();
+        expect(mockDetailService.getReplacementRisk).not.toHaveBeenCalled();
+        component.testsError = true;
+        component.benchmarkError = true;
+        component.riskError = true;
+        component.retryReports();
+        expect(mockDetailService.getReplacementRisk).toHaveBeenCalled();
+        expect(mockDetailService.getSelfTestData).toHaveBeenCalled();
+        expect(mockDetailService.getPerformanceData).toHaveBeenCalled();
+    });
+
     describe('displayedStatus', () => {
         const withThreshold = (status_threshold: number): void => {
             component.config = { ...component.config, metrics: { status_threshold } } as AppConfig;
@@ -328,7 +505,13 @@ describe('DetailComponent', () => {
 
         beforeEach(() => {
             component.config = { metrics: { status_threshold: 3 } } as AppConfig;
+            component.smart_results = [{ date: '2026-01-01' }] as SmartModel[];
+        });
+
+        it('keeps a failure even when reports have expired', () => {
+            component.device = { device_status: 1 } as DeviceModel;
             component.smart_results = [];
+            expect(component.displayedStatus).toBe('failed');
         });
 
         it('shows passed for a passing drive', () => {
@@ -353,7 +536,7 @@ describe('DetailComponent', () => {
         });
 
         it('shows unknown without SMART results', () => {
-            component.device = { device_status: 1 } as DeviceModel;
+            component.device = { device_status: 0 } as DeviceModel;
             component.smart_results = null as any;
             expect(component.displayedStatus).toBe('unknown');
         });
@@ -1273,10 +1456,10 @@ describe('DetailComponent', () => {
             fixture.detectChanges();
             const element: HTMLElement = fixture.nativeElement;
             const charts = Array.from(element.querySelectorAll('apx-chart'));
-            expect(charts.length).toBe(3);
+            expect(charts).toHaveSize(3);
             await waitFor(() => charts.every((chart) => chart.querySelector('.apexcharts-area')));
 
-            expect(element.querySelectorAll('.apexcharts-datalabel').length).toBe(0);
+            expect(element.querySelectorAll('.apexcharts-datalabel')).toHaveSize(0);
         });
     });
 });

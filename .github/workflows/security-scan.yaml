@@ -16,6 +16,7 @@ on:
     branches:
       - master
       - develop
+      - beta
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

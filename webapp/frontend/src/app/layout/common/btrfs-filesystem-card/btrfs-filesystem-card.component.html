@@ -1,28 +1,28 @@
 <div
-    class="relative flex flex-col flex-auto p-6 pr-3 pb-3 bg-card rounded border-l-4 shadow-md overflow-hidden"
+    class="storage-item relative flex flex-col flex-auto p-6 pr-3 pb-3 bg-card rounded border-l-4 shadow-md overflow-hidden"
     [ngClass]="{
         'border-green': !filesystemSummary.archived && filesystemSummary.status === 'ONLINE',
         'border-yellow': !filesystemSummary.archived && filesystemSummary.status !== 'ONLINE',
         'border-gray': filesystemSummary.archived,
-        'text-disabled': filesystemSummary.archived
+        'text-disabled': filesystemSummary.archived,
     }"
 >
     <div class="flex items-center">
         <div class="flex flex-col">
-            <a [routerLink]="'/btrfs-filesystem/' + filesystemSummary.uuid" class="font-bold text-md text-secondary uppercase tracking-wider">
+            <a [routerLink]="'/btrfs-filesystem/' + filesystemSummary.uuid" class="storage-name font-bold text-md text-secondary uppercase tracking-wider">
                 {{ getFilesystemTitle(filesystemSummary) }}
                 @if (filesystemSummary.muted) {
-                <mat-icon class="muted-icon ml-1" [svgIcon]="'notifications_off'"></mat-icon>
+                    <mat-icon class="muted-icon ml-1" [svgIcon]="'notifications_off'"></mat-icon>
                 }
             </a>
             <div [ngClass]="classFilesystemLastUpdatedOn(filesystemSummary)" class="font-medium text-sm">
-                Last Updated on {{ filesystemSummary.updated_at | date : (config?.time_format === '12' ? 'MMMM dd, yyyy - h:mm a' : 'MMMM dd, yyyy - HH:mm') }}
+                Last Updated on {{ filesystemSummary.updated_at | date: (config?.time_format === '12' ? 'MMMM dd, yyyy - h:mm a' : 'MMMM dd, yyyy - HH:mm') }}
             </div>
         </div>
 
         <div class="ml-auto flex items-center">
             @if (filesystemSummary.archived) {
-            <mat-icon [svgIcon]="'archive'"></mat-icon>
+                <mat-icon [svgIcon]="'archive'"></mat-icon>
             }
             <button mat-icon-button [matMenuTriggerFor]="filesystemActionsMenu">
                 <mat-icon [svgIcon]="'more_vert'"></mat-icon>
@@ -50,7 +50,7 @@
         </div>
     </div>
 
-    <div class="flex flex-row flex-wrap mt-4 -mx-6">
+    <div class="storage-fields flex flex-row flex-wrap mt-4 -mx-6">
         <div class="flex flex-col mx-6 my-3 xs:w-full">
             <div class="font-semibold text-xs text-hint uppercase tracking-wider">Status</div>
             <div [ngClass]="getStatusColorClass(filesystemSummary.status)" class="mt-2 font-medium text-3xl leading-none">{{ filesystemSummary.status }}</div>
@@ -75,10 +75,10 @@
         </div>
 
         @if (getErrorCount(filesystemSummary) > 0) {
-        <div class="flex flex-col mx-6 my-3 xs:w-full">
-            <div class="font-semibold text-xs text-hint uppercase tracking-wider">Errors</div>
-            <div class="mt-2 font-medium text-3xl leading-none text-red-600 dark:text-red-400">{{ getErrorCount(filesystemSummary) }}</div>
-        </div>
+            <div class="flex flex-col mx-6 my-3 xs:w-full">
+                <div class="font-semibold text-xs text-hint uppercase tracking-wider">Errors</div>
+                <div class="mt-2 font-medium text-3xl leading-none text-red-600 dark:text-red-400">{{ getErrorCount(filesystemSummary) }}</div>
+            </div>
         }
     </div>
 </div>

@@ -1,0 +1,308 @@
+<div class="register-page">
+    @let q = query();
+    @let totals = meta();
+    @let cfg = config();
+    <div class="rg-heading">
+        <div>
+            <h1>
+                {{
+                    overview
+                        ? 'Overview'
+                        : view() === 'compare'
+                          ? 'Compare drives'
+                          : view() === 'temperature'
+                            ? 'Temperature history'
+                            : q.archived && isList()
+                              ? 'Archived drives'
+                              : 'Drive health'
+                }}
+            </h1>
+            @if (totals) {
+                <p>
+                    {{ totals.failed + totals.passed + totals.unknown }} {{ q.archived ? 'archived' : 'active' }} drives on {{ totals.hosts.length }}
+                    {{ totals.hosts.length === 1 ? 'host' : 'hosts' }}
+                </p>
+            }
+        </div>
+        @if (totals && view() === 'list' && !overview) {
+            <div class="rg-controls counts" aria-label="Health filters">
+                @for (status of statuses; track status) {
+                    <button type="button" [class]="'rg-' + status" [attr.aria-pressed]="q.health === status" (click)="filter({ health: q.health === status ? '' : status })">
+                        <mat-icon [svgIcon]="status === 'failed' ? 'error_outline' : status === 'unknown' ? 'remove_circle_outline' : 'check'" />
+                        {{ totals[status] }} {{ status === 'unknown' ? 'no data' : status }}
+                    </button>
+                }
+            </div>
+        }
+    </div>
+    @if (view() !== 'compare') {
+        <storage-overview [mode]="overview ? 'summary' : 'warnings'" />
+    }
+    @if (overview) {
+        @if (totals) {
+            <p class="rg-notice">{{ totals.failed }} failed · {{ totals.unknown }} no data · {{ totals.passed }} passed</p>
+        }
+        <div class="rg-heading">
+            <h2>Needs attention</h2>
+            <a routerLink="/dashboard">All drives</a>
+        </div>
+    } @else {
+        <div class="rg-controls tools">
+            @if (view() === 'list') {
+                <form class="rg-controls" (ngSubmit)="filter({ search: searchText().trim() })">
+                    <input
+                        name="search"
+                        type="search"
+                        aria-label="Find a drive or host"
+                        placeholder="Find a drive or host"
+                        [ngModel]="searchText()"
+                        (ngModelChange)="searchText.set($event)"
+                    />
+                    <button class="rg-button" type="submit" aria-label="Search"><mat-icon svgIcon="search" /></button>
+                </form>
+                <button class="rg-button" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">Filter</button>
+                <button class="rg-button view-menu" aria-label="Drive views" [attr.aria-expanded]="viewsOpen()" (click)="viewsOpen.set(!viewsOpen())">
+                    <mat-icon svgIcon="more_horiz" />
+                </button>
+                @if (filtersOpen()) {
+                    <div class="rg-controls filters">
+                        <select aria-label="Drive health" [ngModel]="q.health" (ngModelChange)="filter({ health: $event })">
+                            <option value="">All results</option>
+                            @for (s of statuses; track s) {
+                                <option [value]="s">{{ labels[s] }}</option>
+                            }
+                        </select>
+                        <select aria-label="Sort drives" [ngModel]="q.sort" (ngModelChange)="filter({ sort: $event })" [disabled]="!!page() && !totals">
+                            <option value="status_desc">Failed first</option>
+                            <option value="title_asc">Name A-Z</option>
+                            <option value="temperature_desc">Hottest first</option>
+                            <option value="capacity_desc">Largest first</option>
+                            <option value="age_desc">Oldest first</option>
+                        </select>
+                        @if (totals?.hosts.length > 1) {
+                            <select class="host-picker" aria-label="Host" [ngModel]="q.host" (ngModelChange)="filter({ host: $event })">
+                                <option value="">All hosts</option>
+                                @for (host of totals.hosts; track host.host) {
+                                    @if (host.host) {
+                                        <option [value]="host.host">{{ host.host }}</option>
+                                    }
+                                }
+                            </select>
+                        }
+                        <button class="rg-button" [attr.aria-pressed]="q.archived" (click)="filter({ archived: !q.archived, host: '' })">
+                            {{ q.archived ? 'Show active' : 'Archived' }}
+                        </button>
+                    </div>
+                }
+            }
+            <div class="rg-controls switches" [class.show]="viewsOpen() || view() !== 'list'">
+                <a routerLink="/mobile-home">Overview</a>
+                <button [attr.aria-pressed]="view() === 'list'" (click)="state.view.set('list')">List</button>
+                <button [attr.aria-pressed]="view() === 'cards'" (click)="state.view.set('cards')">Cards</button>
+                <button [attr.aria-pressed]="view() === 'temperature'" (click)="state.view.set('temperature')">Temperature</button>
+                @if (view() === 'list') {
+                    <button class="rg-button" [attr.aria-pressed]="comparing()" (click)="comparing.set(!comparing())">Compare</button>
+                }
+            </div>
+        </div>
+    }
+    @if (view() === 'compare') {
+        <div class="rg-controls">
+            <button class="rg-button" (click)="state.view.set('list')">Edit selection</button> {{ selected().length }} of 4 selected · Readings at selection · Current replacement
+            risk
+        </div>
+        <div class="comparison" tabindex="0" role="region" aria-label="Selected drive comparison">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Drive</th>
+                        @for (item of selected(); track item.device.device_id) {
+                            <th>
+                                <a [id]="'drive-' + item.device.device_id" [routerLink]="['/device', item.device.device_id]" (click)="remember(item.device.device_id)">{{
+                                    title(item)
+                                }}</a><small>{{ item.device.host_id }} / {{ item.device.device_name }}</small>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th>Result</th>
+                        @for (item of selected(); track item.device.device_id) {
+                            <td>{{ health(item) }}</td>
+                        }
+                    </tr>
+                    <tr>
+                        <th>Replacement risk</th>
+                        @for (risk of risks(); track risk) {
+                            <td>{{ (risk | async) ?? 'Loading…' }}</td>
+                        }
+                    </tr>
+                    <tr>
+                        <th>Last reading</th>
+                        @for (item of selected(); track item.device.device_id) {
+                            <td>{{ (item.smart?.collector_date | date: 'medium') || 'No report' }}</td>
+                        }
+                    </tr>
+                    @for (counter of counters; track counter[0]) {
+                        <tr>
+                            <th>{{ counter[1] }}</th>
+                            @for (item of selected(); track item.device.device_id) {
+                                <td>{{ item.smart?.[counter[0]] ?? 'Unavailable' }}</td>
+                            }
+                        </tr>
+                    }
+                    <tr>
+                        <th>Temperature</th>
+                        @for (item of selected(); track item.device.device_id) {
+                            <td>{{ item.smart?.temp | temperature: cfg?.temperature_unit : true }}</td>
+                        }
+                    </tr>
+                    <tr>
+                        <th>Power-on hours</th>
+                        @for (item of selected(); track item.device.device_id) {
+                            <td>{{ item.smart?.power_on_hours ?? 'Unavailable' }}</td>
+                        }
+                    </tr>
+                    <tr>
+                        <th>Capacity</th>
+                        @for (item of selected(); track item.device.device_id) {
+                            <td>{{ item.device.capacity | fileSize: cfg?.file_size_si_units }}</td>
+                        }
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    } @else if (response()?.error) {
+        <div class="rg-notice" role="alert">Drive reports unavailable. <button class="rg-button" (click)="reload()">Retry</button></div>
+    } @else if (!page()) {
+        <p role="status">Loading drive reports…</p>
+    } @else if (!isList()) {
+        <example [temperatureOnly]="view() === 'temperature'" [embedded]="true" />
+    } @else {
+        @if (!totals) {
+            <div class="rg-notice">
+                Search and health filters apply to this page only.
+                @if (pagination(); as p) {
+                    Active drives needing attention across all hosts: {{ p.attention_count }}.
+                }
+            </div>
+        }
+        @if (q.search || q.host || q.health) {
+            <div class="rg-controls rg-notice">{{ q.search }} {{ q.host }} {{ labels[q.health] }} <button class="rg-button" (click)="clear()">Clear filters</button></div>
+        }
+        @if (comparing()) {
+            <div class="rg-controls rg-notice">
+                Select 2 to 4 drives.
+                <button class="rg-button" [disabled]="selected().length < 2" (click)="state.view.set('compare')">Compare ({{ selected().length }})</button>
+                <button class="rg-button" (click)="selected.set([])">Clear selection</button>
+            </div>
+        }
+        <div class="inventory" [class.grouped]="!overview && totals?.hosts.length > 1">
+            @if (!overview && totals?.hosts.length > 1) {
+                <aside aria-label="Host filters">
+                    <button class="host" (click)="filter({ host: '' })">All hosts</button>
+                    @for (host of hosts(); track host.host) {
+                        <button class="host" [disabled]="!host.host" [attr.aria-pressed]="q.host === host.host" (click)="filter({ host: host.host })">
+                            <span>{{ host.host || 'Unassigned' }}</span>
+                            <small [class.rg-failed]="host.failed" [class.rg-unknown]="!host.failed && host.unknown">
+                                {{ host.failed ? host.failed + ' failed' : '' }} {{ host.unknown ? host.unknown + ' no data' : '' }}
+                                {{ !host.failed && !host.unknown ? host.passed + ' passed' : '' }}
+                            </small>
+                            @if (host.marks?.length) {
+                                <span class="marks" aria-hidden="true">
+                                    @for (mark of host.marks; track $index) {
+                                        <i [class]="mark">{{ mark === 'failed' ? '!' : mark === 'unknown' ? '?' : '–' }}</i>
+                                    }
+                                </span>
+                            }
+                        </button>
+                    }
+                    @if (totals.hosts.length > 10) {
+                        <div class="rg-controls">
+                            <button class="rg-button" [disabled]="!hostPage()" (click)="hostPage.set(hostPage() - 1)">Previous</button>
+                            <button class="rg-button" [disabled]="(hostPage() + 1) * 10 >= totals.hosts.length" (click)="hostPage.set(hostPage() + 1)">Next</button>
+                        </div>
+                    }
+                    <small>One mark per drive in label order. Physical positions are unknown.</small>
+                </aside>
+            }
+            <div class="list">
+                @if (visible().length) {
+                    <div class="columns headings" [class.selecting]="comparing()" aria-hidden="true">
+                        <span>Drive</span><span>Health</span><span>Latest evidence</span><span>Temp.</span><span>Capacity</span><span>Reported</span>
+                    </div>
+                }
+                @for (row of visible(); track row.id) {
+                    @let d = row.item.device;
+                    @let smart = row.item.smart;
+                    <div class="drive">
+                        @if (comparing()) {
+                            <label
+                                ><input
+                                    type="checkbox"
+                                    [attr.aria-label]="'Compare ' + title(row.item) + ' ' + d.host_id"
+                                    [checked]="ids().includes(d.device_id)"
+                                    [disabled]="selected().length >= 4 && !ids().includes(d.device_id)"
+                                    (change)="select(row.item)"
+                            /></label>
+                        }
+                        <a [id]="'drive-' + row.id" class="columns" [routerLink]="['/device', row.id]" (click)="remember(row.id)">
+                            <span class="name"
+                                >{{ title(row.item) }}<small>{{ d.host_id }} / {{ d.device_name }} {{ d.muted ? '· Muted' : '' }}</small></span
+                            >
+                            <span [class]="'result rg-' + row.health"
+                                ><mat-icon [svgIcon]="row.health === 'failed' ? 'error_outline' : row.health === 'unknown' ? 'remove_circle_outline' : 'check'" />{{
+                                    labels[row.health]
+                                }}</span
+                            >
+                            <span class="evidence">
+                                <span>
+                                    {{ row.evidence }}
+                                    @if (row.risk) {
+                                        · <strong [class]="smart.risk_category === 'replace_soon' ? 'rg-failed' : 'rg-unknown'">{{ row.risk }}</strong>
+                                    }
+                                </span>
+                                <small>{{ row.source }}</small>
+                            </span>
+                            <code>{{ smart?.temp | temperature: cfg?.temperature_unit : true }}</code>
+                            <code>{{ d.capacity | fileSize: cfg?.file_size_si_units }}</code>
+                            <span class="date">
+                                @if (row.stale) {
+                                    <strong class="rg-unknown">Over 2 weeks old </strong>
+                                }
+                                {{ (smart?.collector_date | date: 'short') || 'No report' }}</span
+                            >
+                        </a>
+                    </div>
+                } @empty {
+                    <div class="rg-notice" role="status">
+                        @if (q.search || q.host || q.health) {
+                            No matching drives.
+                        } @else if (overview && totals && totals.failed + totals.unknown > 0) {
+                            No exceptions on this page. Check earlier pages.
+                        } @else if (q.archived) {
+                            No archived drives.
+                        } @else if (overview && rows().length) {
+                            No drive exceptions on this page.
+                        } @else {
+                            No drives reporting. Check the SMART collector and refresh after its first upload.
+                        }
+                        <button class="rg-button" (click)="reload()">Refresh</button>
+                    </div>
+                }
+                @if (pagination()?.total_pages > 1) {
+                    <mat-paginator
+                        [length]="pagination().total_items"
+                        [pageIndex]="pagination().page - 1"
+                        [pageSize]="pagination().page_size"
+                        [hidePageSize]="true"
+                        [showFirstLastButtons]="true"
+                        (page)="filter({ page: $event.pageIndex + 1 })"
+                        aria-label="Drive pages"
+                    />
+                }
+            </div>
+        </div>
+    }
+</div>

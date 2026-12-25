@@ -97,7 +97,7 @@ describe('DeviceStatusPipe', () => {
                 hasSmartResults: false,
                 threshold: MetricsStatusThreshold.Smart,
                 includeReason: true,
-                result: 'unknown',
+                result: 'failed: smart',
             },
             {
                 deviceStatus: 3,

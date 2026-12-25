@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { InterfaceService } from 'app/core/interface.service';
+import { ChangeDetectionStrategy, Component, ChangeDetectorRef, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ZFSPoolsService } from 'app/modules/zfs-pools/zfs-pools.service';
@@ -22,9 +23,15 @@ import { KeyValuePipe } from '@angular/common';
     imports: [MatButton, MatIcon, MatIconButton, MatMenuTrigger, MenuTriggerRestoreFocusDirective, MatMenu, MatMenuItem, ZFSPoolCardComponent, KeyValuePipe],
 })
 export class ZFSPoolsComponent implements OnInit, OnDestroy {
+    readonly ui = inject(InterfaceService);
+    private readonly changes = inject(ChangeDetectorRef);
     private readonly _zfsPoolsService = inject(ZFSPoolsService);
     private readonly _configService = inject(ScrutinyConfigService);
     private readonly router = inject(Router);
+
+    get matchingCount(): number {
+        return Object.values(this.summaryData || {}).filter((unit) => !!unit.archived === !!this.showArchived).length;
+    }
 
     summaryData: Record<string, ZFSPoolModel>;
     hostGroups: { [hostId: string]: string[] } = {};
@@ -45,7 +52,8 @@ export class ZFSPoolsComponent implements OnInit, OnDestroy {
 
             if (oldConfig !== newConfig) {
                 this.config = config;
-                if (oldConfig) {
+                this.changes.markForCheck();
+                if (oldConfig && this.ui.classic) {
                     this.refreshComponent();
                 }
             }
@@ -75,7 +83,7 @@ export class ZFSPoolsComponent implements OnInit, OnDestroy {
         const currentUrl = this.router.url;
         this.router.routeReuseStrategy.shouldReuseRoute = () => false;
         this.router.onSameUrlNavigation = 'reload';
-        this.router.navigate([currentUrl]);
+        this.router.navigateByUrl(currentUrl);
     }
 
     poolSummariesForHostGroup(hostGroupGUIDs: string[]): ZFSPoolModel[] {

@@ -11,9 +11,9 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	"github.com/gin-gonic/gin"
-	"github.com/golang/mock/gomock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func setupHostsRouter(t *testing.T, repo *mock_database.MockDeviceRepo) *gin.Engine {
@@ -92,24 +92,29 @@ func TestRemovingDevicesRemovesPrometheusMetrics(t *testing.T) {
 			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, tc.path, bytes.NewBufferString(tc.body)))
 			require.Equal(t, http.StatusOK, response.Code)
 
-			families, err := collector.GetRegistry().Gather()
-			require.NoError(t, err)
-			var exported []string
-			for _, family := range families {
-				if family.GetName() != "scrutiny_device_info" {
-					continue
-				}
-				for _, metric := range family.GetMetric() {
-					for _, label := range metric.GetLabel() {
-						if label.GetName() == "device_id" {
-							exported = append(exported, label.GetValue())
-						}
-					}
-				}
-			}
-			require.Equal(t, []string{"b"}, exported)
+			require.Equal(t, []string{"b"}, exportedDeviceIDs(t, collector))
 		})
 	}
+}
+
+func exportedDeviceIDs(t *testing.T, collector *metrics.Collector) []string {
+	t.Helper()
+	families, err := collector.GetRegistry().Gather()
+	require.NoError(t, err)
+	var exported []string
+	for _, family := range families {
+		if family.GetName() != "scrutiny_device_info" {
+			continue
+		}
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "device_id" {
+					exported = append(exported, label.GetValue())
+				}
+			}
+		}
+	}
+	return exported
 }
 
 func TestArchiveHostsDeduplicatesHostIDsAndReturnsPerHostResults(t *testing.T) {

@@ -48,7 +48,8 @@ func TestUptimeKumaPush(c *gin.Context) {
 	// Build test push URL with query parameters
 	u, err := url.Parse(pushURL)
 	if err != nil {
-		logger.Errorf("Invalid Uptime Kuma push URL: %v", err)
+		// The parse error quotes the push URL, which contains a token.
+		logger.Error("Invalid Uptime Kuma push URL")
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,
 			"errors":  []string{"Invalid push URL"},
@@ -74,12 +75,12 @@ func TestUptimeKumaPush(c *gin.Context) {
 
 	resp, err := client.Get(u.String())
 	if err != nil {
-		logger.Errorf("Uptime Kuma test push failed: %v", err)
 		// url.Error includes the push URL, which contains a token.
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
 		}
+		logger.Errorf("Uptime Kuma test push failed: %v", err)
 		c.JSON(http.StatusBadGateway, gin.H{
 			"success": false,
 			"errors":  []string{fmt.Sprintf("Push request failed: %v", err)},

@@ -16,7 +16,11 @@
 
 **Hard Drive Health Dashboard & Monitoring for S.M.A.R.T metrics**
 
-[![](docs/dashboard.png)](https://imgur.com/a/5k8qMzS)
+![Sample drive register with one failed drive, one missing report and six passing drives](docs/drive-register.png)
+
+*Sample data, desktop in light mode.* [See the same failed drive on a phone in dark mode](docs/drive-evidence-mobile.png).
+
+New to the drive register? [Find a failing drive or switch to Classic](#smart-dashboard-navigation). Upgrading from 1.x? Read the [2.0 upgrade guide](docs/UPGRADE_2.0.md) before changing images. To stay on 1.x, use the `1-*` image tags, for example `1-omnibus`.
 
 # Why This Fork?
 
@@ -26,8 +30,8 @@ Full credit for the original vision and architecture goes to [AnalogJ](https://g
 
 | | Original | This Fork |
 |---|---|---|
-| **Latest Version** | v0.8.1 (Apr 2024) | [![GitHub release](https://img.shields.io/github/v/release/Staros-Labs/scrutiny?label=&style=flat-square)](https://github.com/Staros-Labs/scrutiny/releases) |
-| **Frontend** | Angular 13 | Angular 21 |
+| **Latest Version** | [![Original release](https://img.shields.io/github/v/release/AnalogJ/scrutiny?label=&style=flat-square)](https://github.com/AnalogJ/scrutiny/releases) | [![GitHub release](https://img.shields.io/github/v/release/Staros-Labs/scrutiny?label=&style=flat-square)](https://github.com/Staros-Labs/scrutiny/releases) |
+| **Frontend** | Angular 13 | Angular 22 |
 | **Status** | Minimal updates | Actively maintained |
 | **Community PRs** | Many pending | Merged |
 
@@ -42,16 +46,16 @@ Full credit for the original vision and architecture goes to [AnalogJ](https://g
 - **SAS Temperature Support** - Proper temperature readings for SAS drives
 - **SCT Temperature History Toggle** - Control SCT ERC settings per drive
 - **S.M.A.R.T Attribute Overrides** - Override manufacturer thresholds via UI or config
-- **Improved Dashboard Layout** - Sidebar navigation moved to top for better attribute visibility
-- **Enhanced Mobile UI** - Dedicated mobile layout with bottom tab bar navigation, unified health overview home screen, card-based SMART attributes and workload views, and badge indicators for drives needing attention
+- **Drive register** - Find failures across hosts, compare up to four drives and check what changed between readings.
+- **Desktop and mobile** - Both use the same drive list and evidence view. Choose Classic in your browser to keep the previous layout.
 - **Performance Benchmarking** - Run fio benchmarks and track drive throughput, IOPS, and latency over time
 - **Scheduled Reports** [WIP] - Automated daily/weekly/monthly health reports via email with HTML formatting
-- **API Authentication** - Opt-in token-based auth for API, web UI, and Prometheus metrics
+- **API Authentication** - Optional sign-in for the web UI and protected API routes, off by default. See [authentication](docs/AUTH.md) for token, password and metrics settings.
 - **Missed Ping Digest** - Consolidated notification when multiple collectors miss pings (instead of one email per device)
 - **HTML Email Notifications** - Rich HTML emails with plain-text fallback for reports, test notifications, collector errors, missed ping digests, and other alert emails over SMTP
 - **Enhanced Seagate Drive Support** - Better timeout handling and FARM log collection for Seagate drives
 - **Workload Insights** - Visualize daily read/write rates, I/O intensity, SSD endurance, and activity spike detection
-- **SMART Host Management** - Search hosts across the SMART dashboard, keep each host's devices together during pagination, and bulk archive, unarchive, or safely purge devices
+- **SMART Host Management** - Search across hosts, keep each host together in Cards, and manage archived drives from Hosts
 - **Home Assistant MQTT Discovery** - Native MQTT integration for automatic device discovery in Home Assistant
 - **UI-Configurable Notification URLs** - Add, edit, test, and delete notification endpoints directly in the web UI
 - **Uptime Kuma Push Monitor** - Dedicated push-based integration for Uptime Kuma status monitoring
@@ -143,8 +147,8 @@ These S.M.A.R.T hard drive self-tests can help you detect and replace failing ha
 - **SAS Drive Support** - Temperature monitoring and history for read commands, write commands, and idle time on drives that report these counters
 - **S.M.A.R.T Attribute Overrides** - Override thresholds per device via UI
 - **API Authentication** - Token and password login, collector auth, independent metrics auth
-- **Improved UI Layout** - Top navigation for better S.M.A.R.T attribute visibility
-- **Mobile-Optimized Interface** - Bottom tab bar (Home, Drives, ZFS, Workload, Settings), health overview home tab, card-based data views, and responsive layouts below 960px
+- **Drive evidence** - Check the reported failure, last reading, raw counter changes and available history.
+- **Phone navigation** - Open Drives, Storage or Workload from the bottom bar. More includes Hosts, Settings and the option to switch to Classic.
 - **API Timeout Configuration** - Adjust timeouts for slow storage systems
 - **Performance Benchmarking** - fio-based benchmarks for throughput, IOPS, and latency with historical tracking
 - **SMART Self-Test History** - Persist and display recent ATA and SCSI/SAS SMART self-test log entries on device detail pages
@@ -181,11 +185,11 @@ If you change a route in `webapp/backend/pkg/web/server.go`, update `docs/openap
 
 If you're currently using the original AnalogJ/scrutiny, migrating is straightforward:
 
-1. **Update your image reference** from `ghcr.io/analogj/scrutiny` to `ghcr.io/starosdev/scrutiny`
-2. **Data is compatible** - Your existing SQLite database and InfluxDB data will work without changes
-3. **Config files are compatible** - No changes needed to `scrutiny.yaml` or `collector.yaml`
+1. **Back up** the config directory and the InfluxDB data.
+2. **Update your image reference** from `ghcr.io/analogj/scrutiny` to `ghcr.io/starosdev/scrutiny`.
+3. **Optional: turn on sign-in.** It is off by default, so anyone who can reach Scrutiny can use it. See [Authentication](docs/AUTH.md).
 
-That's it! The fork maintains full backwards compatibility with the original project.
+Databases from original releases up to 0.9.5 are upgraded at the first start, and your InfluxDB history is kept. Existing `scrutiny.yaml` and `collector.yaml` files still load. Check the [2.0 upgrade guide](docs/UPGRADE_2.0.md) for settings that changed, such as `script://` notification URLs, reverse proxy addresses and the web container user.
 
 # Getting Started
 
@@ -233,7 +237,7 @@ Scrutiny stores its relational data in SQLite by default. To use PostgreSQL inst
 > **Existing Omnibus installations upgrading to InfluxDB 2.9.1:** Stop Scrutiny and back up the complete host directory mounted at `/opt/scrutiny/influxdb` before starting the new image. Then set `SCRUTINY_INFLUXDB_29_BACKUP_CONFIRMED=true`. The container blocks InfluxDB startup until this acknowledgement is provided. Fresh installations do not require it. See [Omnibus InfluxDB 2.9 upgrade preflight](docs/DEPLOYMENTS.md#omnibus-influxdb-29-upgrade-preflight).
 
 ```bash
-docker run -p 8080:8080 -p 8086:8086 --restart unless-stopped \
+docker run -p 8080:8080 --restart unless-stopped \
   -v `pwd`/scrutiny:/opt/scrutiny/config \
   -v `pwd`/influxdb2:/opt/scrutiny/influxdb \
   -e SCRUTINY_INFLUXDB_29_BACKUP_CONFIRMED=false \
@@ -244,6 +248,14 @@ docker run -p 8080:8080 -p 8086:8086 --restart unless-stopped \
   --name scrutiny \
   ghcr.io/starosdev/scrutiny:latest-omnibus
 ```
+
+Sign-in is off by default, so anyone who can reach the port can view and change Scrutiny. To require a token, add `-e SCRUTINY_WEB_AUTH_ENABLED=true` to the command above. The omnibus image then generates a token at the next start. Read it with:
+
+```bash
+docker exec scrutiny cat /opt/scrutiny/config/.auth-token
+```
+
+See [Authentication](docs/AUTH.md) to choose your own token or use a password.
 
 - `/run/udev` is necessary to provide the Scrutiny collector with access to your device metadata
 - `--cap-add SYS_RAWIO` is necessary to allow `smartctl` permission to query your device SMART data
@@ -269,7 +281,9 @@ the following Docker images:
   See [docs/BTRFS_FILESYSTEM_MONITORING.md](./docs/BTRFS_FILESYSTEM_MONITORING.md) for setup instructions.
 - `ghcr.io/starosdev/scrutiny:latest-collector-performance` - Performance benchmark collector using fio.
   Runs periodic benchmarks and tracks throughput, IOPS, and latency over time. See [Performance Benchmarking](#performance-benchmarking) for details.
-- `ghcr.io/starosdev/scrutiny:latest-web` - Contains the Web UI and API. Only one container necessary
+- `ghcr.io/starosdev/scrutiny:latest-web` - Contains the Web UI and API. Only one container necessary.
+  It runs as `PUID:PGID` (default `1000:1000`).
+  See [the web image user](docs/UPGRADE_2.0.md#the-web-image-runs-as-an-unprivileged-user).
 - `influxdb:2.9` - InfluxDB image, used by the Web container to persist SMART data. Only one container necessary.
   See [docs/TROUBLESHOOTING_INFLUXDB.md](./docs/TROUBLESHOOTING_INFLUXDB.md)
 
@@ -291,14 +305,19 @@ host-side rollout after images are published.
 > See [docker/example.hubspoke.docker-compose.yml](docker/example.hubspoke.docker-compose.yml) for a docker-compose file.
 
 ```bash
-docker run -p 8086:8086 --restart unless-stopped \
+docker network create scrutiny
+
+# InfluxDB is not published; the web container reaches it over the "scrutiny" network.
+docker run --network scrutiny --restart unless-stopped \
   -v `pwd`/influxdb2:/var/lib/influxdb2 \
   -e INFLUXD_USE_HASHED_TOKENS=false \
   --name scrutiny-influxdb \
   influxdb:2.9
 
-docker run -p 8080:8080 --restart unless-stopped \
+# InfluxDB credentials are generated at first start and saved in the config volume.
+docker run -p 8080:8080 --network scrutiny --restart unless-stopped \
   -v `pwd`/scrutiny:/opt/scrutiny/config \
+  -e SCRUTINY_WEB_INFLUXDB_HOST=scrutiny-influxdb \
   --name scrutiny-web \
   ghcr.io/starosdev/scrutiny:latest-web
 
@@ -312,6 +331,8 @@ docker run --restart unless-stopped \
   --name scrutiny-collector \
   ghcr.io/starosdev/scrutiny:latest-collector-omnibus
 ```
+
+To require sign-in, set `SCRUTINY_WEB_AUTH_ENABLED=true` and `SCRUTINY_WEB_AUTH_TOKEN` on the web container, and the same token as `COLLECTOR_API_TOKEN` on every collector. Generate one with `openssl rand -hex 32`. See [Authentication](docs/AUTH.md).
 
 Use `ghcr.io/starosdev/scrutiny:latest-collector` instead if you only want the SMART collector in that spoke and do not
 need the extra host tooling for ZFS, MDADM, Btrfs, filesystem, or fio workloads.
@@ -328,17 +349,42 @@ see [Standalone Collector Omnibus](docs/INSTALL_COLLECTOR_OMNIBUS.md).
 
 ## Usage
 
-Once scrutiny is running, you can open your browser to `http://localhost:8080` and take a look at the dashboard.
+Open Scrutiny at `http://localhost:8080` or your configured address. If you turned on sign-in, see [Authentication](docs/AUTH.md#web-ui-login). The password tab appears only when password login is configured.
 
-If you're using the omnibus image, the collector should already have run, and your dashboard should be populate with every
-drive that Scrutiny detected. The collector is configured to run once a day, but you can trigger it manually by running the command below.
-
-For users of the docker Hub/Spoke deployment or manual install: initially the dashboard will be empty.
-After the first collector run, you'll be greeted with a list of all your hard drives and their current smart status.
+The omnibus image normally runs the collector at startup and once a day. A hub with separate collectors stays empty until a collector sends its first report.
 
 ### SMART Dashboard Navigation
 
-The SMART dashboard keeps all devices from each host on the same page. **Search hosts** and page controls appear when the active or archived view has multiple hosts. Search covers all pages. With multiple active hosts, you can choose 5, 10, 25, or 50 hosts per page in Dashboard Settings. The default is 10.
+The drive register opens by default on new and upgraded installations.
+
+| Task | Desktop | Phone |
+| --- | --- | --- |
+| Open settings | **Settings** | **More > Settings** |
+| Return to the previous layout | **More options** (three dots) **> Switch to Classic** | **More > Switch to Classic** |
+| Return from Classic | **Use new UI** in the header | **Use new UI** in the header |
+| Check pools, filesystems and arrays | **Storage > All storage** | **Storage > All storage** |
+
+Save open forms before switching layouts. The page reloads. The choice stays in this browser for this installation and requires local storage. Other browsers keep their own choice. You can also use **Cards** without switching layouts.
+
+#### Find a failing drive
+
+**Drives** lists 25 drives per page, with failures first across hosts. Select a result count or use **Filter** to narrow the list. Counts cover the entire active or archived inventory. Marks beside a host follow label order and appear for groups of up to 20 drives. They do not identify physical slots. When a server lacks register support, a notice explains which filters cover only the current page.
+
+Open a drive to see **Evidence**. A retained failure stays visible if the latest report has expired. **No data** means there is no reading and no enabled failure. An age warning flags SMART readings older than two weeks. The missed-ping monitor uses a separate timeout under **Settings > Health and alerts**. A counter can have a nonzero value without causing a failure. Check the reported reason and timestamp before acting. Verify your backup, drive identity and redundancy before replacement.
+
+For example, [the phone view of Bay 04](docs/drive-evidence-mobile.png) shows 12 reallocated sectors, up from 4. The change is 8. Both SMART and Scrutiny reported a failure in this sample.
+
+#### Other views and settings
+
+- **SMART** opens the full attribute table. Select a reading for history. On a phone use **More** in the drive section bar for temperature, benchmarks, filesystems, identity and risk when available.
+- **Compare** shows two to four drives. Readings reflect the time of selection. Clear and reselect drives to refresh those readings. Open a drive to move through the selected drives, then use **Back to comparison** to return. Clearing the selection, changing archive scope or reloading the app starts a new comparison.
+- **Replacement risk** uses the same 30-day assessment everywhere. The list and **Cards** show the level from the drive's last report, and show none until a drive reports after an upgrade to this version. Compare and drive detail request a fresh score each time you open them. A low score can coexist with a failed check. Check the failed attribute and the latest backup before deciding what to do.
+- **Temperature** shows history for multiple drives. On phones, open the three-dot menu beside **Filter** to find the drive views.
+- **Cards** keeps grouped drives, card density, host paging, filesystem summaries and collector controls on servers that enable them.
+- **Storage** lists ZFS pools, Btrfs filesystems and MDADM arrays. If a link is hidden, check **Settings > Navigation**. A storage warning and a failed SMART check describe different things. If one source fails, retry it independently. Switching to Classic from the combined Storage overview opens its dashboard. Individual storage links work in either layout.
+- **Settings** groups shared preferences by topic. Display, health and alerts, reports and navigation apply on Save. SMART override and notification channel actions apply immediately. The appearance menu changes the shared theme. The public welcome and sign-in screens follow system appearance.
+
+The Classic SMART dashboard keeps all devices from each host on the same page. **Search hosts** and page controls appear when the active or archived view has multiple hosts. Search covers all pages. With multiple active hosts, you can choose 5, 10, 25, or 50 hosts per page in Dashboard Settings. The default is 10.
 
 Archiving, unarchiving, or deleting a device reloads the current page. Scrutiny moves to the last valid page only when the current page no longer exists. MDADM arrays remain available from the dedicated MDADM page and do not appear among SMART device cards.
 
@@ -378,16 +424,9 @@ you can use the `COLLECTOR_CRON_SCHEDULE` environmental variable to override the
 
 Scrutiny exposes a Prometheus metrics endpoint at `/api/metrics`. You can scrape this endpoint to integrate with Grafana or other monitoring tools.
 
-Example Prometheus scrape config:
-```yaml
-scrape_configs:
-  - job_name: 'scrutiny'
-    static_configs:
-      - targets: ['scrutiny:8080']
-    metrics_path: '/api/metrics'
-```
+When authentication is on, the endpoint requires a token: `web.metrics.token`, or a named token with the `read` scope. When it is off (the default), the endpoint is open unless you set `web.metrics.token`. See [Authentication](docs/AUTH.md#prometheus-metrics-authentication).
 
-If you have secured the metrics endpoint with `web.metrics.token` (see [Authentication](docs/AUTH.md#prometheus-metrics-authentication)):
+Example Prometheus scrape config:
 
 ```yaml
 scrape_configs:
@@ -397,6 +436,8 @@ scrape_configs:
     static_configs:
       - targets: ['scrutiny:8080']
 ```
+
+Remove `bearer_token` if authentication is off (the default) and you did not set `web.metrics.token`.
 
 ## Home Assistant Integration (MQTT Discovery)
 
@@ -566,7 +607,7 @@ On SCSI/SAS drives that report the General Statistics and Performance log, the d
 
 ### Viewing Workload Data
 
-Navigate to the **Workload** page from the top navigation bar. Use the duration selector (Day, Week, Month, Year, All) to adjust the analysis window. Click any row to navigate to the device detail page.
+Open **Workload** from the main navigation, or from the bottom bar on a phone. Use the duration selector (Day, Week, Month, Year, All) to adjust the analysis window. Click any row to navigate to the device detail page.
 
 ### Rated TBW Overrides
 
@@ -598,8 +639,8 @@ Scrutiny allows you to customize how individual SMART attributes are evaluated. 
 
 ### From the Device Detail Page (Quick Action)
 
-1. Click on a drive to open its detail page
-2. Find the attribute in the SMART table
+1. Open a drive. In the new interface, select **SMART**
+2. Find the attribute in the table
 3. Click the three-dot menu in the **Actions** column (appears on failed/warning attributes)
 4. Select **Ignore attribute** to suppress it, **Force passed** to override its status, or **Acknowledge current value** to accept the value as it stands today
 
@@ -607,8 +648,8 @@ These quick actions create device-specific overrides. To remove an override, cli
 
 ### From Dashboard Settings (Global)
 
-1. Open Dashboard Settings (gear icon)
-2. Expand **SMART Attribute Overrides**
+1. Open **Settings**. On a phone, select **More > Settings**.
+2. Select **SMART overrides**. In Classic, open Dashboard Settings and expand **SMART Attribute Overrides**.
 3. Fill in the override form:
    - **Protocol**: ATA, NVMe, or SCSI
    - **Attribute ID**: The attribute identifier (e.g., `199` for UltraDMA CRC Error Count, `media_errors` for NVMe)
@@ -636,7 +677,7 @@ Overrides apply at the next SMART data collection. Device status is recalculated
 
 Scrutiny can apply vetted ATA consumer drive model or family overrides when evaluating SMART status and computing replacement risk. These profiles are intended to improve interpretation for common SATA HDD and SSD lines using validated thresholds informed by Backblaze failure data.
 
-The feature is enabled by default and can be disabled globally in Dashboard Settings if you prefer generic ATA rules only. On ATA drive detail pages, Scrutiny also shows which evaluation path was used so the replacement-risk output is transparent:
+The feature is enabled by default and can be disabled under **Settings > Health and alerts > Consumer Drive Profiles** if you prefer generic ATA rules only. On ATA drive detail pages, Scrutiny also shows which evaluation path was used so the replacement-risk output is transparent:
 
 - matched consumer drive profile family
 - generic ATA rules because profiles were disabled
@@ -650,7 +691,7 @@ Scrutiny supports multiple notification target types:
 
 - Shoutrrr targets using the existing `discord://`, `smtp://`, `telegram://`, `gotify://`, and similar URL formats
 - Apprise targets using an explicit `apprise+` prefix, for example `apprise+mailto://...`, `apprise+gotify://...`, or `apprise+https://discord.com/api/webhooks/...`
-- Custom `script://` targets that execute a local script with notification metadata in environment variables
+- Custom `script://` targets that execute a local script with notification metadata in environment variables. These are accepted only from the `notify.urls` config setting, not from the UI or API
 - Raw `http://` and `https://` webhook targets
 
 This keeps existing Shoutrrr configuration backward compatible while adding Apprise as a second notification engine. If you want Scrutiny to route a target through Apprise, the `apprise+` prefix is required.
@@ -673,7 +714,7 @@ Quiet-hours digests are delivered on the next background check after quiet hours
 
 ### Drive Temperature Notifications
 
-Enable **Temperature Notifications** in **Display & Notifications** to alert when any unmuted drive stays at or above a global threshold (default: **55°C for 30 minutes**). The UI uses your selected Celsius/Fahrenheit unit; the backend stores whole degrees Celsius. A duration of **0** alerts on the first hot reading. Each excursion alerts once and re-arms after a valid reading below the threshold. Unknown readings (0 or lower) are ignored.
+Enable **Temperature Notifications** under **Settings > Health and alerts** to alert when any unmuted drive stays at or above a global threshold (default: **55°C for 30 minutes**). The UI uses your selected Celsius/Fahrenheit unit; the backend stores whole degrees Celsius. A duration of **0** alerts on the first hot reading. Each excursion alerts once and re-arms after a valid reading below the threshold. Unknown readings (0 or lower) are ignored.
 
 Checks run on collector uploads, so delivery can be delayed until the next upload. After a server restart, Scrutiny can seed the timer from up to 24 hours of raw temperature history when storage is enabled and the history includes the current upload. Otherwise timing starts with that upload. Longer durations may need additional time after restarting, and an ongoing excursion may notify again after each restart. Quiet hours and rate limits apply.
 
@@ -699,7 +740,7 @@ Scrutiny can generate and email periodic health reports summarizing device statu
 
 > **Note:** This feature is a work in progress. It is functional and tested, but the UI and report content may change based on feedback. We'd appreciate hearing about your experience -- please open an issue with suggestions or bug reports.
 
-**Configuration** is done via the Settings page in the web UI, or via the `/api/settings` API:
+Configure delivery under **Settings > Scheduled reports** or through `/api/settings`. Set the [PDF directory](docs/UPGRADE_2.0.md#report-pdf-directory-is-config-only) in the server configuration.
 
 | Setting | Key | Default | Description |
 | ------- | --- | ------- | ----------- |
@@ -713,12 +754,15 @@ Scrutiny can generate and email periodic health reports summarizing device statu
 | Monthly day | `metrics.report_monthly_day` | `1` | Day of month (1-28) |
 | Monthly time | `metrics.report_monthly_time` | `"03:00"` | Time to send monthly report |
 | PDF export | `metrics.report_pdf_enabled` | `false` | Also save reports as PDF files |
-| PDF path | `metrics.report_pdf_path` | `"/opt/scrutiny/reports"` | Directory for PDF files |
+| PDF path | `web.reports.path` (config file only) | `"/opt/scrutiny/reports"` | Directory for PDF files |
+
+The API examples below read your Scrutiny token from `SCRUTINY_TOKEN`. A named token needs the `admin` scope.
 
 **Example API call to enable daily reports:**
 
 ```bash
 curl -X POST http://localhost:8080/api/settings \
+  -H "Authorization: Bearer $SCRUTINY_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"metrics": {"report_enabled": true, "report_daily_enabled": true, "report_daily_time": "07:00"}}'
 ```
@@ -727,10 +771,12 @@ curl -X POST http://localhost:8080/api/settings \
 
 ```bash
 # Generate and send a report immediately
-curl 'http://localhost:8080/api/reports/generate?period=daily&test=true'
+curl -H "Authorization: Bearer $SCRUTINY_TOKEN" \
+  'http://localhost:8080/api/reports/generate?period=daily&test=true'
 
 # Generate a PDF report
-curl 'http://localhost:8080/api/reports/generate?period=daily&format=pdf'
+curl -H "Authorization: Bearer $SCRUTINY_TOKEN" \
+  'http://localhost:8080/api/reports/generate?period=daily&format=pdf'
 ```
 
 **Report content includes:**
@@ -751,7 +797,8 @@ When multiple collectors miss their expected check-in within the configured time
 You can test that your notifications are configured correctly by posting an empty payload to the notifications health check API.
 
 ```bash
-curl -X POST http://localhost:8080/api/health/notify
+curl -X POST -H "Authorization: Bearer $SCRUTINY_TOKEN" \
+  http://localhost:8080/api/health/notify
 ```
 
 The test route sends through the same configured targets as normal notifications, including Shoutrrr, explicit `apprise+...` targets, scripts, and raw webhooks.
@@ -833,13 +880,13 @@ Dots and dashes in key names become underscores.
 | `web.influxdb.port` | `SCRUTINY_WEB_INFLUXDB_PORT` | `8086` |
 | `web.influxdb.org` | `SCRUTINY_WEB_INFLUXDB_ORG` | `scrutiny` |
 | `web.influxdb.bucket` | `SCRUTINY_WEB_INFLUXDB_BUCKET` | `metrics` |
-| `web.influxdb.token` | `SCRUTINY_WEB_INFLUXDB_TOKEN` | `scrutiny-default-admin-token` |
+| `web.influxdb.token` | `SCRUTINY_WEB_INFLUXDB_TOKEN` | (empty: generated at first InfluxDB setup and saved to `web.secrets.dir`) |
 | `web.influxdb.init_username` | `SCRUTINY_WEB_INFLUXDB_INIT_USERNAME` | `admin` |
-| `web.influxdb.init_password` | `SCRUTINY_WEB_INFLUXDB_INIT_PASSWORD` | `password12345` |
+| `web.influxdb.init_password` | `SCRUTINY_WEB_INFLUXDB_INIT_PASSWORD` | (empty: generated at first InfluxDB setup and saved to `web.secrets.dir`) |
 | `web.influxdb.tls.insecure_skip_verify` | `SCRUTINY_WEB_INFLUXDB_TLS_INSECURE_SKIP_VERIFY` | `false` |
 | `web.influxdb.retention_policy` | `SCRUTINY_WEB_INFLUXDB_RETENTION_POLICY` | `true` |
-| `web.influxdb.retention.daily` | `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY` | `1296000` (15 days) |
-| `web.influxdb.retention.weekly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY` | `5443200` (9 weeks) |
+| `web.influxdb.retention.daily` | `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY` | `1814400` (21 days) |
+| `web.influxdb.retention.weekly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY` | `7862400` (13 weeks) |
 | `web.influxdb.retention.monthly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY` | `65318400` (25 months) |
 | `web.metrics.enabled` | `SCRUTINY_WEB_METRICS_ENABLED` | `true` |
 | `web.metrics.token` | `SCRUTINY_WEB_METRICS_TOKEN` | `` |
@@ -847,12 +894,16 @@ Dots and dashes in key names become underscores.
 | `web.uptime_kuma.push_url` | `SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL` | Not set (uses the saved setting) |
 | `web.uptime_kuma.insecure_skip_verify` | `SCRUTINY_WEB_UPTIME_KUMA_INSECURE_SKIP_VERIFY` | `false` |
 | `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `false` |
-| `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | `` |
-| `web.auth.jwt_secret` | `SCRUTINY_WEB_AUTH_JWT_SECRET` | `` |
+| `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | (empty: with auth on, the omnibus image generates one and the web image does not start) |
+| `web.auth.jwt_secret` | `SCRUTINY_WEB_AUTH_JWT_SECRET` | (empty: generated and saved to `web.secrets.dir`) |
 | `web.auth.jwt_expiry_hours` | `SCRUTINY_WEB_AUTH_JWT_EXPIRY_HOURS` | `24` |
 | `web.auth.admin_username` | `SCRUTINY_WEB_AUTH_ADMIN_USERNAME` | `admin` |
 | `web.auth.admin_password` | `SCRUTINY_WEB_AUTH_ADMIN_PASSWORD` | `` |
 | `web.docs.public` | `SCRUTINY_WEB_DOCS_PUBLIC` | `false` |
+| `web.secrets.dir` | `SCRUTINY_WEB_SECRETS_DIR` | `/opt/scrutiny/config` |
+| `web.listen.trusted_proxies` | `SCRUTINY_WEB_LISTEN_TRUSTED_PROXIES` | `` |
+| `web.listen.max_body_bytes` | `SCRUTINY_WEB_LISTEN_MAX_BODY_BYTES` | `16777216` |
+| `web.reports.path` | `SCRUTINY_WEB_REPORTS_PATH` | `/opt/scrutiny/reports` |
 | `web.mqtt.enabled` | `SCRUTINY_WEB_MQTT_ENABLED` | `false` |
 | `web.mqtt.broker` | `SCRUTINY_WEB_MQTT_BROKER` | `tcp://localhost:1883` |
 | `web.mqtt.username` | `SCRUTINY_WEB_MQTT_USERNAME` | `` |
@@ -915,7 +966,10 @@ Dots and dashes in key names become underscores.
 | `commands.metrics_info_args` | `COLLECTOR_COMMANDS_METRICS_INFO_ARGS` | `--info --json` |
 | `commands.metrics_smart_args` | `COLLECTOR_COMMANDS_METRICS_SMART_ARGS` | `--xall --json` |
 | `commands.metrics_smartctl_wait` | `COLLECTOR_COMMANDS_METRICS_SMARTCTL_WAIT` | `0` |
+| `commands.metrics_parallelism` | `COLLECTOR_COMMANDS_METRICS_PARALLELISM` | `1` |
 | `allow_listed_devices` | `COLLECTOR_ALLOW_LISTED_DEVICES` | `[]` |
+| `exclude` | (config file only) | `[]` |
+| `exclude_virtual_disks` | `COLLECTOR_EXCLUDE_VIRTUAL_DISKS` | `true` |
 | `log.level` | `COLLECTOR_LOG_LEVEL` | `INFO` |
 | `log.file` | `COLLECTOR_LOG_FILE` | `` |
 

@@ -12,6 +12,7 @@ import { TemperatureSelection } from './temperature-selection';
 describe('DashboardComponent', () => {
     let component: DashboardComponent;
     let fixture: ComponentFixture<DashboardComponent>;
+    let settings: BehaviorSubject<AppConfig>;
     let pageData: BehaviorSubject<DeviceSummaryPage>;
     let dashboardService: jasmine.SpyObj<DashboardService>;
 
@@ -70,19 +71,21 @@ describe('DashboardComponent', () => {
             })
         );
 
+        settings = new BehaviorSubject(config);
         TestBed.configureTestingModule({
             imports: [DashboardComponent],
             providers: [
                 { provide: DashboardService, useValue: dashboardService },
-                { provide: ScrutinyConfigService, useValue: { config$: of(config) } },
+                { provide: ScrutinyConfigService, useValue: { config$: settings } },
                 { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
                 {
                     provide: Router,
                     useValue: {
                         navigate: jasmine.createSpy('navigate'),
+                        navigateByUrl: jasmine.createSpy('navigateByUrl'),
                         onSameUrlNavigation: 'ignore',
                         routeReuseStrategy: { shouldReuseRoute: () => true },
-                        url: '/web/dashboard',
+                        url: '/dashboard?x=2#top',
                     },
                 },
             ],
@@ -91,6 +94,20 @@ describe('DashboardComponent', () => {
         fixture = TestBed.createComponent(DashboardComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('preserves the query and fragment on a Classic dashboard refresh', () => {
+        settings.next({ ...settings.value, theme: 'dark' });
+        expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledOnceWith('/dashboard?x=2#top');
+    });
+
+    it('reports unavailable temperature devices and filesystems independently', () => {
+        dashboardService.getTemperatureDeviceOptions.and.returnValue(throwError(() => new Error('offline')));
+        component.loadTemperatureDevices();
+        expect(component.temperatureError).toBeTrue();
+        dashboardService.getFilesystemSummaryData.and.returnValue(throwError(() => new Error('offline')));
+        component.loadFilesystemSummary();
+        expect(component.filesystemError).toBeTrue();
     });
 
     afterEach(() => {
@@ -235,5 +252,4 @@ describe('DashboardComponent', () => {
         tick(2000);
         expect(reload).toHaveBeenCalledTimes(1);
     }));
-
 });

@@ -1,3 +1,4 @@
+import { InterfaceService } from 'app/core/interface.service';
 import { Component, OnDestroy, OnInit, ViewEncapsulation, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -19,6 +20,7 @@ import { CdkScrollable } from '@angular/cdk/scrolling';
     imports: [RouterLink, ThemeToggleComponent, MatIconButton, MatTooltip, MatIcon, RouterOutlet, MobileTabBarComponent, CdkScrollable],
 })
 export class MobileLayoutComponent implements OnInit, OnDestroy {
+    readonly ui = inject(InterfaceService);
     private readonly _authService = inject(AuthService);
     private readonly _router = inject(Router);
 

@@ -24,41 +24,13 @@ export class DeviceStatusPipe implements PipeTransform {
         threshold: MetricsStatusThreshold = MetricsStatusThreshold.Both,
         includeReason: boolean = false
     ): string {
-        // no smart data, so treat the device status as unknown
-        if (!hasSmartResults) {
-            return 'unknown';
-        }
-
-        // If user has forced a failure via override, always show as failed
-        // regardless of threshold setting
         if (deviceModel.has_forced_failure) {
             return includeReason ? 'failed: override' : 'failed';
         }
-
-        let statusNameLookup = DEVICE_STATUS_NAMES;
-        if (includeReason) {
-            statusNameLookup = DEVICE_STATUS_NAMES_WITH_REASON;
-        }
-        // determine the device status, by comparing it against the allowed threshold
-        // tslint:disable-next-line:no-bitwise
-        const deviceStatus = deviceModel.device_status & threshold;
-        return statusNameLookup[deviceStatus];
+        const status = deviceModel.device_status & (threshold || MetricsStatusThreshold.Both);
+        if (!hasSmartResults && !status) return 'unknown';
+        return (includeReason ? DEVICE_STATUS_NAMES_WITH_REASON : DEVICE_STATUS_NAMES)[status];
     }
-
-    // static deviceStatusForModelWithThreshold(deviceModel: DeviceModel | any, threshold: MetricsStatusThreshold): string {
-    //     // tslint:disable-next-line:no-bitwise
-    //     const deviceStatus = deviceModel?.device_status & threshold
-    //     if(deviceStatus === 0){
-    //         return 'passed'
-    //     } else if(deviceStatus === 3){
-    //         return 'failed: both'
-    //     } else if(deviceStatus === 2) {
-    //         return 'failed: scrutiny'
-    //     } else if(deviceStatus === 1) {
-    //         return 'failed: smart'
-    //     }
-    //     return 'unknown'
-    // }
 
     transform(deviceModel: DeviceModel, hasSmartResults: boolean = true, threshold: MetricsStatusThreshold = MetricsStatusThreshold.Both, includeReason: boolean = false): string {
         return DeviceStatusPipe.deviceStatusForModelWithThreshold(deviceModel, hasSmartResults, threshold, includeReason);

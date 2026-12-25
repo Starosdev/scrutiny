@@ -56,6 +56,23 @@ func GetDeviceReplacementRisk(c *gin.Context) {
 		latestAttrs = latestResults[0].Attributes
 	}
 
+	c.JSON(http.StatusOK, models.ReplacementRiskResponse{
+		Success: true,
+		Data:    assessReplacementRisk(c, logger, appConfig, deviceRepo, &device, latestAttrs, trendWindow),
+	})
+}
+
+// assessReplacementRisk computes the replacement risk for one device. The drive page, the
+// notifications and the score stored for the dashboard all use it, so they cannot disagree.
+func assessReplacementRisk(
+	c *gin.Context,
+	logger logrus.FieldLogger,
+	appConfig config.Interface,
+	deviceRepo database.DeviceRepo,
+	device *models.Device,
+	latestAttrs map[string]measurements.SmartAttribute,
+	trendWindow models.TrendWindow,
+) models.ReplacementRiskScore {
 	// Historical snapshots over the trend window for rate-of-change analysis.
 	// We request all entries so we can compare oldest vs. newest within the window.
 	durationKey := trendWindowToDurationKey(trendWindow)
@@ -102,11 +119,7 @@ func GetDeviceReplacementRisk(c *gin.Context) {
 		riskScore.ConsumerDriveProfileMatchMethod = string(match.Method)
 		riskScore.ConsumerDriveProfileCatalogVersion = match.CatalogVersion
 	}
-
-	c.JSON(http.StatusOK, models.ReplacementRiskResponse{
-		Success: true,
-		Data:    riskScore,
-	})
+	return riskScore
 }
 
 func consumerDriveProfilesEnabled(cfg config.Interface) bool {

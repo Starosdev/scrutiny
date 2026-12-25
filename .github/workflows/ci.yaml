@@ -10,8 +10,10 @@ on:
   # develop, and the next pull request to open was the first to see it (#1091).
   # Pushes to master need no entry here: SonarQube Analysis already runs both suites
   # there, and master is only ever reached through a promotion pull request.
+  # beta needs one because it also takes direct pushes, which no pull request tests.
   push:
     branches:
+      - beta
       - develop
 
 concurrency:

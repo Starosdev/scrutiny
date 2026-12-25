@@ -78,8 +78,10 @@ describe('ScrutinyConfigService', () => {
 
         service.config = { theme: 'dark' };
         expect(httpClientSpy.post).not.toHaveBeenCalled();
+        expect(service.saveFailed()).toBeTrue();
 
         service.config = { theme: 'system' };
+        expect(service.saveFailed()).toBeFalse();
         expect(httpClientSpy.post.calls.mostRecent().args[1]).toEqual({ layout: 'material', theme: 'system' });
     });
 

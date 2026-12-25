@@ -1,3 +1,4 @@
+import { InterfaceService } from 'app/core/interface.service';
 import { Component, HostBinding, OnDestroy, OnInit, ViewEncapsulation, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Data, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -23,6 +24,7 @@ import { MaterialLayoutModule } from './material.module';
     imports: [TreoVerticalNavigationComponent, RouterLink, RouterLinkActive, ThemeToggleComponent, MatIconButton, MatTooltip, MatIcon, RouterOutlet, MaterialLayoutModule],
 })
 export class MaterialLayoutComponent implements OnInit, OnDestroy {
+    readonly ui = inject(InterfaceService);
     private readonly _activatedRoute = inject(ActivatedRoute);
     private readonly _authService = inject(AuthService);
     private readonly _configService = inject(ScrutinyConfigService);

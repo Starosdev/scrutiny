@@ -8,8 +8,8 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
-	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func TestCompareDeviceSummariesKeepsHostsTogetherBeforeDeviceSort(t *testing.T) {
@@ -228,4 +228,57 @@ func TestBuildSummaryPagePaginatesHostsWithoutSplittingDevices(t *testing.T) {
 	})
 	require.Equal(t, 6, secondPage.Pagination.UnfilteredHostCount)
 	require.Equal(t, map[string]*models.DeviceSummary{"host-6": summaries["host-6"]}, secondPage.Summary)
+}
+
+func TestRegisterAcrossHosts(t *testing.T) {
+	rows := map[string]*models.DeviceSummary{}
+	for j := 0; j < 120; j++ {
+		id := fmt.Sprintf("unit-%03d", j)
+		rows[id] = &models.DeviceSummary{Device: models.Device{DeviceID: id, HostId: fmt.Sprintf("group-%02d", j/10)}, SmartResults: &models.SmartSummary{}}
+	}
+	rows["unit-119"].Device.DeviceStatus = pkg.DeviceStatusFailedSmart
+	rows["unit-119"].SmartResults = nil
+	rows["unit-118"].SmartResults = nil
+	rows["unit-117"].Device.Archived = true
+	rows["unit-117"].Device.HasForcedFailure = true
+	opts := models.DeviceSummaryPageOptions{Register: true, Page: 1, PageSize: 25}
+	page := buildSummaryPage(rows, opts)
+	m := page.Pagination.Register
+	require.Len(t, page.Summary, 25)
+	require.Len(t, m.Hosts, 12)
+	require.Equal(t, 117, m.Passed)
+	require.Equal(t, 1, m.Unknown)
+	require.Equal(t, 1, m.Failed)
+	require.Equal(t, []string{"unit-119", "unit-118"}, m.Order[:2])
+	require.Len(t, m.Hosts[11].Marks, 9)
+	opts.Health = "unknown"
+	opts.Search = "UNIT-11"
+	opts.ExactHost = "group-11"
+	m = buildSummaryPage(rows, opts).Pagination.Register
+	require.Equal(t, []string{"unit-118"}, m.Order)
+	require.Equal(t, 1, m.Failed)
+	opts.ExactHost = "group-01"
+	require.Empty(t, buildSummaryPage(rows, opts).Summary)
+	for _, d := range rows {
+		d.Device.HostId = "large"
+	}
+	opts = models.DeviceSummaryPageOptions{Register: true, Page: 1, PageSize: 25, StatusThreshold: pkg.MetricsStatusThresholdScrutiny}
+	m = buildSummaryPage(rows, opts).Pagination.Register
+	require.Len(t, m.Hosts, 1)
+	require.Empty(t, m.Hosts[0].Marks)
+	require.Equal(t, 2, m.Unknown)
+	opts.Archived = true
+	require.Equal(t, 1, buildSummaryPage(rows, opts).Pagination.Register.Failed)
+	opts.Register = false
+	require.Nil(t, buildSummaryPage(rows, opts).Pagination.Register)
+}
+
+func TestRegisterHottestFirstSkipsMissingReadings(t *testing.T) {
+	rows := map[string]*models.DeviceSummary{
+		"a": {Device: models.Device{DeviceID: "a"}},
+		"b": {Device: models.Device{DeviceID: "b"}, SmartResults: &models.SmartSummary{Temp: tempPtr(38)}},
+		"c": {Device: models.Device{DeviceID: "c"}, SmartResults: &models.SmartSummary{Temp: tempPtr(42)}},
+	}
+	page := buildSummaryPage(rows, models.DeviceSummaryPageOptions{Register: true, Page: 1, PageSize: 25, Sort: "temperature_desc"})
+	require.Equal(t, []string{"c", "b", "a"}, page.Pagination.Register.Order)
 }

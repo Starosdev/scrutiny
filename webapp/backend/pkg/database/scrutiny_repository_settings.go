@@ -136,7 +136,6 @@ func (sr *scrutinyRepository) SaveSettings(ctx context.Context, settings models.
 	if err != nil {
 		return err
 	}
-	sr.logger.Debugf("after merge settings: %v", sr.appConfig.AllSettings())
 	//retrieve current settings from the database
 	settingsEntries := []models.SettingEntry{}
 	if err := sr.gormClient.WithContext(ctx).Find(&settingsEntries).Error; err != nil {

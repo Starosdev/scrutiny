@@ -159,7 +159,7 @@ After enabling Btrfs monitoring:
 
 1. Wait for the collector to run, or trigger it manually.
 2. Open the Scrutiny web UI.
-3. Click on `Btrfs` in the navigation bar.
+3. Open **Storage > Btrfs filesystems** or **Btrfs** in Classic.
 4. You should see your Btrfs filesystems listed with their current health and usage.
 
 You can also verify via the API:
@@ -208,7 +208,7 @@ Every metrics upload is compared with the state stored from the previous upload.
 - the filesystem status changes to `DEGRADED` (a device is missing),
 - a per-device error counter grows (`write_io_errs`, `read_io_errs`, `flush_io_errs`, `corruption_errs`, `generation_errs`),
 - a scrub finishes with errors (read, csum, verify or super errors above 0),
-- usage reaches the **Filesystem Usage Threshold** set in the dashboard settings (`metrics.filesystem_usage_threshold_percent`, 1 to 100; 0 disables it). Usage is `statfs_used / (statfs_used + statfs_available)`, the same figure the dashboard shows.
+- usage reaches the **Filesystem Usage Threshold** under **Settings > Health and alerts** (`metrics.filesystem_usage_threshold_percent`, 1 to 100; 0 disables it). Usage is `statfs_used / (statfs_used + statfs_available)`, the same figure the dashboard shows.
 
 One notification carries every reason found in that upload. Its `failure_type` is the most severe one: `BtrfsDegraded`, then `BtrfsDeviceErrors`, then `BtrfsScrubErrors`, then `BtrfsUsageHigh`. The `device_type` is `Btrfs` and `device_serial` is the filesystem UUID.
 

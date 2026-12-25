@@ -293,6 +293,26 @@ func TestPopulateAttributeStatus_SkipsGenericObservedThresholdsForVendorSpecific
 	require.Zero(t, sa.FailureRate)
 }
 
+func TestPopulateAttributeStatus_WhenFailed(t *testing.T) {
+	tests := []struct {
+		name       string
+		whenFailed string
+		want       pkg.AttributeStatus
+	}{
+		{"now is a manufacturer failure", "now", pkg.AttributeStatusFailedSmart},
+		{"past is a warning", "past", pkg.AttributeStatusWarningScrutiny},
+		{"case is ignored", "Now", pkg.AttributeStatusFailedSmart},
+		{"empty passes", "", pkg.AttributeStatusPassed},
+		{"legacy FAILING_NOW is not a smartctl value", "FAILING_NOW", pkg.AttributeStatusPassed},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			attr := (&SmartAtaAttribute{AttributeId: 2, Value: 100, Threshold: 0, WhenFailed: tc.whenFailed}).PopulateAttributeStatus(nil, false)
+			require.Equal(t, tc.want, attr.Status)
+		})
+	}
+}
+
 // Observed-threshold envelope tests (#1078)
 
 // ataSeverityRank orders the statuses observed-threshold scoring can produce, so a sweep can
@@ -539,26 +559,6 @@ func TestValidateThreshold_CriticalWithoutObservedThresholds_StaysPassed(t *test
 	require.Equal(t, pkg.AttributeStatusPassed, sa.Status)
 	require.Zero(t, sa.FailureRate)
 	require.Empty(t, sa.StatusReason)
-}
-
-func TestPopulateAttributeStatus_WhenFailed(t *testing.T) {
-	tests := []struct {
-		name       string
-		whenFailed string
-		want       pkg.AttributeStatus
-	}{
-		{"now is a manufacturer failure", "now", pkg.AttributeStatusFailedSmart},
-		{"past is a warning", "past", pkg.AttributeStatusWarningScrutiny},
-		{"case is ignored", "Now", pkg.AttributeStatusFailedSmart},
-		{"empty passes", "", pkg.AttributeStatusPassed},
-		{"legacy FAILING_NOW is not a smartctl value", "FAILING_NOW", pkg.AttributeStatusPassed},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			attr := (&SmartAtaAttribute{AttributeId: 2, Value: 100, Threshold: 0, WhenFailed: tc.whenFailed}).PopulateAttributeStatus(nil, false)
-			require.Equal(t, tc.want, attr.Status)
-		})
-	}
 }
 
 func TestFailedOnlyInThePast(t *testing.T) {

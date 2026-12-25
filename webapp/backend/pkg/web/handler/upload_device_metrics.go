@@ -100,10 +100,8 @@ func UploadDeviceMetrics(c *gin.Context) {
 		sendDeviceNotification(c, logger, appConfig, deviceRepo, device.DeviceID, &updatedDevice, settings)
 	}
 
+	updateReplacementRisk(c, logger, appConfig, deviceRepo, &updatedDevice, smartData.Attributes, settings)
 	if settings != nil {
-		if settings.Metrics.NotifyOnReplacementRisk {
-			maybeNotifyReplacementRisk(c, logger, appConfig, deviceRepo, &updatedDevice, smartData.Attributes, settings)
-		}
 		maybeNotifyTemperature(c, logger, appConfig, deviceRepo, &updatedDevice, &smartData, settings, time.Now())
 	}
 

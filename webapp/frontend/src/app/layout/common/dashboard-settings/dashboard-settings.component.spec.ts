@@ -1,7 +1,8 @@
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { DashboardSettingsComponent } from './dashboard-settings.component';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { AttributeOverrideService } from 'app/core/config/attribute-override.service';
@@ -320,4 +321,106 @@ describe('DashboardSettingsComponent notification channel fields', () => {
             expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(200);
         }
     });
+});
+
+describe('DashboardSettingsComponent notification URL errors', () => {
+    let component: DashboardSettingsComponent;
+    let fixture: ComponentFixture<DashboardSettingsComponent>;
+    let notifyService: { addNotifyUrl: jasmine.Spy; testNotifyUrl: jasmine.Spy };
+
+    beforeEach(async () => {
+        notifyService = { addNotifyUrl: jasmine.createSpy('addNotifyUrl'), testNotifyUrl: jasmine.createSpy('testNotifyUrl') };
+        TestBed.configureTestingModule({
+            imports: [DashboardSettingsComponent, MatIconTestingModule],
+            providers: [
+                { provide: ScrutinyConfigService, useValue: { config$: new BehaviorSubject<AppConfig>(structuredClone(appConfig)) } },
+                { provide: AttributeOverrideService, useValue: {} },
+                { provide: DashboardService, useValue: {} },
+                { provide: NotifyUrlService, useValue: notifyService },
+                { provide: HttpClient, useValue: {} },
+            ],
+        });
+        fixture = TestBed.createComponent(DashboardSettingsComponent);
+        component = fixture.componentInstance;
+        spyOn(component, 'loadOverrides');
+        spyOn(component, 'loadOverrideDevices');
+        spyOn(component, 'loadNotifyUrls');
+        fixture.detectChanges();
+        await fixture.whenStable();
+    });
+
+    it('warns before expansion and keeps inactive channels removable', async () => {
+        component.notifyUrls = [{ id: 7, source: 'ui', url: 'script://masked', heartbeatEnabled: true, skipReason: 'Move this script to notify.urls.' }];
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        expect(root.querySelector('mat-expansion-panel-header [role="status"]').textContent).toContain('inactive');
+        const row = root.querySelector('tr.mat-mdc-row');
+        expect(row.textContent).toContain('Delivery disabled.');
+        expect(row.textContent).toContain('Move this script to notify.urls.');
+        expect(row.querySelector<HTMLButtonElement>('button[aria-label="Send test notification"]').disabled).toBeTrue();
+        expect(row.querySelector<HTMLButtonElement>('button[role="switch"]').disabled).toBeTrue();
+        expect(row.querySelector<HTMLButtonElement>('button[aria-label="Remove notification channel"]').disabled).toBeFalse();
+        component.notifyUrls = [];
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        expect(root.textContent).not.toContain('Some notification channels are inactive');
+    });
+
+    it('shows the server message when saving a rejected URL returns 400', () => {
+        notifyService.addNotifyUrl.and.returnValue(throwError(() => ({ status: 400, error: { success: false, error: 'script:// URLs can only be set in the config file.' } })));
+        component.selectedEngine = 'shoutrrr';
+        component.selectedShoutrrrService = 'custom';
+        component.newUrlRaw = 'script:///bin/evil';
+        component.showAddUrlForm = true;
+        component.addNotifyUrl();
+        fixture.detectChanges();
+        expect(component.showAddUrlForm).toBeTrue();
+        const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+        expect(alert.textContent).toContain('script:// URLs can only be set in the config file.');
+    });
+
+    it('shows the server message when a test returns 400', () => {
+        notifyService.testNotifyUrl.and.returnValue(throwError(() => ({ status: 400, error: { error: 'Unsafe URL' } })));
+        component.testNotifyUrl({ id: 3, url: 'x', source: 'ui' } as any);
+        expect(component.notifyUrlError).toBe('Unsafe URL');
+        expect(component.testingUrlId).toBeNull();
+    });
+
+    it('falls back to the errors array, then a generic message', () => {
+        expect(component.notifyUrlErrorMessage({ error: { errors: ['boom'] } }, 'x')).toBe('boom');
+        expect(component.notifyUrlErrorMessage({}, 'fallback')).toBe('fallback');
+    });
+});
+
+describe('Register settings scopes', () => {
+    for (const section of ['Navigation', 'Scheduled reports', 'Health and alerts', 'Display']) {
+        it('saves only the visible section for ' + section, () => {
+            const config = { config$: of(structuredClone(appConfig)), config: undefined as AppConfig };
+            TestBed.configureTestingModule({
+                imports: [DashboardSettingsComponent, MatIconTestingModule],
+                providers: [
+                    { provide: MAT_DIALOG_DATA, useValue: { section } },
+                    { provide: ScrutinyConfigService, useValue: config },
+                    { provide: AttributeOverrideService, useValue: {} },
+                    { provide: DashboardService, useValue: { getSummaryPage: () => of({ pagination: { unfiltered_host_count: 2 } }) } },
+                    { provide: NotifyUrlService, useValue: {} },
+                    { provide: HttpClient, useValue: {} },
+                ],
+            });
+            const fixture = TestBed.createComponent(DashboardSettingsComponent);
+            fixture.detectChanges();
+            const component = fixture.componentInstance;
+            component.saveSettings();
+            const update = config.config;
+            expect(!!update.navigation).toBe(section === 'Navigation');
+            expect(!!update.collector).toBe(section === 'Health and alerts');
+            expect('theme' in update).toBe(section === 'Display');
+            expect('report_enabled' in (update.metrics ?? {})).toBe(section === 'Scheduled reports');
+            expect('status_threshold' in (update.metrics ?? {})).toBe(section === 'Health and alerts');
+            if (section === 'Display') expect(component.hasMultipleActiveHosts).toBeTrue();
+        });
+    }
 });

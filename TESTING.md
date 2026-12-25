@@ -40,7 +40,7 @@ main repository.
 | Tool | Version | Purpose |
 |------|---------|---------|
 | Go | 1.27+ | Backend compilation and tests |
-| Node.js | 22+ (LTS) | Frontend build and tests |
+| Node.js | 24+ (CI uses 24; release tooling needs >=24.15.0) | Frontend build and tests |
 | Docker | 20+ | Container builds and full-stack testing |
 | Docker Compose | v2+ | Multi-container orchestration |
 | smartmontools | any | Required inside collector containers |
@@ -268,7 +268,7 @@ docker run -it --rm \
 
 Open http://localhost:8080 and verify:
 1. The dashboard loads without errors
-2. Navigation works (Dashboard, ZFS, Workload, Settings)
+2. Navigation works (Drives, Storage, Workload, Hosts, Settings)
 3. The collector runs and populates drives (check container logs)
 
 **Trigger a manual collection run** (don't wait for cron):
@@ -475,10 +475,13 @@ curl -s $BASE/api/metrics
 ### Testing with Authentication Enabled
 
 ```bash
-# Enable auth via environment
+# Auth is off by default. When it is on, the hub/spoke web image refuses to start without SCRUTINY_WEB_AUTH_TOKEN;
+# the omnibus image generates one (docker exec <container> cat /opt/scrutiny/config/.auth-token)
+# unless you set it. Set the same value as COLLECTOR_API_TOKEN for the collectors.
 docker run ... \
   -e SCRUTINY_WEB_AUTH_ENABLED=true \
   -e SCRUTINY_WEB_AUTH_TOKEN=test-token \
+  -e COLLECTOR_API_TOKEN=test-token \
   -e SCRUTINY_WEB_AUTH_ADMIN_PASSWORD=testpass \
   scrutiny:local
 
@@ -532,9 +535,22 @@ go run webapp/backend/cmd/scrutiny/scrutiny.go start --config ./scrutiny.yaml
 
 ### Frontend Verification Checklist
 
-- [ ] Dashboard loads and displays device cards with status indicators
-- [ ] Device detail page shows SMART attribute table with history charts
-- [ ] Temperature history chart renders on dashboard
+Use a disposable backend or intercept requests locally with synthetic records. Cancel destructive dialogs. Use a fake settings endpoint for save and retry checks.
+
+- [ ] A fresh browser opens Drives. Switch to Classic, reload, then select Use new UI. Repeat on a phone and a device deep link under a subpath. Check the query string and confirm the switch sends no settings request. Block storage and verify the explanation.
+- [ ] Seed 120 drives across hosts. Put a retained failure on the last host and include a forced failure, a stale reading, zero counters and one missing report. Check failure order, totals and filters, including archived scope. Check for 25 rows per full page and no per-row detail requests. Remove register metadata and check the page-only notice.
+- [ ] Select two to four drives across pages. Check measurement times and missing values. Open detail by keyboard, move to the next drive, then return to the filtered list and check focus.
+- [ ] Compare nonadjacent drives. Confirm that only selected drives request replacement risk, scores match detail for the same data, and one failed request leaves the remaining scores intact. Follow Next drive, use Back to comparison, then repeat with browser Back. Check selection, order and focus.
+- [ ] At 360 px, check a failed drive with low replacement risk, repeated reasons and an 11-digit counter. Verify that backup guidance appears before the reasons, each reason names its attributes once, and all digits fit in the table and on both axis labels. Check Idle and unavailable Workload text in both themes.
+- [ ] Refresh drive details twice without an upload. Verify that the latest daily sample retains its collection time and matches the register. Verify the latest of two samples on the same UTC day.
+- [ ] Simulate a failed label update alongside a successful mute change. Check the inline alert, retained label, retry of only the failed field and the refreshed device on close.
+- [ ] Test Classic refresh with a query and fragment on Dashboard, Workload and ZFS. Check hidden storage links, visible warnings, an empty workload and the RAID legend at phone width.
+- [ ] Try ATA, NVMe and SCSI. Check source, reason, prior and latest values, raw ATA deltas, an absent prior report and history gaps. Exercise SMART, tests, temperature, benchmarks, filesystems, identity, risk and settings. Confirm the phone section menu stays readable.
+- [ ] Open Cards and Temperature. Check the grouped host pager, drive selection, units and chart. Open Storage, the three storage lists, details and host management. Delay a source and fail another. Check that Retry restores only the failed source. Fail initial device navigation and retry.
+- [ ] Check all six settings panels. Saving a single panel must preserve unrelated server settings. Test the appearance menu, a system theme change, sign-in by each configured method, and disabled actions.
+- [ ] Test token-only login, then enable password login and verify both tabs. Check that inactive channels show the delivery reason and disable tests and heartbeats in both layouts. Confirm Scheduled reports has no PDF directory field.
+- [ ] Compare the age warning on a SMART reading older than 14 days with the optional `stale` flag in the summary API. Disable missed-ping monitoring and verify that the flag disappears while the reading age remains visible.
+- [ ] Check 360, 390, 768, 1024, 1440 and 1920 px in light and dark, phone landscape and 200% zoom. Check keyboard order, menu focus return, reduced motion, text and control contrast, and local asset loading without network access to other origins.
 - [ ] ZFS pools page loads (even if empty)
 - [ ] Workload page loads (even if empty)
 - [ ] Settings page opens, changes save and persist across reload
@@ -771,6 +787,8 @@ Before submitting a pull request, ensure all of the following pass:
 - [ ] Tested with a fresh database (delete `scrutiny.db` and restart)
 - [ ] Tested with an existing database (migration runs without errors on upgrade)
 - [ ] For SQLite single-column additions, prefer explicit `ALTER TABLE ... ADD COLUMN` over `AutoMigrate`; SQLite `AutoMigrate` can rebuild legacy tables and copy an incomplete column set
+- [ ] The baseline in `schema_baseline.go` and `schema_models.go` produces the same schema (a new table needs its model in `schemaModels`); `go test ./webapp/backend/pkg/database/ -run 'TestBaselineSchemaMatchesMigrationChainExactly|TestMigrateUpgradesMinimumVersionDatabase'` compares a fresh install, the full history, and an upgraded 1.70.0 database column by column
+- [ ] SQL names its columns (`INSERT INTO t (a, b) SELECT a, b ...`, never `SELECT *` or `VALUES` without a column list): column order differs between a new database and an upgraded one
 
 ### If You Added a New API Endpoint
 
