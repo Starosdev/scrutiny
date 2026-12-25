@@ -24,15 +24,15 @@ type RegisterCounts struct {
 }
 
 type RegisterHost struct {
-	Host string `json:"host"`
-	RegisterCounts
+	Host  string   `json:"host"`
 	Marks []string `json:"marks,omitempty"`
+	RegisterCounts
 }
 
 type RegisterMetadata struct {
-	RegisterCounts
 	Order []string       `json:"order"`
 	Hosts []RegisterHost `json:"hosts"`
+	RegisterCounts
 }
 
 type PaginationMetadata struct {

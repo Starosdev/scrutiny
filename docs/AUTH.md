@@ -375,7 +375,6 @@ services:
             - SYS_ADMIN
         ports:
             - '8080:8080'
-            - '8086:8086'
         volumes:
             - /run/udev:/run/udev:ro
             - ./scrutiny-config:/opt/scrutiny/config
@@ -401,17 +400,11 @@ version: '3.5'
 services:
     influxdb:
         image: influxdb:2.9-alpine
-        ports:
-            - '8086:8086'
+        # Not published: only the web container needs it. Scrutiny generates the InfluxDB credentials
+        # at first start and saves them in ./scrutiny-config.
         volumes:
             - ./influxdb-data:/var/lib/influxdb2
         environment:
-            DOCKER_INFLUXDB_INIT_MODE: setup
-            DOCKER_INFLUXDB_INIT_USERNAME: admin
-            DOCKER_INFLUXDB_INIT_PASSWORD: password12345
-            DOCKER_INFLUXDB_INIT_ORG: scrutiny
-            DOCKER_INFLUXDB_INIT_BUCKET: metrics
-            DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: my-super-secret-auth-token
             INFLUXD_USE_HASHED_TOKENS: "false"
 
     web:

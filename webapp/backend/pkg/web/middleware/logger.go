@@ -35,12 +35,17 @@ func LoggerMiddleware(logger *logrus.Entry) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		reqBody := cloneRequestBody(c)
-
 		// other handler can change c.Path so:
 		path := c.Request.URL.Path
-		blw := &responseBodyLogWriter{body: &bytes.Buffer{}, ResponseWriter: c.Writer}
-		c.Writer = blw
+		// Bodies are copied as they are read, never ahead of BodyLimitMiddleware.
+		var reqBody, respBody *bytes.Buffer
+		if logger.Logger.IsLevelEnabled(logrus.DebugLevel) && shouldLogBodies(path) {
+			reqBody, respBody = &bytes.Buffer{}, &bytes.Buffer{}
+			if c.Request.Body != nil {
+				c.Request.Body = &requestBodyLogReader{ReadCloser: c.Request.Body, body: reqBody}
+			}
+			c.Writer = &responseBodyLogWriter{body: respBody, ResponseWriter: c.Writer}
+		}
 		c.Set("LOGGER", logger)
 		start := time.Now()
 		c.Next()
@@ -69,20 +74,22 @@ func LoggerMiddleware(logger *logrus.Entry) gin.HandlerFunc {
 		//nolint:gocritic // fixed access-log format; %q would change the quoting/escaping
 		msg := fmt.Sprintf("%s - %s [%s] \"%s %s\" %d %d \"%s\" \"%s\" (%dms)", clientIP, hostname, time.Now().Format(timeFormat), c.Request.Method, path, statusCode, respLength, referer, clientUserAgent, latency)
 		logRequestResult(c, entry, msg, statusCode)
-		logAPIBodies(entry, path, reqBody, blw.body.String())
+		if respBody != nil {
+			if reqBody.Len() > 0 {
+				entry.WithField("bodyType", "request").Debugln(reqBody.String())
+			}
+			entry.WithField("bodyType", "response").Debugln(respBody.String())
+		}
 	}
 }
 
-// cloneRequestBody reads and replaces the request body so it can be both logged and consumed
-// downstream, returning the body content (empty when there is no body).
-func cloneRequestBody(c *gin.Context) string {
-	if c.Request.Body == nil {
-		return ""
-	}
-	buf, _ := io.ReadAll(c.Request.Body)
-	// We have to create a new Buffer because the read reader will be consumed.
-	c.Request.Body = io.NopCloser(bytes.NewBuffer(buf))
-	return readBody(io.NopCloser(bytes.NewBuffer(buf)))
+// shouldLogBodies reports whether debug logging may include the bodies for path. The auth, health and
+// settings routes carry passwords, tokens and notification URLs, also in their error responses.
+func shouldLogBodies(path string) bool {
+	return strings.Contains(path, "/api/") &&
+		!strings.Contains(path, "/api/auth/") &&
+		!strings.Contains(path, "/api/health/") &&
+		!strings.Contains(path, "/api/settings")
 }
 
 // logRequestResult logs the request at the level appropriate for its status code, or logs the
@@ -102,17 +109,6 @@ func logRequestResult(c *gin.Context, entry *logrus.Entry, msg string, statusCod
 	}
 }
 
-// logAPIBodies debug-logs the request and response bodies for /api/ endpoints only.
-func logAPIBodies(entry *logrus.Entry, path, reqBody, respBody string) {
-	if !strings.Contains(path, "/api/") {
-		return
-	}
-	if len(reqBody) > 0 {
-		entry.WithField("bodyType", "request").Debugln(reqBody) // Print request body
-	}
-	entry.WithField("bodyType", "response").Debugln(respBody)
-}
-
 // Response Logging
 
 type responseBodyLogWriter struct {
@@ -127,10 +123,13 @@ func (w responseBodyLogWriter) Write(b []byte) (int, error) {
 
 // Request Logging
 
-func readBody(reader io.Reader) string {
-	buf := new(bytes.Buffer)
-	buf.ReadFrom(reader)
+type requestBodyLogReader struct {
+	io.ReadCloser
+	body *bytes.Buffer
+}
 
-	s := buf.String()
-	return s
+func (r *requestBodyLogReader) Read(p []byte) (int, error) {
+	n, err := r.ReadCloser.Read(p)
+	r.body.Write(p[:n])
+	return n, err
 }

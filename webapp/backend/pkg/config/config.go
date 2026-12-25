@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/analogj/scrutiny/pkg/secrets"
@@ -15,6 +16,8 @@ const DB_USER_SETTINGS_SUBKEY = "user"
 
 // DefaultMaxBodyBytes is the default web.listen.max_body_bytes (16 MiB).
 const DefaultMaxBodyBytes int64 = 16 << 20
+
+const webListenMaxBodyBytesKey = "web.listen.max_body_bytes"
 
 // WebZFSAllowPoolModificationsKey controls whether user-facing ZFS pool mutation endpoints are enabled.
 const WebZFSAllowPoolModificationsKey = "web.zfs.allow_pool_modifications"
@@ -58,7 +61,7 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.listen.trusted_proxies", []string{})
 	// Largest accepted request body, in bytes. The biggest realistic collector payload (a FARM-merged
 	// smartctl report) is a few hundred KiB; 16 MiB leaves two orders of magnitude of headroom.
-	c.SetDefault("web.listen.max_body_bytes", DefaultMaxBodyBytes)
+	c.SetDefault(webListenMaxBodyBytesKey, DefaultMaxBodyBytes)
 	c.SetDefault("web.devices.auto_archive_stale_days", 0) // 0 = never auto-archive silent devices
 	// Directory for generated PDF reports. Not settable through the API.
 	c.SetDefault("web.reports.path", "/opt/scrutiny/reports")
@@ -220,6 +223,11 @@ func (c *configuration) ValidateConfig() error {
 		}
 	default:
 		return errors.ConfigValidationError("`web.database.type` must be sqlite or postgres")
+	}
+
+	// GetInt64 turns text such as "16MB" into 0, which would disable the limit.
+	if n, err := strconv.ParseInt(c.GetString(webListenMaxBodyBytesKey), 10, 64); err != nil || n < 0 {
+		return errors.ConfigValidationError("`web.listen.max_body_bytes` must be a whole number of bytes, for example 16777216. Use 0 to disable the limit.")
 	}
 
 	return nil

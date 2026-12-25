@@ -16,6 +16,15 @@ with `1`. For a specific image, keep its suffix. The available tags are `1-omnib
 Changing the image tag cannot reverse a database migration. For rollback, stop the new
 services and restore the matching data, configuration and previous images together.
 
+Do not start 1.x on InfluxDB data that 2.0 has used, unless you first set these values:
+
+- `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY=1814400` and
+  `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY=7862400`. Without them, 1.x applies its shorter
+  defaults (15 days and 9 weeks) at the first start, and InfluxDB permanently deletes the
+  older readings. If you set your own retention values, keep those instead.
+- `SCRUTINY_WEB_INFLUXDB_TOKEN`, if 2.0 generated the InfluxDB token. Use the value in
+  `/opt/scrutiny/config/.influxdb-token`. 1.x does not read that file.
+
 ## Minimum upgrade-from version
 
 The minimum upgrade-from version is **1.70.0**. A SQLite database last migrated by an older
@@ -41,7 +50,7 @@ Other cases:
   still runs the full migration history, including the 0.9.x identity repair.
 - PostgreSQL support started in 1.76.0, so every PostgreSQL database is already past the minimum.
 
-Two schema changes run on upgrade:
+Three schema changes run on upgrade from 1.82.0:
 
 - `api_tokens.scope` no longer has a default. The old default, `full`, was never a valid scope,
   so a token holding it could not authenticate. Such tokens are left as they are, so no token
@@ -49,6 +58,8 @@ Two schema changes run on upgrade:
 - `devices.auto_archived` is new. It is `true` when the missed-ping monitor archived the device
   (`web.devices.auto_archive_stale_days`) and `false` when a person did. Devices archived before
   2.0 count as archived by a person.
+- `devices.replacement_risk_score` is new. It holds the score from the drive's last report, so
+  the list shows no risk level until the drive reports again.
 
 ## Authentication is enabled by default
 
@@ -66,10 +77,15 @@ To run without authentication, set `SCRUTINY_WEB_AUTH_ENABLED=false` (or `web.au
 
 If you set your own `SCRUTINY_WEB_AUTH_TOKEN` on an omnibus container, the bundled collectors use it automatically unless you set a separate collector token. For remote collectors you can use a named token with the `collector` scope.
 
+Prometheus also needs a token now. A scrape of `/api/metrics` without one gets HTTP 401. Set
+`web.metrics.token` and use the same value as `bearer_token` in the scrape configuration. See
+[AUTH.md](AUTH.md#prometheus-metrics-authentication).
+
 Related changes in the same release:
 
 - `web.listen.trusted_proxies` (new, default empty): the login rate limiter no longer trusts `X-Forwarded-For` from arbitrary clients. Behind a reverse proxy, list the proxy's IP or CIDR here; until you do, logs and the rate limiter see the proxy address.
-- `web.listen.max_body_bytes` (new, default 16 MiB): larger request bodies get HTTP 413.
+- `web.listen.max_body_bytes` (new, default 16 MiB): larger request bodies get HTTP 413. The value is a whole number of bytes. The server does not start with a value such as `16MB`.
+- Debug logs no longer include the request and response bodies of the sign-in and settings routes, because they hold passwords, tokens and notification URLs. Logs from 1.x may contain them.
 - `web.secrets.dir` (new, default `/opt/scrutiny/config`): where generated secrets are saved.
 
 ## Find your drives after signing in
