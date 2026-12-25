@@ -201,5 +201,6 @@ Added, with no breaking change:
   (`when_failed: now`) from a past threshold crossing (`past`). For NVMe drives, inspect
   the reason for each critical warning. A healthy drive needs no test failure.
 - Automatic archiving of silent devices is off by default. Review
-  `web.devices.auto_archive_stale_days` before you enable it.
+  `web.devices.auto_archive_stale_days` before you enable it. Releases after 2.0.0 also have it under
+  **Settings > Health and alerts**.
 - Test your active notification channels and confirm receipt.

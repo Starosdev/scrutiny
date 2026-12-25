@@ -13,6 +13,8 @@ const (
 	MaxTemperatureDurationMinutes      = int(math.MaxInt64 / int64(time.Minute))
 	// MaxFilesystemUsageThresholdPercent bounds the Btrfs and ZFS usage alert; 0 disables it.
 	MaxFilesystemUsageThresholdPercent = 100
+	// MaxAutoArchiveStaleDays bounds auto-archiving of silent devices; 0 disables it.
+	MaxAutoArchiveStaleDays = 3650
 )
 
 // Settings is made up of parsed SettingEntry objects retrieved from the database
@@ -45,6 +47,7 @@ type Settings struct {
 		HeartbeatIntervalHours          int    `json:"heartbeat_interval_hours" mapstructure:"heartbeat_interval_hours"`
 		ReportWeeklyDay                 int    `json:"report_weekly_day" mapstructure:"report_weekly_day"`
 		MissedPingTimeoutMinutes        int    `json:"missed_ping_timeout_minutes" mapstructure:"missed_ping_timeout_minutes"`
+		AutoArchiveStaleDays            int    `json:"auto_archive_stale_days" mapstructure:"auto_archive_stale_days"`
 		UptimeKumaIntervalSeconds       int    `json:"uptime_kuma_interval_seconds" mapstructure:"uptime_kuma_interval_seconds"`
 		ConsumerDriveProfilesDenylist   string `json:"consumer_drive_profiles_denylist" mapstructure:"consumer_drive_profiles_denylist"`
 		ReportEnabled                   bool   `json:"report_enabled" mapstructure:"report_enabled"`
