@@ -39,6 +39,7 @@ func UploadZFSPoolMetrics(c *gin.Context) {
 	pool.GUID = guid
 
 	previous, previousKnown := previousZFSState(c, deviceRepo, logger, guid)
+	pool.KeepUnread(previous)
 
 	// Update the pool in the database
 	if err := deviceRepo.RegisterZFSPool(c, pool); err != nil {

@@ -2931,6 +2931,11 @@ components:
           description: >-
             True when device or scrub errors are above the acknowledged state.
             Set only in the details response, and absent when false.
+        status_unread:
+          type: boolean
+          description: >-
+            Set by the collector when zpool status failed. The server then keeps
+            the stored error totals and scrub result.
       additionalProperties: true
     ZFSPoolWrapper:
       type: object
@@ -3007,6 +3012,16 @@ components:
           description: >-
             True when device or scrub errors are above the acknowledged state.
             Set only in the details response, and absent when false.
+        device_stats_unread:
+          type: boolean
+          description: >-
+            Set by the collector when btrfs device stats failed. The server then keeps
+            the stored device error counters.
+        scrub_unread:
+          type: boolean
+          description: >-
+            Set by the collector when btrfs scrub status failed. The server then keeps
+            the stored scrub result.
       additionalProperties: true
     BtrfsFilesystemWrapper:
       type: object

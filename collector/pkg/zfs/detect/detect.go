@@ -40,6 +40,7 @@ func (d *Detect) Start() ([]models.ZFSPool, error) {
 	for i := range pools {
 		if err := d.getPoolStatus(&pools[i]); err != nil {
 			d.Logger.Warnf("Failed to get status for pool %s: %v", pools[i].Name, err)
+			pools[i].StatusUnread = true
 		}
 		if err := d.getUsableSpace(&pools[i]); err != nil {
 			d.Logger.Warnf("Failed to get usable space for pool %s: %v", pools[i].Name, err)

@@ -28,6 +28,7 @@ func RegisterBtrfsFilesystems(c *gin.Context) {
 	errs := []error{}
 	for i := range filesystems {
 		previous, previousKnown := previousBtrfsState(c, deviceRepo, logger, filesystems[i].UUID)
+		filesystems[i].KeepUnread(previous)
 		if err := deviceRepo.RegisterBtrfsFilesystem(c, &filesystems[i]); err != nil {
 			errs = append(errs, err)
 			continue
