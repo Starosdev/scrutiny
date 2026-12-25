@@ -19,9 +19,10 @@ import (
 const collectorRunTimeout = 5 * time.Minute
 
 var (
-	// collectorRunning is true for the whole background run and is the only run lock. A second
-	// request while it is set gets 409 instead of joining: runs take minutes, and a rejected caller
-	// can simply retry. The status endpoint reads it directly.
+	// collectorRunning is true for the whole background run. A second request while it is set gets
+	// 409 instead of joining: runs take minutes, and a rejected caller can simply retry. The status
+	// endpoint reads it directly. Scheduled and startup runs are separate processes, so
+	// lockCollector keeps those apart.
 	collectorRunning atomic.Bool
 
 	// seams for tests
@@ -29,7 +30,9 @@ var (
 	collectorExec     = func(ctx context.Context, path string, args []string) ([]byte, error) {
 		return exec.CommandContext(ctx, path, args...).CombinedOutput()
 	}
-	collectorGap = time.Second
+	collectorGap      = time.Second
+	collectorLockDir  = "/run"
+	collectorLockWait = collectorRunTimeout
 )
 
 // TriggerCollectors runs the enabled local collector binaries sequentially in the background.
@@ -82,12 +85,21 @@ func runCollectorsSequentially(logger *logrus.Entry) {
 		}
 		ran = true
 
+		lockCtx, cancelLock := context.WithTimeout(context.Background(), collectorLockWait)
+		unlock, err := lockCollector(lockCtx, logger, spec.BinaryName)
+		cancelLock()
+		if err != nil {
+			logger.Errorf("Collector %s skipped, another run did not finish: %v", spec.BinaryName, err)
+			continue
+		}
+
 		logger.Infof("Executing collector: %s", spec.BinaryName)
 
 		// Timeout prevents hanging processes from holding the run lock forever.
 		ctx, cancel := context.WithTimeout(context.Background(), collectorRunTimeout)
 		output, err := collectorExec(ctx, path, omnibus.OneShotArgs(spec.BinaryName))
 		cancel()
+		unlock()
 		if err != nil {
 			logger.Errorf("Collector %s failed: %v\nOutput: %s", spec.BinaryName, err, string(output))
 		} else {

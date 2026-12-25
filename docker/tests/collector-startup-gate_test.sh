@@ -53,6 +53,11 @@ run_service() {
         chmod +x "${stub}/${command}"
     done
 
+    # macOS has no flock. The Go handler tests cover the lock; here it only has to run the collector.
+    printf '#!/usr/bin/env bash\n[[ "$1 $2 $4" == "--verbose -w /run/%s.lock" ]] || exit 1\nshift 4\nexec "$@"\n' \
+        "$binary" > "${stub}/flock"
+    chmod +x "${stub}/flock"
+
     printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > %s/collector-ran\n' "$sandbox" > "${stub}/${binary}"
     chmod +x "${stub}/${binary}"
 
