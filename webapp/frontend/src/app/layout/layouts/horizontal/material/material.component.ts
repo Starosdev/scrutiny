@@ -6,6 +6,7 @@ import { takeUntil } from 'rxjs/operators';
 import { TreoMediaWatcherService } from '@treo/services/media-watcher';
 import { TreoNavigationService } from '@treo/components/navigation';
 import { AuthService } from 'app/core/auth/auth.service';
+import { getVersionUrl } from 'app/shared/release-url.utils';
 import { AppConfig } from 'app/core/config/app.config';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { TreoVerticalNavigationComponent } from '../../../../../@treo/components/navigation/vertical/vertical.component';
@@ -25,6 +26,7 @@ import { MaterialLayoutModule } from './material.module';
 })
 export class MaterialLayoutComponent implements OnInit, OnDestroy {
     readonly ui = inject(InterfaceService);
+    readonly getVersionUrl = getVersionUrl;
     private readonly _activatedRoute = inject(ActivatedRoute);
     private readonly _authService = inject(AuthService);
     private readonly _configService = inject(ScrutinyConfigService);

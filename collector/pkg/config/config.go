@@ -122,7 +122,6 @@ func (c *configuration) ReadConfig(configFilePath string, logger *logrus.Entry) 
 	}
 
 	if !utils.FileExists(configFilePath) {
-		logger.Infof("No configuration file found at %v. Using Defaults.", configFilePath)
 		return errors.ConfigFileMissingError("The configuration file could not be found.")
 	}
 

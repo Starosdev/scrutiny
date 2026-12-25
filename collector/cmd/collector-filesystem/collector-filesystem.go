@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/collector/pkg/config"
-	"github.com/analogj/scrutiny/collector/pkg/errors"
 	"github.com/analogj/scrutiny/collector/pkg/filesystem"
 	"github.com/analogj/scrutiny/pkg/startup"
 	"github.com/analogj/scrutiny/pkg/utils"
@@ -36,13 +35,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	configFilePath := resolveConfigPath()
-
 	bootstrapLogger := startup.NewBootstrapLogger("filesystem", appConfig)
 	startup.ConfigureMaxProcs(bootstrapLogger)
 
-	err = appConfig.ReadConfig(configFilePath, bootstrapLogger)
-	if _, missing := err.(errors.ConfigFileMissingError); err != nil && !missing {
+	if err = config.ReadDefaultFile(appConfig, config.DefaultFilePaths("filesystem"), bootstrapLogger); err != nil {
 		os.Exit(1)
 	}
 
@@ -98,24 +94,6 @@ func main() {
 	if err != nil {
 		log.Fatal(color.HiRedString("ERROR: %v", err))
 	}
-}
-
-// resolveConfigPath returns the first existing collector config file, preferring the
-// filesystem-specific config and falling back to the shared collector config. Defaults to the
-// primary filesystem path when none exist.
-func resolveConfigPath() string {
-	candidates := []string{
-		"/opt/scrutiny/config/collector-filesystem.yaml",
-		"/opt/scrutiny/config/collector-filesystem.yml",
-		"/opt/scrutiny/config/collector.yaml",
-		"/opt/scrutiny/config/collector.yml",
-	}
-	for _, path := range candidates {
-		if utils.FileExists(path) {
-			return path
-		}
-	}
-	return candidates[0]
 }
 
 // applyRunFlags reads an explicit --config file (if set) and overlays CLI flag values onto appConfig.

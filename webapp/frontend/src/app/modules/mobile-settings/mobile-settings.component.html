@@ -17,7 +17,11 @@
         <button (click)="ui.switchInterface()">
             <strong>Switch to Classic</strong><span>Keep your settings and reload this page with the previous layout.</span><b aria-hidden="true">›</b>
         </button>
-        <small>Scrutiny {{ (config$ | async)?.server_version }}</small>
+        @if ((config$ | async)?.server_version; as serverVersion) {
+            <small
+                ><a [href]="getVersionUrl(serverVersion)" target="_blank" rel="noopener noreferrer">Scrutiny {{ serverVersion }}</a></small
+            >
+        }
     </div>
 } @else {
     <div class="mobile-settings p-4">
@@ -37,7 +41,7 @@
         @if (config$ | async; as config) {
             @if (config.server_version; as serverVersion) {
                 <div class="mt-6">
-                    <a class="version-link text-secondary" href="https://github.com/Staros-Labs/scrutiny" target="_blank" rel="noopener noreferrer">
+                    <a class="version-link text-secondary" [href]="getVersionUrl(serverVersion)" target="_blank" rel="noopener noreferrer">
                         <code>{{ serverVersion }}</code>
                     </a>
                 </div>

@@ -336,7 +336,11 @@
                         @if (device?.collector_version) {
                             <div class="my-2 col-span-1">
                                 <div [class.text-yellow-500]="isCollectorOutdated()">
-                                    {{ device?.collector_version }}
+                                    @if (getReleaseUrl(device.collector_version); as releaseUrl) {
+                                        <a class="hover:underline" [href]="releaseUrl" target="_blank" rel="noopener noreferrer">{{ device.collector_version }}</a>
+                                    } @else {
+                                        {{ device.collector_version }}
+                                    }
                                     @if (isCollectorOutdated()) {
                                         <mat-icon
                                             class="text-sm align-middle ml-1"
@@ -1493,7 +1497,7 @@
         @if (profileSuppliedFailureRateThresholds) {
             Where this drive's
             <a
-                href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
+                href="https://github.com/Starosdev/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-blue-500 underline hover:text-blue-700"
