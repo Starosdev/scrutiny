@@ -480,7 +480,10 @@ paths:
     post:
       tags: [Devices]
       summary: Trigger local collectors in omnibus mode
-      description: Runs available local collector binaries sequentially in the background.
+      description: >-
+        Runs available local collector binaries sequentially in the background. In the all-in-one
+        image, each collector first waits up to 5 minutes for a scheduled or startup run of the same
+        collector to finish, and is skipped if that run is still active.
       responses:
         "202":
           description: Collector run accepted

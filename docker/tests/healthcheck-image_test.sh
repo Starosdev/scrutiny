@@ -33,4 +33,7 @@ if check 1; then fail "healthy with no collection within the age limit"; fi
 docker exec "$container" touch /tmp/scrutiny-collector-last-run
 check 1 || fail "unhealthy after a recent collection"
 
+# The cron lines run the collector through flock, so a missing flock would stop every collection.
+docker exec "$container" flock --verbose -w 1 /run/scrutiny-collector-test.lock true || fail "flock does not work"
+
 echo "PASS: health check in $image"

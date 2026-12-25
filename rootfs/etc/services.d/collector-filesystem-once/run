@@ -34,7 +34,7 @@ s6-svwait -u /run/service/scrutiny
 until $(curl --output /dev/null --silent --head --fail http://localhost:8080/api/health); do log_info "scrutiny api not ready" && sleep 5; done
 
 log_info "starting filesystem collector (run-once mode)"
-COLLECTOR_CRON_SCHEDULE= /opt/scrutiny/bin/scrutiny-collector-filesystem run
+COLLECTOR_CRON_SCHEDULE= flock --verbose -w 300 /run/scrutiny-collector-filesystem.lock /opt/scrutiny/bin/scrutiny-collector-filesystem run
 
 touch /tmp/filesystem-collector-init-performed
 s6-svc -D /run/service/collector-filesystem-once
