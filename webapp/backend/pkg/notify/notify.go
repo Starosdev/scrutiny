@@ -1590,7 +1590,7 @@ func NewCollectorError(logger logrus.FieldLogger, appconfig config.Interface, de
 func NewAutoArchiveDigest(logger logrus.FieldLogger, appconfig config.Interface, devices []MissedPingDigestDevice, days int) Notify {
 	subject := fmt.Sprintf("Scrutiny: %d device(s) auto-archived", len(devices))
 	parts := []string{
-		fmt.Sprintf("These device(s) have not reported for more than %d day(s) and were archived. They stay archived until you unarchive them.", days),
+		fmt.Sprintf("These device(s) have not reported for more than %d day(s) and were archived. A device is unarchived when it reports again.", days),
 		"",
 	}
 	for _, d := range devices {

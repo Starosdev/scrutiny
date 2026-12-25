@@ -2500,6 +2500,9 @@ components:
           type: string
         device_name:
           type: string
+        host_id:
+          type: string
+          description: The collector's `host.id`. Used by `/api/collector/scan-error` only.
       required: [error_type, error_message]
     Settings:
       type: object

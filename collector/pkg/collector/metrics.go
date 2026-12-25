@@ -407,6 +407,8 @@ type collectorErrorPayload struct {
 	ErrorMessage string `json:"error_message"`
 	// DeviceName is an optional hint used when no WWN is available (scan/info errors).
 	DeviceName string `json:"device_name,omitempty"`
+	// HostID tells the backend which host a scan error came from; device errors resolve it from the device.
+	HostID string `json:"host_id,omitempty"`
 }
 
 // ReportDeviceError posts a collector error to /api/device/:id/collector-error.
@@ -435,7 +437,7 @@ func (mc *MetricsCollector) ReportScanError(errorType string, errorMessage strin
 	apiEndpoint, _ := url.Parse(mc.apiEndpoint.String())
 	apiEndpoint, _ = apiEndpoint.Parse("api/collector/scan-error")
 
-	body := collectorErrorPayload{ErrorType: errorType, ErrorMessage: errorMessage, DeviceName: deviceName}
+	body := collectorErrorPayload{ErrorType: errorType, ErrorMessage: errorMessage, DeviceName: deviceName, HostID: mc.config.GetHostID()}
 	var result map[string]interface{}
 	if err := mc.postJson(apiEndpoint.String(), body, &result); err != nil {
 		mc.logger.Warnf("Failed to report collector scan error: %v", err)
