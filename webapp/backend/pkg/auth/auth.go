@@ -3,7 +3,7 @@
 //   - API tokens: simple bearer tokens for collector and programmatic access
 //   - JWT sessions: signed tokens for future web UI authentication
 //
-// Authentication is enabled by default and can be disabled with web.auth.enabled=false.
+// Authentication is disabled by default and can be enabled with web.auth.enabled=true.
 package auth
 
 import (

@@ -1,14 +1,14 @@
 # Authentication
 
-Scrutiny secures the dashboard and API endpoints with token authentication. As of 2.0 authentication is **enabled by default**. Set `web.auth.enabled: false` to opt out (the server then logs a warning at every start).
+Scrutiny can secure the dashboard and API endpoints with token authentication. It is **disabled by default**: every endpoint, including settings and device deletion, is open to anyone who can reach the server, and the server logs a warning at every start. Turn it on unless you fully trust the network.
 
-All API endpoints except `/api/health` and `/api/auth/*` require a valid Bearer token in the `Authorization` header. The web UI provides a login page that issues JWT session tokens, and collectors authenticate using the master API token.
+When it is on, all API endpoints except `/api/health` and `/api/auth/*` require a valid Bearer token in the `Authorization` header. The web UI provides a login page that issues JWT session tokens, and collectors authenticate using the master API token.
 
 ## Quick Start
 
-What you must do depends on the deployment:
+To turn authentication on, set `web.auth.enabled: true` (or `SCRUTINY_WEB_AUTH_ENABLED=true`). A token on its own has no effect. What else you must do depends on the deployment:
 
-- **Omnibus image** (web server and collectors in one container): nothing. If no token is configured, the server generates one at first start and saves it to `/opt/scrutiny/config/.auth-token` with file mode `0600`. The collectors in the same container read that file, so they authenticate automatically. The log names the file and never prints the token. Read it to sign in to the web UI:
+- **Omnibus image** (web server and collectors in one container): nothing. If no token is configured, the server generates one at the next start and saves it to `/opt/scrutiny/config/.auth-token` with file mode `0600`. The collectors in the same container read that file, so they authenticate automatically. The log names the file and never prints the token. Read it to sign in to the web UI:
 
     ```bash
     docker exec scrutiny cat /opt/scrutiny/config/.auth-token
@@ -19,21 +19,18 @@ What you must do depends on the deployment:
     ```yaml
     web:
         auth:
+            enabled: true
             token: 'your-secret-api-token-here'
     ```
 
     See [Collector Authentication](#collector-authentication) for the collector side.
 
-- **No authentication**: set `web.auth.enabled: false` (or `SCRUTINY_WEB_AUTH_ENABLED=false`). Every endpoint, including settings and device deletion, is then open to anyone who can reach the server. Only do this on a network you fully trust.
-
-If you cannot adopt this change yet, stay on the frozen `:1` image tag. See [UPGRADE_2.0.md](UPGRADE_2.0.md).
-
 ### Where generated secrets are stored
 
 | File | Contents | Created when |
 |---|---|---|
-| `<web.secrets.dir>/.auth-token` | The generated API token | Omnibus only, when `web.auth.token` is empty |
-| `<web.secrets.dir>/.jwt-secret` | The generated JWT signing secret | When `web.auth.jwt_secret` is empty |
+| `<web.secrets.dir>/.auth-token` | The generated API token | Omnibus only, when auth is enabled and `web.auth.token` is empty |
+| `<web.secrets.dir>/.jwt-secret` | The generated JWT signing secret | When auth is enabled and `web.auth.jwt_secret` is empty |
 
 `web.secrets.dir` defaults to `/opt/scrutiny/config`. Both files are created with mode `0600` and reused on later starts. A token set in `scrutiny.yaml` or `SCRUTINY_WEB_AUTH_TOKEN` always wins over the file. If you set `SCRUTINY_WEB_AUTH_TOKEN` on an omnibus container that already generated a token, also set `COLLECTOR_API_TOKEN` to the same value, because the collectors prefer their own configuration over the generated file. To rotate the generated token, stop the container, delete `.auth-token`, and start it again. Also delete `.jwt-secret` if you want existing browser sessions to end; sessions signed with the old secret stay valid until they expire.
 
@@ -43,7 +40,7 @@ If you cannot adopt this change yet, stay on the frozen `:1` image tag. See [UPG
 
 | Config Key | Environment Variable | Default | Description |
 |---|---|---|---|
-| `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `true` | API authentication. Set `false` to opt out. |
+| `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `false` | API authentication. Set `true` to require a token. |
 | `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | (empty) | Master API token. Required when auth is enabled, except in the omnibus image, which generates one. Used by collectors and for token-based login. |
 | `web.auth.jwt_secret` | `SCRUTINY_WEB_AUTH_JWT_SECRET` | (empty) | Secret key for signing JWT session tokens. If empty, a random secret is generated once and saved to `web.secrets.dir`, so sessions survive restarts. See [JWT Session Persistence](#jwt-session-persistence). |
 | `web.secrets.dir` | `SCRUTINY_WEB_SECRETS_DIR` | `/opt/scrutiny/config` | Directory where generated secrets are saved (mode `0600`). Must be writable for secret generation. In the omnibus image the collectors read `SCRUTINY_WEB_SECRETS_DIR` from the container environment as well. |
@@ -89,7 +86,7 @@ Besides the master token (`web.auth.token`), an admin can create named tokens fo
 
 `admin` includes every other scope. `read` and `collector` do not include each other: a collector token cannot read settings and a read token cannot upload metrics. The master token and session JWTs are admin. A token used on a route above its scope gets HTTP 403.
 
-Manage tokens with an admin credential:
+Tokens can be created only while `web.auth.enabled` is `true`; otherwise the request gets HTTP 409. Manage tokens with an admin credential:
 
 ```bash
 # Create (the plaintext token is in this response only)
@@ -114,7 +111,7 @@ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" https://scrutiny.example/
 
 ## API Docs Access
 
-The served API docs routes are protected by default:
+When authentication is on, the served API docs routes are protected:
 
 | Path | Default Behavior |
 |---|---|
@@ -383,7 +380,8 @@ services:
             - /dev/sda
             - /dev/sdb
         environment:
-            # Authentication is on by default. With no token set, the container generates one and saves it
+            SCRUTINY_WEB_AUTH_ENABLED: 'true'
+            # With no token set, the container generates one and saves it
             # to ./scrutiny-config/.auth-token. To choose your own, set both of these to the same value:
             # SCRUTINY_WEB_AUTH_TOKEN: 'your-secret-api-token-here'
             # COLLECTOR_API_TOKEN: 'your-secret-api-token-here'
@@ -415,7 +413,8 @@ services:
             - ./scrutiny-config:/opt/scrutiny/config
         environment:
             SCRUTINY_WEB_INFLUXDB_HOST: influxdb
-            # Required: the web container does not start without a token (or SCRUTINY_WEB_AUTH_ENABLED: 'false')
+            SCRUTINY_WEB_AUTH_ENABLED: 'true'
+            # Required when authentication is on: the web container does not start without a token
             SCRUTINY_WEB_AUTH_TOKEN: 'your-secret-api-token-here'
             SCRUTINY_WEB_AUTH_ADMIN_PASSWORD: 'your-admin-password-here'
             SCRUTINY_WEB_AUTH_JWT_SECRET: 'a-stable-64-character-hex-string'
@@ -442,11 +441,10 @@ services:
 
 ### Upgrading to 2.0
 
-Authentication is now on by default. See [UPGRADE_2.0.md](UPGRADE_2.0.md) for the full 2.0 checklist.
+Authentication stays off unless you turn it on. See [UPGRADE_2.0.md](UPGRADE_2.0.md) for the full 2.0 checklist. If you turn it on:
 
-- **Omnibus**: no action. On first start the container saves a generated token to `/opt/scrutiny/config/.auth-token`. Read it with `docker exec <container> cat /opt/scrutiny/config/.auth-token` and use it on the login page. Make sure the config volume is writable.
-- **Hub/spoke**: set `SCRUTINY_WEB_AUTH_TOKEN` (or `web.auth.token`) on the web container and `COLLECTOR_API_TOKEN` on every collector. The web container exits at startup with an error naming `web.auth.token` until you do.
-- **Keep running without authentication**: set `SCRUTINY_WEB_AUTH_ENABLED=false`, or stay on the `:1` image tag.
+- **Omnibus**: the container saves a generated token to `/opt/scrutiny/config/.auth-token`. Read it with `docker exec <container> cat /opt/scrutiny/config/.auth-token` and use it on the login page. Make sure the config volume is writable.
+- **Hub/spoke**: follow the steps below. The web container exits at startup with an error naming `web.auth.token` until you set a token.
 - **Behind a reverse proxy**: set `web.listen.trusted_proxies` so the login rate limiter sees real client IPs.
 
 ### Already using authentication
@@ -455,11 +453,12 @@ Nothing changes if `web.auth.enabled` and `web.auth.token` are already set. A JW
 
 ### Step 1: Set the server token
 
-Add `web.auth.token` to your `scrutiny.yaml` or set the corresponding environment variable:
+Add these to your `scrutiny.yaml` or set the corresponding environment variables:
 
 ```yaml
 web:
     auth:
+        enabled: true
         token: 'your-secret-api-token-here'
 ```
 
@@ -482,6 +481,7 @@ If you prefer a username/password form instead of pasting the API token, set `we
 ```yaml
 web:
     auth:
+        enabled: true
         token: 'your-secret-api-token-here'
         admin_password: 'your-admin-password-here'
 ```
@@ -521,7 +521,7 @@ Authentication failed (HTTP 401). Check that api.token in collector.yaml matches
 
 ### Web container exits with "`web.auth.token` is required"
 
-Authentication is on by default and a hub/spoke web container has no generated token. Set `SCRUTINY_WEB_AUTH_TOKEN`, or set `SCRUTINY_WEB_AUTH_ENABLED=false` to run without authentication.
+`web.auth.enabled` is `true` and a hub/spoke web container has no generated token. Set `SCRUTINY_WEB_AUTH_TOKEN`, or set `SCRUTINY_WEB_AUTH_ENABLED=false` to run without authentication.
 
 ### Omnibus fails with "generated token could not be stored"
 

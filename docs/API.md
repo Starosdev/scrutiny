@@ -31,7 +31,7 @@ That includes:
 Scrutiny uses Bearer authentication when `web.auth.enabled` is on.
 
 - Public routes: `/api/health`, `/api/auth/status`, `/api/auth/login`, `/api/version`
-- Docs routes: `/docs/api` and `/api/docs/openapi.yaml` are protected by default and become public only when `web.docs.public=true`
+- Docs routes: `/docs/api` and `/api/docs/openapi.yaml` are protected when authentication is on, unless `web.docs.public=true`
 - Protected routes: all other `/api/*` routes
 - Metrics route: `/api/metrics` may accept the general auth token or the dedicated metrics token, depending on configuration
 

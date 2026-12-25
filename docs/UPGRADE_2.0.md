@@ -6,7 +6,7 @@
 2. Check the minimum version below. Stop Scrutiny and take a consistent backup of the
    configuration, generated secrets, SQL database and InfluxDB data. Verify the backup
    before you start the new version.
-3. Review authentication and notification channels below. Start the web server before
+3. Review the notification and reverse proxy changes below. Start the web server before
    separate collectors. Keep the backup until you have verified new readings.
 
 If you need to stay on 1.x, replace the `latest` tag on `ghcr.io/starosdev/scrutiny`
@@ -61,23 +61,23 @@ Three schema changes run on upgrade from 1.82.0:
 - `devices.replacement_risk_score` is new. It holds the score from the drive's last report, so
   the list shows no risk level until the drive reports again.
 
-## Authentication is enabled by default
+## Authentication is optional
 
-`web.auth.enabled` now defaults to `true`. Protected endpoints require a Bearer token. Health, version, auth status and login stay public. Full reference: [AUTH.md](AUTH.md).
+`web.auth.enabled` still defaults to `false`, as in 1.x. Anyone who can reach the server can then use every endpoint, and the server logs a warning at every start. To require a Bearer token, set `SCRUTINY_WEB_AUTH_ENABLED=true` (or `web.auth.enabled: true`). Health, version, auth status and login stay public. Full reference: [AUTH.md](AUTH.md).
 
-| Deployment | What happens at first start | What you do |
+**If you ran a 2.0 beta:** the betas required a token by default. Set `SCRUTINY_WEB_AUTH_ENABLED=true` to keep that. A token on its own has no effect.
+
+| Deployment | What happens at the first start with authentication on | What you do |
 |---|---|---|
 | Omnibus (`latest-omnibus`) | If `web.auth.token` is empty, the server generates a token and saves it to `/opt/scrutiny/config/.auth-token` (mode 0600). The collectors in the container read that file. The log names the file and never prints the token. | Read the token with `docker exec <container> cat /opt/scrutiny/config/.auth-token` and use it on the login page. The config volume must be writable. |
 | Hub/spoke (`latest-web` plus collectors) | The web container exits with an error naming `web.auth.token`. | Set `SCRUTINY_WEB_AUTH_TOKEN` on the web container and `COLLECTOR_API_TOKEN` to the same value on every collector. |
-| Already using `web.auth.*` | Unchanged. | Nothing. |
+| Already using `web.auth.enabled: true` in 1.x | Unchanged. | Nothing. |
 
 The JWT signing secret is also saved (`/opt/scrutiny/config/.jwt-secret`) when `web.auth.jwt_secret` is empty, so logged-in sessions survive restarts.
 
-To run without authentication, set `SCRUTINY_WEB_AUTH_ENABLED=false` (or `web.auth.enabled: false`). The server logs a warning at every start. Operators who cannot adopt 2.0 yet stay on the `:1` tag.
-
 If you set your own `SCRUTINY_WEB_AUTH_TOKEN` on an omnibus container, the bundled collectors use it automatically unless you set a separate collector token. For remote collectors you can use a named token with the `collector` scope.
 
-Prometheus also needs a token now. A scrape of `/api/metrics` without one gets HTTP 401. Set
+With authentication on, Prometheus also needs a token. A scrape of `/api/metrics` without one gets HTTP 401. Set
 `web.metrics.token` and use the same value as `bearer_token` in the scrape configuration. See
 [AUTH.md](AUTH.md#prometheus-metrics-authentication).
 
@@ -88,7 +88,7 @@ Related changes in the same release:
 - Debug logs no longer include the request and response bodies of the sign-in and settings routes, because they hold passwords, tokens and notification URLs. Logs from 1.x may contain them.
 - `web.secrets.dir` (new, default `/opt/scrutiny/config`): where generated secrets are saved.
 
-## Find your drives after signing in
+## Find your drives
 
 The [drive register](../README.md#smart-dashboard-navigation) opens by default. **Drives** lists failures across hosts first. Select a drive to check **Evidence**. For the grouped dashboard, select **Cards** from the drive views menu. On a phone, open that menu beside **Filter**.
 
@@ -151,7 +151,6 @@ The default `web.influxdb.retention.daily` is now 21 days (was 15) and `web.infl
 
 Added:
 
-- `web.auth.enabled` default changed from `false` to `true` (see above).
 - `web.secrets.dir`, `web.listen.trusted_proxies`, `web.listen.max_body_bytes`, `web.reports.path`.
 
 Removed:
@@ -190,7 +189,7 @@ Added, with no breaking change:
 
 ## Verify collection after upgrade
 
-- Check `GET /api/health` and `GET /api/version`. Sign in and confirm your saved settings.
+- Check `GET /api/health` and `GET /api/version`. Open the dashboard and confirm your saved settings.
 - After a collection run, check `GET /api/summary` for each expected disk and a fresh
   reading. Repeat after the next run. If a disk is missing, check device mappings,
   `exclude` patterns and `exclude_virtual_disks` (default `true`). The collector reads

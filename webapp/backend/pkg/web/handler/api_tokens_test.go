@@ -25,6 +25,7 @@ const tokensPath = "/api/settings/tokens"
 
 func setupTokensRouter(t *testing.T, repo *mock_database.MockDeviceRepo, cfg *mock_config.MockInterface) *gin.Engine {
 	t.Helper()
+	cfg.EXPECT().GetBool("web.auth.enabled").Return(true).AnyTimes()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
@@ -75,6 +76,19 @@ func TestCreateAPIToken_ReturnsPlaintextOnceAndStoresOnlyHash(t *testing.T) {
 	require.NotContains(t, resp.APIToken, "token")
 	require.NotContains(t, resp.APIToken, "token_hash")
 	require.NotContains(t, w.Body.String(), stored.TokenHash, "the hash must not be returned either")
+}
+
+func TestCreateAPIToken_RefusedWhileAuthIsOff(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	cfg := mock_config.NewMockInterface(ctrl)
+	cfg.EXPECT().GetBool("web.auth.enabled").Return(false)
+	// The repository mock expects no call, so storing a token fails the test.
+	r := setupTokensRouter(t, mock_database.NewMockDeviceRepo(ctrl), cfg)
+
+	w := postJSON(r, tokensPath, `{"name":"planted","scope":"admin"}`)
+
+	require.Equal(t, http.StatusConflict, w.Code)
+	require.NotContains(t, w.Body.String(), "scr_")
 }
 
 func TestListAPITokens_NeverReturnsTokenMaterial(t *testing.T) {

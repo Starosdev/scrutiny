@@ -68,15 +68,15 @@ services:
       # COLLECTOR_FILESYSTEM_RUN_STARTUP: "true"
       # Monitoring-only ZFS UI/API. Blocks archive, mute, label, and delete actions.
       # SCRUTINY_WEB_ZFS_ALLOW_POOL_MODIFICATIONS: 'false'
-      # Authentication is enabled by default (see docs/AUTH.md). With no token set, the container
-      # generates one and saves it to ./config/.auth-token. Read it with:
+      # Sign-in is off by default (see docs/AUTH.md). To require it, set:
+      # SCRUTINY_WEB_AUTH_ENABLED: 'true'
+      # With no token set, the container generates one and saves it to ./config/.auth-token. Read it with:
       #   docker exec scrutiny cat /opt/scrutiny/config/.auth-token
       # To choose your own, set SCRUTINY_WEB_AUTH_TOKEN (the bundled collectors use it too).
       # COLLECTOR_API_TOKEN is only needed if the collectors should use a different value:
       # SCRUTINY_WEB_AUTH_TOKEN: 'your-secret-api-token'
       # COLLECTOR_API_TOKEN: 'your-secret-api-token'
       # SCRUTINY_WEB_AUTH_ADMIN_PASSWORD: 'your-admin-password'
-      # To turn authentication off (not recommended): SCRUTINY_WEB_AUTH_ENABLED: 'false'
       # InfluxDB credentials are generated at first start and saved in ./config
       # (.influxdb-token, .influxdb-password). See docs/UPGRADE_2.0.md.
       # Home Assistant MQTT Discovery (disabled by default)

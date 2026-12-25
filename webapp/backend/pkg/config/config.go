@@ -129,10 +129,10 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.mqtt.retain", true)
 
 	// Authentication settings
-	// Auth is enabled by default. When enabled, all API endpoints (except /api/health and /api/auth/*)
-	// require a valid Bearer token in the Authorization header. The omnibus image generates a token at
-	// first start; hub/spoke deployments must set web.auth.token. Set enabled to false to opt out.
-	c.SetDefault("web.auth.enabled", true)
+	// Auth is disabled by default. When enabled, all API endpoints (except /api/health and /api/auth/*)
+	// require a valid Bearer token in the Authorization header. The omnibus image generates a token when
+	// none is set; hub/spoke deployments must set web.auth.token.
+	c.SetDefault("web.auth.enabled", false)
 	// Directory where generated secrets (auth token, JWT secret) are persisted with mode 0600.
 	c.SetDefault("web.secrets.dir", secrets.DefaultDir)
 	c.SetDefault("web.auth.token", "")

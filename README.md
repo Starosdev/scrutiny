@@ -50,7 +50,7 @@ Full credit for the original vision and architecture goes to [AnalogJ](https://g
 - **Desktop and mobile** - Both use the same drive list and evidence view. Choose Classic in your browser to keep the previous layout.
 - **Performance Benchmarking** - Run fio benchmarks and track drive throughput, IOPS, and latency over time
 - **Scheduled Reports** [WIP] - Automated daily/weekly/monthly health reports via email with HTML formatting
-- **API Authentication** - 2.0 enables authentication by default for the web UI and protected API routes. See [authentication](docs/AUTH.md) for token, password and metrics settings.
+- **API Authentication** - Optional sign-in for the web UI and protected API routes, off by default. See [authentication](docs/AUTH.md) for token, password and metrics settings.
 - **Missed Ping Digest** - Consolidated notification when multiple collectors miss pings (instead of one email per device)
 - **HTML Email Notifications** - Rich HTML emails with plain-text fallback for reports, test notifications, collector errors, missed ping digests, and other alert emails over SMTP
 - **Enhanced Seagate Drive Support** - Better timeout handling and FARM log collection for Seagate drives
@@ -187,7 +187,7 @@ If you're currently using the original AnalogJ/scrutiny, migrating is straightfo
 
 1. **Back up** the config directory and the InfluxDB data.
 2. **Update your image reference** from `ghcr.io/analogj/scrutiny` to `ghcr.io/starosdev/scrutiny`.
-3. **Set up sign-in.** Version 2.0 requires a token by default. The omnibus image generates one. With separate web and collector containers, set the same token on the web container and every collector. See [2.0 authentication](docs/UPGRADE_2.0.md#authentication-is-enabled-by-default).
+3. **Optional: turn on sign-in.** It is off by default, so anyone who can reach Scrutiny can use it. See [Authentication](docs/AUTH.md).
 
 Databases from original releases up to 0.9.5 are upgraded at the first start, and your InfluxDB history is kept. Existing `scrutiny.yaml` and `collector.yaml` files still load. Check the [2.0 upgrade guide](docs/UPGRADE_2.0.md) for settings that changed, such as `script://` notification URLs, reverse proxy addresses and the web container user.
 
@@ -249,13 +249,13 @@ docker run -p 8080:8080 --restart unless-stopped \
   ghcr.io/starosdev/scrutiny:latest-omnibus
 ```
 
-Scrutiny asks for a token when you first open it. The omnibus image generates one at the first start. Read it with:
+Sign-in is off by default, so anyone who can reach the port can view and change Scrutiny. To require a token, add `-e SCRUTINY_WEB_AUTH_ENABLED=true` to the command above. The omnibus image then generates a token at the next start. Read it with:
 
 ```bash
 docker exec scrutiny cat /opt/scrutiny/config/.auth-token
 ```
 
-To choose your own token, add `-e SCRUTINY_WEB_AUTH_TOKEN=...` to the command above. See [Authentication](docs/AUTH.md).
+See [Authentication](docs/AUTH.md) to choose your own token or use a password.
 
 - `/run/udev` is necessary to provide the Scrutiny collector with access to your device metadata
 - `--cap-add SYS_RAWIO` is necessary to allow `smartctl` permission to query your device SMART data
@@ -282,7 +282,7 @@ the following Docker images:
 - `ghcr.io/starosdev/scrutiny:latest-collector-performance` - Performance benchmark collector using fio.
   Runs periodic benchmarks and tracks throughput, IOPS, and latency over time. See [Performance Benchmarking](#performance-benchmarking) for details.
 - `ghcr.io/starosdev/scrutiny:latest-web` - Contains the Web UI and API. Only one container necessary.
-  It needs `SCRUTINY_WEB_AUTH_TOKEN` to start and runs as `PUID:PGID` (default `1000:1000`).
+  It runs as `PUID:PGID` (default `1000:1000`).
   See [the web image user](docs/UPGRADE_2.0.md#the-web-image-runs-as-an-unprivileged-user).
 - `influxdb:2.9` - InfluxDB image, used by the Web container to persist SMART data. Only one container necessary.
   See [docs/TROUBLESHOOTING_INFLUXDB.md](./docs/TROUBLESHOOTING_INFLUXDB.md)
@@ -314,12 +314,10 @@ docker run --network scrutiny --restart unless-stopped \
   --name scrutiny-influxdb \
   influxdb:2.9
 
-# SCRUTINY_WEB_AUTH_TOKEN is required (generate one with: openssl rand -hex 32).
 # InfluxDB credentials are generated at first start and saved in the config volume.
 docker run -p 8080:8080 --network scrutiny --restart unless-stopped \
   -v `pwd`/scrutiny:/opt/scrutiny/config \
   -e SCRUTINY_WEB_INFLUXDB_HOST=scrutiny-influxdb \
-  -e SCRUTINY_WEB_AUTH_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   --name scrutiny-web \
   ghcr.io/starosdev/scrutiny:latest-web
 
@@ -330,10 +328,11 @@ docker run --restart unless-stopped \
   --device=/dev/sda \
   --device=/dev/sdb \
   -e COLLECTOR_API_ENDPOINT=http://SCRUTINY_WEB_IPADDRESS:8080 \
-  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   --name scrutiny-collector \
   ghcr.io/starosdev/scrutiny:latest-collector-omnibus
 ```
+
+To require sign-in, set `SCRUTINY_WEB_AUTH_ENABLED=true` and `SCRUTINY_WEB_AUTH_TOKEN` on the web container, and the same token as `COLLECTOR_API_TOKEN` on every collector. Generate one with `openssl rand -hex 32`. See [Authentication](docs/AUTH.md).
 
 Use `ghcr.io/starosdev/scrutiny:latest-collector` instead if you only want the SMART collector in that spoke and do not
 need the extra host tooling for ZFS, MDADM, Btrfs, filesystem, or fio workloads.
@@ -350,7 +349,7 @@ see [Standalone Collector Omnibus](docs/INSTALL_COLLECTOR_OMNIBUS.md).
 
 ## Usage
 
-Open Scrutiny at `http://localhost:8080` or your configured address. For first sign-in, see [2.0 authentication](docs/UPGRADE_2.0.md#authentication-is-enabled-by-default). The password tab appears only when password login is configured.
+Open Scrutiny at `http://localhost:8080` or your configured address. If you turned on sign-in, see [Authentication](docs/AUTH.md#web-ui-login). The password tab appears only when password login is configured.
 
 The omnibus image normally runs the collector at startup and once a day. A hub with separate collectors stays empty until a collector sends its first report.
 
@@ -425,7 +424,7 @@ you can use the `COLLECTOR_CRON_SCHEDULE` environmental variable to override the
 
 Scrutiny exposes a Prometheus metrics endpoint at `/api/metrics`. You can scrape this endpoint to integrate with Grafana or other monitoring tools.
 
-The endpoint requires a token by default. Set `web.metrics.token` to a separate token for Prometheus, or create a named token with the `read` scope. See [Authentication](docs/AUTH.md#prometheus-metrics-authentication).
+When authentication is on, the endpoint requires a token: `web.metrics.token`, or a named token with the `read` scope. When it is off (the default), the endpoint is open unless you set `web.metrics.token`. See [Authentication](docs/AUTH.md#prometheus-metrics-authentication).
 
 Example Prometheus scrape config:
 
@@ -438,7 +437,7 @@ scrape_configs:
       - targets: ['scrutiny:8080']
 ```
 
-Remove `bearer_token` only if you turned authentication off and did not set `web.metrics.token`.
+Remove `bearer_token` if authentication is off (the default) and you did not set `web.metrics.token`.
 
 ## Home Assistant Integration (MQTT Discovery)
 
@@ -546,7 +545,6 @@ docker run --restart unless-stopped \
   --device=/dev/sda \
   --device=/dev/sdb \
   -e COLLECTOR_PERF_API_ENDPOINT=http://SCRUTINY_WEB_IPADDRESS:8080 \
-  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   --name scrutiny-perf-collector \
   ghcr.io/starosdev/scrutiny:latest-collector-performance
 ```
@@ -895,8 +893,8 @@ Dots and dashes in key names become underscores.
 | `web.uptime_kuma.enabled` | `SCRUTINY_WEB_UPTIME_KUMA_ENABLED` | Not set (uses the saved setting). Use `true` or `false`; other text counts as `false` |
 | `web.uptime_kuma.push_url` | `SCRUTINY_WEB_UPTIME_KUMA_PUSH_URL` | Not set (uses the saved setting) |
 | `web.uptime_kuma.insecure_skip_verify` | `SCRUTINY_WEB_UPTIME_KUMA_INSECURE_SKIP_VERIFY` | `false` |
-| `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `true` |
-| `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | (empty: the omnibus image generates one, the web image does not start) |
+| `web.auth.enabled` | `SCRUTINY_WEB_AUTH_ENABLED` | `false` |
+| `web.auth.token` | `SCRUTINY_WEB_AUTH_TOKEN` | (empty: with auth on, the omnibus image generates one and the web image does not start) |
 | `web.auth.jwt_secret` | `SCRUTINY_WEB_AUTH_JWT_SECRET` | (empty: generated and saved to `web.secrets.dir`) |
 | `web.auth.jwt_expiry_hours` | `SCRUTINY_WEB_AUTH_JWT_EXPIRY_HOURS` | `24` |
 | `web.auth.admin_username` | `SCRUTINY_WEB_AUTH_ADMIN_USERNAME` | `admin` |
@@ -930,7 +928,6 @@ Example:
 
 ```bash
 docker run -e SCRUTINY_WEB_LISTEN_PORT=9090 \
-  -e SCRUTINY_WEB_AUTH_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   -e SCRUTINY_WEB_INFLUXDB_HOST=influxdb.local \
   -e SCRUTINY_NO_LOGO=true \
   -e SCRUTINY_LOG_LEVEL=DEBUG \
@@ -984,7 +981,6 @@ Example:
 ```bash
 docker run -e COLLECTOR_COMMANDS_METRICS_SMART_ARGS="--xall --json -T permissive" \
   -e COLLECTOR_API_ENDPOINT=http://scrutiny-web:8080 \
-  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   -e SCRUTINY_NO_LOGO=true \
   ghcr.io/starosdev/scrutiny:latest-collector
 ```
@@ -1061,7 +1057,6 @@ docker run --restart unless-stopped \
   --device=/dev/sda \
   --device=/dev/sdb \
   -e COLLECTOR_PERF_API_ENDPOINT=http://scrutiny-web:8080 \
-  -e COLLECTOR_API_TOKEN=CHANGE_ME_TO_THE_GENERATED_TOKEN \
   -e COLLECTOR_PERF_PROFILE=quick \
   -e COLLECTOR_PERF_CRON_SCHEDULE="0 2 * * 0" \
   ghcr.io/starosdev/scrutiny:latest-collector-performance

@@ -1156,6 +1156,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Authentication is off (`web.auth.enabled` is false), so tokens cannot be created
         "500":
           $ref: "#/components/responses/ErrorResponse"
   /api/settings/tokens/{id}:

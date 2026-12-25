@@ -149,7 +149,7 @@ api:
 # if you need to use a custom base path (for a reverse proxy), you can add a suffix to the endpoint.
 #  See docs/TROUBLESHOOTING_REVERSE_PROXY.md for more info,
   timeout: 60 # HTTP timeout in seconds for API requests (default: 60)
-#  token: ''   # API token for authenticating with the Scrutiny server.
+#  token: ''   # API token for authenticating with the Scrutiny server, if it has web.auth.enabled on.
                # For a separate collector, use a named collector token or the server token.
                # Omnibus uses SCRUTINY_WEB_AUTH_TOKEN or the generated .auth-token by default.
                # Environment variable: COLLECTOR_API_TOKEN

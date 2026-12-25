@@ -91,9 +91,10 @@ services:
       - SCRUTINY_WEB_INFLUXDB_TOKEN=your-very-secret-token
       - SCRUTINY_WEB_INFLUXDB_ORG=homelab
       - SCRUTINY_WEB_INFLUXDB_BUCKET=scrutiny
-      # Required: the web server refuses to start without an auth token. Collectors must send the
+      # Sign-in is off by default. To require it, uncomment both lines. Collectors must then send the
       # same value in COLLECTOR_API_TOKEN. Generate one with: openssl rand -hex 32
-      - SCRUTINY_WEB_AUTH_TOKEN=${SCRUTINY_AUTH_TOKEN}
+      # - SCRUTINY_WEB_AUTH_ENABLED=true
+      # - SCRUTINY_WEB_AUTH_TOKEN=${SCRUTINY_AUTH_TOKEN}
       # Optional: prevent dashboard users from changing ZFS pool records
       # - SCRUTINY_WEB_ZFS_ALLOW_POOL_MODIFICATIONS=false
       # Optional but highly recommended to notify you in case of a problem
