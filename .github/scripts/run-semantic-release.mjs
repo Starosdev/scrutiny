@@ -57,6 +57,7 @@ const notes = result?.nextRelease?.notes ?? "";
 const published = result && !dryRun ? "true" : "false";
 fs.appendFileSync(output, "new_release_published=" + published + "\n");
 fs.appendFileSync(output, "new_release_version=" + version + "\n");
+fs.appendFileSync(output, "last_release_tag=" + (result?.lastRelease?.gitTag ?? "") + "\n");
 
 // The regression this guards against renders a heading and nothing else, so an
 // emptiness test would pass straight through it: every release from 1.69.0 to

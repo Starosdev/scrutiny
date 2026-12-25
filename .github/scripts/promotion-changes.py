@@ -132,7 +132,7 @@ def changes(body, required=False):
 if __name__ == "__main__":
     try:
         summary = "--summary" in sys.argv[1:]
-        print(section(sys.stdin.read(), "Summary" if summary else "Changes Made", required="--required" in sys.argv[1:], after_product=summary))
+        print(section(sys.stdin.read(), "Summary" if summary else "Changes Made", required="--required" in sys.argv[1:], after_product=summary and "--plain" not in sys.argv[1:]))
     except ValueError as error:
         print(error, file=sys.stderr)
         sys.exit(1)
