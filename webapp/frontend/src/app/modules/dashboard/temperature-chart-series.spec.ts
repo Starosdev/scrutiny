@@ -116,7 +116,7 @@ describe('alignTemperatureChartSeries', () => {
         expect(result[1].data.every((point) => point.y === 33)).toBeTrue();
     });
 
-    it('interpolates padded readings linearly between the series own readings', () => {
+    it('holds the last reading in padded slots until the next one', () => {
         const timestamp = (minute: number) => new Date(Date.UTC(2026, 7, 1, 0, minute));
 
         const result = alignTemperatureChartSeries([
@@ -133,8 +133,9 @@ describe('alignTemperatureChartSeries', () => {
 
         expect(result[1].data[0].y).toBe(30);
         expect(result[1].data[10].y).toBe(34);
-        expect(result[1].data[5].y).toBe(32);
-        expect(result[1].data[15].y).toBe(36);
+        expect(result[1].data.slice(0, 10).every((point) => point.y === 30)).toBeTrue();
+        expect(result[1].data.slice(10, 20).every((point) => point.y === 34)).toBeTrue();
+        expect(result[1].data[20].y).toBe(38);
     });
 
     it('keeps a collector outage visible as a gap', () => {
@@ -220,31 +221,7 @@ describe('alignTemperatureChartSeries', () => {
         expect(result[1].data.slice(9, 24).every((point) => point.y === null)).toBeTrue();
     });
 
-    it('interpolates on elapsed time, not on the number of padded slots', () => {
-        // The shared index is irregular, so a slot's position in the array says
-        // nothing about where it falls between two readings.
-        const timestamp = (minute: number) => new Date(Date.UTC(2026, 7, 1, 0, minute));
-
-        const result = alignTemperatureChartSeries([
-            { name: 'Irregular dense drive', data: [0, 2, 6, 8, 10, 14, 16].map((minute) => ({ x: timestamp(minute), y: 40 })) },
-            {
-                name: 'Sparse drive',
-                data: [
-                    { x: timestamp(0), y: 30 },
-                    { x: timestamp(8), y: 38 },
-                    { x: timestamp(16), y: 46 },
-                ],
-            },
-        ]);
-
-        expect(result[1].data.map((point) => point.x.getTime())).toEqual([0, 2, 6, 8, 10, 14, 16].map((minute) => timestamp(minute).getTime()));
-        expect(result[1].data[1].y).toBe(32);
-        expect(result[1].data[2].y).toBe(36);
-        expect(result[1].data[4].y).toBe(40);
-        expect(result[1].data[5].y).toBe(44);
-    });
-
-    it('classifies a reading as measured and an interpolated slot as estimated', () => {
+    it('classifies a reading as measured and a held slot as the reading it repeats', () => {
         const timestamp = (minute: number) => new Date(Date.UTC(2026, 7, 1, 0, minute));
 
         const result = alignTemperatureChartSeries([
@@ -259,18 +236,20 @@ describe('alignTemperatureChartSeries', () => {
             },
         ]);
 
-        expect(result[1].data[0].estimated).toBeUndefined();
-        expect(result[1].data[5].estimated).toBeTrue();
+        expect(result[1].data[0].held).toBeUndefined();
+        expect(result[1].data[5].held).toBeTrue();
 
         const provenance = temperatureSlotProvenance(result);
         expect(provenance[0].every((slot) => slot.kind === 'measured')).toBeTrue();
         expect([provenance[1][0].kind, provenance[1][10].kind, provenance[1][20].kind]).toEqual(['measured', 'measured', 'measured']);
-        expect([provenance[1][5].kind, provenance[1][15].kind]).toEqual(['estimated', 'estimated']);
+        expect(provenance[1][1]).toEqual({ kind: 'stale', value: 30, at: timestamp(0) });
+        // One minute before the next reading the answer is still the earlier one.
+        expect(provenance[1][19]).toEqual({ kind: 'stale', value: 34, at: timestamp(10) });
     });
 
-    it('names the nearest real reading for a slot left null', () => {
+    it('names the last real reading for a slot left null', () => {
         // The shipped default collector schedule is `0 0 * * *`, so a drive without an SCT
-        // temperature history table contributes two readings a day apart. Interpolating
+        // temperature history table contributes two readings a day apart. A line held
         // across that is fabrication, but the tooltip can still answer with a measurement.
         const hours = (hour: number) => new Date(Date.UTC(2026, 7, 1, hour));
 
@@ -286,12 +265,12 @@ describe('alignTemperatureChartSeries', () => {
         ]);
 
         expect(result[1].data[12].y).toBeNull();
-        expect(result[1].data.slice(1, 24).every((point) => point.estimated === undefined)).toBeTrue();
+        expect(result[1].data.slice(1, 24).every((point) => point.held === undefined)).toBeTrue();
 
         const daily = temperatureSlotProvenance(result)[1];
         expect(daily.filter((slot) => slot.kind === 'stale').length).toBe(23);
         expect(daily[1]).toEqual({ kind: 'stale', value: 33, at: hours(0) });
-        expect(daily[23]).toEqual({ kind: 'stale', value: 35, at: hours(24) });
+        expect(daily[23]).toEqual({ kind: 'stale', value: 33, at: hours(0) });
         expect([daily[0].kind, daily[24].kind]).toEqual(['measured', 'measured']);
     });
 
@@ -323,10 +302,10 @@ describe('alignTemperatureChartSeries', () => {
             { name: 'No readings drive', data: [] },
         ]);
 
-        expect(temperatureSlotProvenance(result)[1].map((slot) => slot.kind)).toEqual(['measured', 'measured']);
+        expect(temperatureSlotProvenance(result)[1].map((slot) => slot.kind)).toEqual(['none', 'none']);
     });
 
-    it('treats a zero degree reading as a valid nearest reading', () => {
+    it('treats a zero degree reading as a valid last reading', () => {
         const timestamp = (minute: number) => new Date(Date.UTC(2026, 7, 1, 0, minute));
 
         const result = alignTemperatureChartSeries([
@@ -343,21 +322,14 @@ describe('alignTemperatureChartSeries', () => {
         expect(temperatureSlotProvenance(result)[1][15]).toEqual({ kind: 'stale', value: 0, at: timestamp(0) });
     });
 
-    it('keeps the earlier reading for a slot exactly between two', () => {
-        // Never answer a hovered time with a measurement taken after it.
+    it('never answers a slot before the first reading with a later one', () => {
         const hours = (hour: number) => new Date(Date.UTC(2026, 7, 1, hour));
 
         const result = alignTemperatureChartSeries([
-            { name: 'Dense drive', data: [0, 1, 2].map((hour) => ({ x: hours(hour), y: 40 })) },
-            {
-                name: 'Two reading drive',
-                data: [
-                    { x: hours(0), y: 33 },
-                    { x: hours(2), y: 35 },
-                ],
-            },
+            { name: 'Dense drive', data: [0, 1, 2, 3].map((hour) => ({ x: hours(hour), y: 40 })) },
+            { name: 'New drive', data: [{ x: hours(2), y: 33 }] },
         ]);
 
-        expect(temperatureSlotProvenance(result)[1][1]).toEqual({ kind: 'stale', value: 33, at: hours(0) });
+        expect(temperatureSlotProvenance(result)[1]).toEqual([{ kind: 'none' }, { kind: 'none' }, { kind: 'measured' }, { kind: 'stale', value: 33, at: hours(2) }]);
     });
 });
