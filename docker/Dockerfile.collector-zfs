@@ -29,12 +29,18 @@ RUN echo "deb http://deb.debian.org/debian trixie contrib" >> /etc/apt/sources.l
     update-ca-certificates
 
 COPY /docker/entrypoint-collector-zfs.sh /entrypoint-collector-zfs.sh
+COPY /docker/healthcheck-collector.sh /healthcheck-collector.sh
 COPY /rootfs/etc/cron.d/scrutiny-zfs /etc/cron.d/scrutiny-zfs
 COPY --from=backendbuild /go/src/github.com/analogj/scrutiny/scrutiny-collector-zfs /opt/scrutiny/bin/
 RUN chmod +x /opt/scrutiny/bin/scrutiny-collector-zfs && \
-    chmod +x /entrypoint-collector-zfs.sh && \
+    chmod +x /entrypoint-collector-zfs.sh /healthcheck-collector.sh && \
     chmod 0644 /etc/cron.d/scrutiny-zfs && \
     rm -f /etc/cron.daily/apt /etc/cron.daily/dpkg /etc/cron.daily/passwd \
           /etc/cron.d/zfsutils-linux /usr/lib/zfs-linux/scrub /usr/lib/zfs-linux/trim
+
+# The check passes while cron or a collection runs. Set COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS to also fail
+# when no collection has succeeded for that long (see docs/DEPLOYMENTS.md).
+HEALTHCHECK --interval=5m --timeout=10s --start-period=1m --retries=3 \
+    CMD ["/healthcheck-collector.sh"]
 
 CMD ["/entrypoint-collector-zfs.sh"]

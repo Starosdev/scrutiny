@@ -5,6 +5,9 @@
 # will then source into the crontab file (/etc/cron.d/scrutiny-btrfs)
 (set -o posix; export -p) > /env.sh
 
+# run-state files read by healthcheck-collector.sh
+touch /tmp/scrutiny-collector-started
+
 log_info() {
     printf 'time="%s" level=info msg="%s" type=btrfs\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$1"
 }
@@ -23,7 +26,7 @@ sed -i 's|{COLLECTOR_BTRFS_CRON_SCHEDULE}|'"${COLLECTOR_BTRFS_CRON_SCHEDULE}"'|g
 if [[ "${COLLECTOR_BTRFS_RUN_STARTUP}" == "true" ]]; then
     sleep ${COLLECTOR_BTRFS_RUN_STARTUP_SLEEP}
     log_info "starting scrutiny Btrfs collector (run-once mode. subsequent calls will be triggered via cron service)"
-    COLLECTOR_CRON_SCHEDULE= COLLECTOR_BTRFS_RUN_STARTUP= /opt/scrutiny/bin/scrutiny-collector-btrfs run
+    COLLECTOR_CRON_SCHEDULE= COLLECTOR_BTRFS_RUN_STARTUP= /opt/scrutiny/bin/scrutiny-collector-btrfs run && touch /tmp/scrutiny-collector-last-run
 else
     log_info "startup collection is disabled (COLLECTOR_BTRFS_RUN_STARTUP is not set to true); the scrutiny Btrfs collector will next run on its cron schedule: ${COLLECTOR_BTRFS_CRON_SCHEDULE}"
 fi

@@ -228,7 +228,19 @@ No example publishes port 8086 any more. The web server reaches InfluxDB over th
 
 ## Collector Image Health
 
-The `collector` image has a `HEALTHCHECK` that passes while the cron daemon runs. The cron job and the run-on-startup path touch `/tmp/scrutiny-collector-last-run` after a collection exits 0. Set `COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS` to also report unhealthy when that file (or, before the first run, the container start) is older than that many hours. Use about twice your `COLLECTOR_CRON_SCHEDULE` interval, for example `48` for the daily default. The age check is off by default because the schedule is yours to choose. The other collector images do not have this check yet.
+The `collector`, `collector-zfs`, `collector-btrfs`, `collector-mdadm` and `collector-performance` images have a `HEALTHCHECK` that passes while the cron daemon or a collection runs. The cron job and the run-on-startup path touch `/tmp/scrutiny-collector-last-run` after a collection exits 0.
+
+Set `COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS` to also report unhealthy when that file (or, before the first run, the container start) is older than that many hours. It must be a whole number. The age check is off by default because the schedule is yours to choose. Use about twice your schedule's interval:
+
+| Image | Default schedule | Suggested value |
+| --- | --- | --- |
+| `collector` | Daily | `48` |
+| `collector-zfs`, `collector-btrfs`, `collector-mdadm` | Every 15 minutes | `1` |
+| `collector-performance` | Weekly | `336` |
+
+The age check detects runs that fail as a whole, for example when the web server is unreachable. A run that only fails to upload one drive, pool or array logs the error and still counts as successful.
+
+The `collector-omnibus` image has no `HEALTHCHECK`.
 
 ## Zeus MDADM Testing Notes
 

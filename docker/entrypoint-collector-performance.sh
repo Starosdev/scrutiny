@@ -5,6 +5,9 @@
 # will then source into the crontab file (/etc/cron.d/scrutiny-performance)
 (set -o posix; export -p) > /env.sh
 
+# run-state files read by healthcheck-collector.sh
+touch /tmp/scrutiny-collector-started
+
 log_info() {
     printf 'time="%s" level=info msg="%s" type=performance\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$1"
 }
@@ -23,7 +26,7 @@ sed -i 's|{COLLECTOR_PERF_CRON_SCHEDULE}|'"${COLLECTOR_PERF_CRON_SCHEDULE}"'|g' 
 if [[ "${COLLECTOR_PERF_RUN_STARTUP}" == "true" ]]; then
     sleep ${COLLECTOR_PERF_RUN_STARTUP_SLEEP}
     log_info "starting scrutiny performance collector (run-once mode. subsequent calls will be triggered via cron service)"
-    COLLECTOR_CRON_SCHEDULE= COLLECTOR_PERF_RUN_STARTUP= /opt/scrutiny/bin/scrutiny-collector-performance run
+    COLLECTOR_CRON_SCHEDULE= COLLECTOR_PERF_RUN_STARTUP= /opt/scrutiny/bin/scrutiny-collector-performance run && touch /tmp/scrutiny-collector-last-run
 else
     log_info "startup collection is disabled (COLLECTOR_PERF_RUN_STARTUP is not set to true); the scrutiny performance collector will next run on its cron schedule: ${COLLECTOR_PERF_CRON_SCHEDULE}"
 fi

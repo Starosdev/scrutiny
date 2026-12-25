@@ -177,7 +177,7 @@ Compare your settings with [example.scrutiny.yaml](../example.scrutiny.yaml) and
 
 The collector images and the omnibus image still run as root. Collectors need raw device access for `smartctl`, `zpool`, `mdadm`, `btrfs`, and `fio`, and the omnibus image runs InfluxDB, the web server, cron, and the collectors under one s6 supervisor. See [DEPLOYMENTS.md](DEPLOYMENTS.md#container-users-and-privileges).
 
-The `collector` image also gained a `HEALTHCHECK` (cron running, optional age limit); see [DEPLOYMENTS.md](DEPLOYMENTS.md#collector-image-health).
+The `collector` image also gained a `HEALTHCHECK` (cron running, optional age limit). After 2.0.0, the ZFS, Btrfs, MDADM and performance collector images have it too; see [DEPLOYMENTS.md](DEPLOYMENTS.md#collector-image-health).
 
 ## API contract and scoped tokens
 
