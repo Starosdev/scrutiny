@@ -69,9 +69,13 @@ jobs:
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           push: false
+          load: ${{ startsWith(matrix.image, 'collector-') }}
           tags: scrutiny-pr-${{ matrix.image }}
           cache-from: type=gha,scope=prbuild-${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=prbuild-${{ matrix.image }}
+      - name: Test collector health check in the image
+        if: startsWith(matrix.image, 'collector-')
+        run: bash docker/tests/healthcheck-image_test.sh "scrutiny-pr-${{ matrix.image }}"
 
   apparmor:
     name: AppArmor (${{ matrix.image }})
@@ -91,3 +95,6 @@ jobs:
         run: docker build -f "${{ matrix.dockerfile }}" -t scrutiny-apparmor-test .
       - name: Test enforcing AppArmor profile
         run: bash docker/tests/apparmor_test.sh scrutiny-apparmor-test "${{ matrix.apparmor_kind }}"
+      - name: Test collector health check in the image
+        if: matrix.image == 'collector' || matrix.image == 'collector-performance'
+        run: bash docker/tests/healthcheck-image_test.sh scrutiny-apparmor-test

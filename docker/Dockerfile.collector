@@ -37,8 +37,8 @@ RUN chmod +x /opt/scrutiny/bin/scrutiny-collector-metrics && \
 
 # Collectors run as root on purpose: smartctl needs raw device access (CAP_SYS_RAWIO / CAP_SYS_ADMIN)
 # and the cron daemon needs root. Lock the container down with cap_drop and an explicit cap_add instead.
-# The check passes while cron runs. Set COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS to also fail when no
-# collection has succeeded for that long (see docs/DEPLOYMENTS.md).
+# The check passes while cron or a collection runs. Set COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS to also
+# fail when no collection has succeeded for that long (see docs/DEPLOYMENTS.md).
 HEALTHCHECK --interval=5m --timeout=10s --start-period=1m --retries=3 \
     CMD ["/healthcheck-collector.sh"]
 

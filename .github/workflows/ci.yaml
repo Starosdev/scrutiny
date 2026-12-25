@@ -117,6 +117,8 @@ jobs:
         run: bash docker/tests/collector-startup-gate_test.sh
       - name: Test collector entrypoint startup logging
         run: bash docker/tests/entrypoint-startup-log_test.sh
+      - name: Test collector health check
+        run: bash docker/tests/healthcheck-collector_test.sh
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
