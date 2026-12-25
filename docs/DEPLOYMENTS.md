@@ -69,7 +69,8 @@ publishes, so the only symptom is a changelog entry with no bullets. That pin
 cost 28 releases of changelog history (#1112).
 
 - Semantic versioning still comes from conventional commits and `semantic-release`.
-- Raw release notes are generated deterministically from `master` PR merge commits reachable between the previous tag and the new tag.
+- Raw release notes are generated deterministically from `master` PR merge commits reachable between the previous tag and the new tag. The previous tag is the last release that semantic-release found, so a stable release never starts from a prerelease tag.
+- A prerelease tag such as `v2.1.0-beta.1` also includes PRs merged into its branch (`beta`). Those PRs use the ordinary template, so their `## Summary` is published without a `## Product changes` heading, and a PR with no summary is left out.
 - The generator uses merged PR metadata as the source of truth. Master promotion PRs must contain `## Product changes` followed by `## Summary`. A Summary is skipped when it is exactly `None.` or when its first line starts with `None.` followed by an explanation. Any other summary is user-facing; their linked issues supply release-note content.
 - Promotion PRs must also contain release-ready `## Changes Made` details. The generator publishes the full section under "Included Changes", including maintenance changes when the summary is `None.`. It removes HTML comments outside code. The author and reviewer must check that the section covers every included change.
 - When every PR in the range is skipped that way, the generator lists the range's non-merge commits (minus `chore(release)`) under "No user-facing changes" instead of linking to the commit history, so a release never ships notes that say nothing. A range with nothing but the release commit reads "This release contains no code changes."
