@@ -60,7 +60,7 @@
                 <theme-toggle class="mr-4"></theme-toggle>
 
                 @if (config.server_version) {
-                    <a class="version-link" href="https://github.com/Staros-Labs/scrutiny" target="_blank" rel="noopener noreferrer">
+                    <a class="version-link" [href]="getVersionUrl(config.server_version)" target="_blank" rel="noopener noreferrer">
                         <code>{{ config.server_version }}</code>
                     </a>
                 }

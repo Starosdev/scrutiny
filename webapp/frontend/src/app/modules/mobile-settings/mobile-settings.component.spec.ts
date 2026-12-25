@@ -29,4 +29,22 @@ describe('Mobile settings', () => {
         fixture.componentInstance.openSettings();
         expect(open.calls.mostRecent().args[1].height).toBe('100vh');
     });
+
+    [false, true].forEach((classic) => {
+        it(`links the server version to its release in the ${classic ? 'classic' : 'new'} interface`, () => {
+            TestBed.configureTestingModule({
+                providers: [
+                    provideRouter([]),
+                    { provide: MatDialog, useValue: {} },
+                    { provide: ScrutinyConfigService, useValue: { config$: of({ server_version: '2.0.0' }) } },
+                    { provide: InterfaceService, useValue: { classic } },
+                ],
+            });
+            const fixture = TestBed.createComponent(MobileSettingsComponent);
+            fixture.detectChanges();
+            const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[target="_blank"]');
+            expect(link.href).toBe('https://github.com/Starosdev/scrutiny/releases/tag/v2.0.0');
+            expect(link.textContent).toContain('2.0.0');
+        });
+    });
 });

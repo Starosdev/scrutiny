@@ -280,13 +280,13 @@ func (sr *scrutinyRepository) migrateSQLite(ctx context.Context, baseline bool) 
 				"3. Verify the volume mount has correct ownership\n\n"+
 				"Original error: %v", err)
 		} else {
-			sr.logger.Errorf("Database migration failed with error.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
+			sr.logger.Errorf("Database migration failed with error.\nPlease open a github issue at https://github.com/Starosdev/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
 		}
 		return err
 	}
 
 	if err := sr.ensureDeviceModelFamilyColumn(); err != nil {
-		sr.logger.Errorf("Database schema verification failed.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
+		sr.logger.Errorf("Database schema verification failed.\nPlease open a github issue at https://github.com/Starosdev/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
 		return err
 	}
 	sr.logger.Infoln("Database migration completed successfully")
@@ -315,7 +315,7 @@ func (sr *scrutinyRepository) migrateSQLite(ctx context.Context, baseline bool) 
 				"3. Verify the volume mount has correct ownership\n\n"+
 				"Original error: %v", err)
 		} else {
-			sr.logger.Errorf("SQLite global configuration migrations failed with error.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
+			sr.logger.Errorf("SQLite global configuration migrations failed with error.\nPlease open a github issue at https://github.com/Starosdev/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
 		}
 		return err
 	}
@@ -1811,7 +1811,7 @@ func (sr *scrutinyRepository) migratePostgres(ctx context.Context) error {
 		return m.Migrate()
 	})
 	if err != nil {
-		sr.logger.Errorf("Database migration failed.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny with this error.\n%v", err)
+		sr.logger.Errorf("Database migration failed.\nPlease open a github issue at https://github.com/Starosdev/scrutiny with this error.\n%v", err)
 		return err
 	}
 	sr.logger.Infoln("Database migration completed successfully")

@@ -57,6 +57,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { FilesystemCapacityModel, FilesystemHostStatusModel } from 'app/core/models/filesystem-summary-model';
 import { filesystemUsageClass } from 'app/shared/filesystem-usage.utils';
+import { getReleaseUrl } from 'app/shared/release-url.utils';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MenuTriggerRestoreFocusDirective } from 'app/shared/menu-trigger-restore-focus.directive';
 import { TreoCardComponent } from '../../../@treo/components/card/card.component';
@@ -770,6 +771,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     filesystemUsageClass = filesystemUsageClass;
+    getReleaseUrl = getReleaseUrl;
 
     /**
      * Explains an empty filesystem list.

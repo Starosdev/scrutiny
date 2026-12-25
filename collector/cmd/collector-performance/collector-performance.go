@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/collector/pkg/config"
-	"github.com/analogj/scrutiny/collector/pkg/errors"
 	"github.com/analogj/scrutiny/collector/pkg/performance"
 	"github.com/analogj/scrutiny/pkg/startup"
 	"github.com/analogj/scrutiny/pkg/utils"
@@ -31,22 +30,17 @@ var goos string
 var goarch string
 
 func main() {
-	config, err := config.Create()
+	appConfig, err := config.Create()
 	if err != nil {
 		fmt.Printf("FATAL: %+v\n", err)
 		os.Exit(1)
 	}
 
-	// Use separate config file for performance collector, falling back to the shared collector config
-	configFilePath := resolveConfigPath()
-
 	// Create a bootstrap logger for config loading
-	bootstrapLogger := startup.NewBootstrapLogger("performance", config)
+	bootstrapLogger := startup.NewBootstrapLogger("performance", appConfig)
 	startup.ConfigureMaxProcs(bootstrapLogger)
 
-	// Load the config file (ignore "could not find config file")
-	err = config.ReadConfig(configFilePath, bootstrapLogger)
-	if _, missing := err.(errors.ConfigFileMissingError); err != nil && !missing {
+	if err = config.ReadDefaultFile(appConfig, config.DefaultFilePaths("performance"), bootstrapLogger); err != nil {
 		os.Exit(1)
 	}
 
@@ -107,7 +101,7 @@ OPTIONS:
 			{
 				Name:   "run",
 				Usage:  "Run the scrutiny performance benchmark collector",
-				Action: runCollectorAction(config, bootstrapLogger),
+				Action: runCollectorAction(appConfig, bootstrapLogger),
 
 				Flags: []cli.Flag{
 					&cli.StringFlag{
@@ -155,24 +149,6 @@ OPTIONS:
 	if err != nil {
 		log.Fatal(color.HiRedString("ERROR: %v", err))
 	}
-}
-
-// resolveConfigPath returns the first existing collector config file, preferring the
-// performance-specific config and falling back to the shared collector config. Defaults to the
-// primary performance path when none exist.
-func resolveConfigPath() string {
-	candidates := []string{
-		"/opt/scrutiny/config/collector-performance.yaml",
-		"/opt/scrutiny/config/collector-performance.yml",
-		"/opt/scrutiny/config/collector.yaml",
-		"/opt/scrutiny/config/collector.yml",
-	}
-	for _, path := range candidates {
-		if utils.FileExists(path) {
-			return path
-		}
-	}
-	return candidates[0]
 }
 
 // applyRunFlags reads an explicit --config file (if set) and overlays CLI flag values onto appConfig.
