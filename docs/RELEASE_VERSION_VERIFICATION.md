@@ -37,11 +37,17 @@ GOOS=darwin GOARCH=arm64 go build -buildvcs=false \
 2. Mark it executable with `chmod +x`.
 3. Run the binary with no arguments and inspect the banner line.
 4. Confirm the suffix matches `<goos>.<goarch>-<semver>`.
-5. If needed, build from the release tag locally using the same `-buildvcs=false`, `-trimpath` and `main.goos` / `main.goarch` ldflags used by the Makefile.
+5. If needed, build from the release tag locally with `STATIC=true` and the same `-buildvcs=false`, `-trimpath` and `main.goos` / `main.goarch` ldflags used by the Makefile.
 
 ## Reproducing A Build
 
-Releases after 2.0.0 build the Go binaries with `-trimpath`, so the build directory no longer changes the result. To compare a binary with `SHA256SUMS.txt`, check out the release tag and run `GOOS=<goos> GOARCH=<goarch> make binary-all` with the Go version named in `go.mod`. Set `GOARM` too for 32-bit ARM. A binary built natively with cgo, such as `linux-amd64`, also depends on the C toolchain of the build machine.
+Releases after 2.0.0 build the Go binaries with `-trimpath`, so the build directory no longer changes the result. To compare a binary with `SHA256SUMS.txt`, check out the release tag, use the Go version named in `go.mod`, and run the same command as the release workflow:
+
+```bash
+STATIC=true GOOS=<goos> GOARCH=<goarch> make binary-clean binary-all
+```
+
+Set `GOARM` too for 32-bit ARM. `STATIC=true` turns cgo off and changes the build tags. Without it the binary works but does not match the published one. Plain `go build` does not match either, because `make` builds from vendored dependencies.
 
 The Docker base images are pinned by digest in `docker/Dockerfile*`, and Dependabot proposes updates. The images themselves are not reproducible: they install the current Debian packages and the current `apprise` release at build time.
 
