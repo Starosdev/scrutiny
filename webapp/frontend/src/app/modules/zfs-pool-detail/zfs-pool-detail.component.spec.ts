@@ -169,12 +169,12 @@ describe('ZFSPoolDetailComponent', () => {
             getData.calls.reset();
             setAcknowledged.and.returnValue(throwError(() => new Error('offline')));
             acknowledge();
-            expect(text()).toContain('Could not save the acknowledgment.');
+            expect(text()).toContain('Could not save the change.');
             expect(getData).not.toHaveBeenCalled();
 
             setAcknowledged.and.returnValue(of({ success: true }));
             acknowledge();
-            expect(text()).not.toContain('Could not save the acknowledgment.');
+            expect(text()).not.toContain('Could not save the change.');
         });
 
         it('reloads the period shown when an acknowledgment finishes', () => {
