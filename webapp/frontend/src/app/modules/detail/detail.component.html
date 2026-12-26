@@ -5,10 +5,10 @@
             @if (position >= 0) {
                 <small>{{ position + 1 }} of {{ register.order.length }} {{ register.fromComparison ? 'selected' : 'on page' }}</small>
                 @if (position > 0) {
-                    <a [routerLink]="['/device', register.order[position - 1]]">‹ Previous</a>
+                    <a aria-keyshortcuts="ArrowLeft" title="Left arrow key" [routerLink]="['/device', register.order[position - 1]]">‹ Previous</a>
                 }
                 @if (position + 1 < register.order.length) {
-                    <a [routerLink]="['/device', register.order[position + 1]]">Next drive ›</a>
+                    <a aria-keyshortcuts="ArrowRight" title="Right arrow key" [routerLink]="['/device', register.order[position + 1]]">Next drive ›</a>
                 }
             }
         </nav>

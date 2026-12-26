@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -153,5 +154,61 @@ describe('Drive register comparison', () => {
         fixture.detectChanges();
         expect(component.query().notReporting).toBeFalse();
         expect(button()).toBeUndefined();
+    });
+
+    it('manages more drives than a comparison holds, across pages, and keeps the failed ones selected', () => {
+        const ids = ['a', 'b', 'c', 'd', 'e'];
+        const page = (names: string[]) => ({
+            summary: Object.fromEntries(names.map((id) => [id, drive(id)])),
+            pagination: { page: 1, total_pages: 2, register: { order: names, hosts: [], failed: 6, passed: 0, unknown: 0 } },
+        });
+        const fetch = spyOn(TestBed.inject(DashboardService), 'getSummaryPage').and.callFake((request) => of(page(request.page === 2 ? ['f'] : ids) as never));
+        const open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => of(['a', 'f']) } as never);
+        const fixture = TestBed.createComponent(DriveRegisterComponent);
+        const component = fixture.componentInstance;
+        fixture.detectChanges();
+        component.select(drive('a'));
+
+        component.toggleManaging();
+        fixture.detectChanges();
+        expect(component.comparing()).toBeFalse();
+        const button = (text: string) => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find((item) => item.textContent.trim() === text);
+        expect(button('Archive…').disabled).toBeTrue();
+        button('Select page').click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('.drive input:checked')).toHaveSize(5);
+        component.filter({ page: 2 });
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('.drive input').click();
+        fixture.detectChanges();
+        expect(component.managed()).toHaveSize(6);
+
+        const before = fetch.calls.count();
+        button('Delete…').click();
+        fixture.detectChanges();
+        const data = open.calls.mostRecent().args[1].data as { action: string; drives: { id: string }[] };
+        expect(data.action).toBe('delete');
+        expect(open.calls.mostRecent().args[1].closeOnNavigation).toBeFalse();
+        expect(data.drives.map(({ id }) => id)).toEqual([...ids, 'f']);
+        expect(Array.from(component.managedIds())).toEqual(['b', 'c', 'd', 'e']);
+        expect(component.ids()).toEqual([]);
+        expect(fetch.calls.count()).toBe(before + 1);
+
+        component.filter({ archived: true });
+        fixture.detectChanges();
+        expect(component.managed()).toEqual([]);
+        expect(button('Unarchive…')).toBeDefined();
+    });
+
+    it('changes nothing when the manage dialog is cancelled', () => {
+        spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => of(undefined) } as never);
+        const component = TestBed.createComponent(DriveRegisterComponent).componentInstance;
+        const reload = spyOn(component, 'reload');
+        component.manage(drive('a'));
+        component.runManaged('archive');
+        expect(component.managed()).toHaveSize(1);
+        expect(reload).not.toHaveBeenCalled();
+        component.manage(drive('a'));
+        expect(component.managed()).toEqual([]);
     });
 });

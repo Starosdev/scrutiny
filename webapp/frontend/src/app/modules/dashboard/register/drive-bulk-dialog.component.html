@@ -1,0 +1,42 @@
+@let count = data.drives.length;
+<h2 mat-dialog-title>{{ state() === 'failed' ? 'Not every drive changed' : verb + ' ' + count + (count === 1 ? ' drive?' : ' drives?') }}</h2>
+<mat-dialog-content>
+    @if (state() === 'failed') {
+        <p role="alert">{{ failed().length }} of {{ count }} could not be changed and will stay selected. Check your connection and permissions, then try again.</p>
+    } @else if (data.action === 'delete') {
+        <p>This deletes the drives and all their history from Scrutiny. It cannot be undone. Data on the drives themselves is not touched.</p>
+        <p>A drive that still reports comes back as a new drive, without its history.</p>
+    } @else if (data.action === 'archive') {
+        <p>Archived drives leave the active list. Their history is kept, and you can unarchive them at any time.</p>
+    } @else {
+        <p>These drives return to the active list.</p>
+    }
+    <ul class="list-disc pl-5 max-h-60 overflow-y-auto" tabindex="0" [attr.aria-label]="state() === 'failed' ? 'Drives not changed' : 'Selected drives'">
+        @for (drive of state() === 'failed' ? failed() : data.drives; track drive.id) {
+            <li>{{ drive.title }}</li>
+        }
+    </ul>
+    @if (data.action === 'delete' && state() === 'confirm') {
+        <p class="mt-4">Type <strong>DELETE</strong> to continue.</p>
+        <mat-form-field appearance="outline" class="w-full">
+            <mat-label>Confirmation</mat-label>
+            <input matInput [ngModel]="confirmation()" (ngModelChange)="confirmation.set($event)" autocomplete="off" />
+        </mat-form-field>
+    }
+    <p role="status">{{ state() === 'running' ? finished() + ' of ' + count + ' done…' : '' }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    @if (state() === 'failed') {
+        <button mat-flat-button color="primary" (click)="close()">Close</button>
+    } @else {
+        <button mat-button mat-dialog-close [disabled]="state() === 'running'">Cancel</button>
+        <button
+            mat-flat-button
+            [color]="data.action === 'delete' ? 'warn' : 'primary'"
+            [disabled]="state() === 'running' || (data.action === 'delete' && confirmation() !== 'DELETE')"
+            (click)="run()"
+        >
+            {{ verb }}
+        </button>
+    }
+</mat-dialog-actions>

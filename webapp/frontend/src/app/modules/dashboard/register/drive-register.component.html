@@ -107,7 +107,8 @@
                 <button [attr.aria-pressed]="view() === 'cards'" (click)="state.view.set('cards')">Cards</button>
                 <button [attr.aria-pressed]="view() === 'temperature'" (click)="state.view.set('temperature')">Temperature</button>
                 @if (view() === 'list') {
-                    <button class="rg-button" [attr.aria-pressed]="comparing()" (click)="comparing.set(!comparing())">Compare</button>
+                    <button class="rg-button" [attr.aria-pressed]="comparing()" (click)="toggleComparing()">Compare</button>
+                    <button class="rg-button" [attr.aria-pressed]="managing()" (click)="toggleManaging()">Manage</button>
                 }
             </div>
         </div>
@@ -206,6 +207,16 @@
                 <button class="rg-button" (click)="selected.set([])">Clear selection</button>
             </div>
         }
+        @if (managing()) {
+            <div class="rg-controls rg-notice" role="group" aria-label="Manage drives">
+                <span role="status">{{ managed().length }} selected</span>
+                <button class="rg-button" [disabled]="!rows().length" (click)="managePage()">{{ pageManaged() ? 'Deselect page' : 'Select page' }}</button>
+                <button class="rg-button" [disabled]="!managed().length" (click)="runManaged(q.archived ? 'unarchive' : 'archive')">
+                    {{ q.archived ? 'Unarchive…' : 'Archive…' }}
+                </button>
+                <button class="rg-button rg-failed" [disabled]="!managed().length" (click)="runManaged('delete')">Delete…</button>
+            </div>
+        }
         <div class="inventory" [class.grouped]="!overview && totals?.hosts.length > 1">
             @if (!overview && totals?.hosts.length > 1) {
                 <aside aria-label="Host filters">
@@ -237,7 +248,7 @@
             }
             <div class="list">
                 @if (visible().length) {
-                    <div class="columns headings" [class.selecting]="comparing()" aria-hidden="true">
+                    <div class="columns headings" [class.selecting]="comparing() || managing()" aria-hidden="true">
                         <span>Drive</span><span>Health</span><span>Latest evidence</span><span>Temp.</span><span>Capacity</span><span>Reported</span>
                     </div>
                 }
@@ -253,6 +264,14 @@
                                     [checked]="ids().includes(d.device_id)"
                                     [disabled]="selected().length >= 4 && !ids().includes(d.device_id)"
                                     (change)="select(row.item)"
+                            /></label>
+                        } @else if (managing()) {
+                            <label
+                                ><input
+                                    type="checkbox"
+                                    [attr.aria-label]="'Select ' + title(row.item) + ' ' + d.host_id"
+                                    [checked]="managedIds().has(d.device_id)"
+                                    (change)="manage(row.item)"
                             /></label>
                         }
                         <a [id]="'drive-' + row.id" class="columns" [routerLink]="['/device', row.id]" (click)="remember(row.id)">
