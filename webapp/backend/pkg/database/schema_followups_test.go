@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -123,47 +124,41 @@ func postgresSchemaDetail(t *testing.T, db *gorm.DB) []string {
 }
 
 // TestPostgres_SchemaDoesNotDependOnCreationVersion checks that a PostgreSQL database created by
-// 1.76.x and upgraded ends with the same schema as one 2.0 creates. The 1.76.x database is built
-// the way v1.76.5 built it, independently of createBaselineSchema: AutoMigrate of schemaModels
-// plus baselineIndexes, with the only model differences since v1.76.5 undone (the
-// api_tokens.scope default, devices.auto_archived, devices.replacement_risk_score and the two
-// acknowledged_errors columns; git diff v1.76.5 -- pkg/models) and every migration but the four that
-// change them recorded as applied.
+// 1.76.x and upgraded ends with the same schema as one 2.0 creates.
+//
+// testdata/scrutiny-v1.76.5-postgres.sql is a real database, not a reconstruction: v1.76.5's own
+// Migrate ran on an empty PostgreSQL 16 database, then plain SQL added two devices (one archived)
+// and an API token without a scope, and set dashboard_page_size to 50. It is the output of
+// pg_dump --no-owner --no-privileges --inserts without comments, SET lines, psql commands and the
+// "public." prefix, so that it loads into the test's own schema.
 func TestPostgres_SchemaDoesNotDependOnCreationVersion(t *testing.T) {
 	ctx := context.Background()
 	created20 := newPostgresTestRepository(t, newPostgresTestConfig(t))
 	require.NoError(t, created20.Migrate(ctx))
 
+	dump, err := os.ReadFile(filepath.Join("testdata", "scrutiny-v1.76.5-postgres.sql"))
+	require.NoError(t, err)
 	created176 := newPostgresTestRepository(t, newPostgresTestConfig(t))
-	require.NoError(t, created176.gormClient.AutoMigrate(schemaModels()...))
-	for _, stmt := range baselineIndexes {
-		require.NoError(t, created176.gormClient.Exec(stmt).Error)
-	}
-	require.NoError(t, created176.gormClient.Exec(`CREATE TABLE migrations (id varchar(255) PRIMARY KEY)`).Error)
-	for _, m := range created176.schemaMigrations(ctx) {
-		require.NoError(t, created176.gormClient.Exec(`INSERT INTO migrations (id) VALUES (?)`, m.ID).Error)
-	}
-	for _, stmt := range []string{
-		`ALTER TABLE api_tokens ALTER COLUMN scope SET DEFAULT 'full'`,
-		`ALTER TABLE devices DROP COLUMN auto_archived`,
-		`ALTER TABLE devices DROP COLUMN replacement_risk_score`,
-		`ALTER TABLE zfs_pools DROP COLUMN acknowledged_errors`,
-		`ALTER TABLE btrfs_filesystems DROP COLUMN acknowledged_errors`,
-		`DELETE FROM migrations WHERE id IN ('m20261013000000', 'm20261013000001', 'm20261223000000', 'm20261225000000')`,
-		`INSERT INTO api_tokens (name, token_hash, created_at, updated_at) VALUES ('legacy', 'legacy-hash', now(), now())`,
-		`INSERT INTO devices (device_id, wwn, archived, created_at, updated_at) VALUES ('d1', 'w1', true, now(), now())`,
-	} {
-		require.NoError(t, created176.gormClient.Exec(stmt).Error)
-	}
-	require.NoError(t, created176.Migrate(ctx))
+	require.NoError(t, created176.gormClient.Exec(string(dump)).Error)
+	require.NotEqual(t, postgresSchemaDetail(t, created20.gormClient), postgresSchemaDetail(t, created176.gormClient),
+		"the fixture must need upgrading")
 
+	require.NoError(t, created176.Migrate(ctx))
+	requireEveryMigrationApplied(t, created176.gormClient)
 	require.Equal(t, postgresSchemaDetail(t, created20.gormClient), postgresSchemaDetail(t, created176.gormClient))
 
 	var token models.ApiToken
 	require.NoError(t, created176.gormClient.Where("token_hash = ?", "legacy-hash").First(&token).Error)
 	require.Equal(t, "full", token.Scope, "existing rows are left as they are")
-	var device models.Device
-	require.NoError(t, created176.gormClient.Where(queryDeviceID, "d1").First(&device).Error)
-	require.True(t, device.Archived)
-	require.False(t, device.AutoArchived)
+
+	var devices []models.Device
+	require.NoError(t, created176.gormClient.Order("device_id").Find(&devices).Error)
+	require.Len(t, devices, 2)
+	require.False(t, devices[0].Archived)
+	require.True(t, devices[1].Archived)
+	require.False(t, devices[1].AutoArchived, "existing archives are manual")
+
+	var pageSize models.SettingEntry
+	require.NoError(t, created176.gormClient.Where("setting_key_name = ?", "dashboard_page_size").First(&pageSize).Error)
+	require.Equal(t, 50, pageSize.SettingValueNumeric, "user settings survive the upgrade")
 }
