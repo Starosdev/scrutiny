@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/collector/pkg/config"
-	"github.com/analogj/scrutiny/collector/pkg/errors"
 	"github.com/analogj/scrutiny/collector/pkg/mdadm"
 	"github.com/analogj/scrutiny/pkg/startup"
 	"github.com/analogj/scrutiny/pkg/utils"
@@ -41,7 +40,7 @@ func main() {
 	bootstrapLogger := startup.NewBootstrapLogger("mdadm", cfg)
 	startup.ConfigureMaxProcs(bootstrapLogger)
 
-	if err := readOptionalCollectorConfig(cfg, resolveCollectorConfigPath("mdadm"), bootstrapLogger); err != nil {
+	if err := config.ReadDefaultFile(cfg, config.DefaultFilePaths("mdadm"), bootstrapLogger); err != nil {
 		os.Exit(1)
 	}
 
@@ -148,33 +147,6 @@ func runCollectorAction(cfg config.Interface, bootstrapLogger *logrus.Entry) cli
 
 		return mdadmCollector.Run()
 	}
-}
-
-func resolveCollectorConfigPath(collectorName string) string {
-	configFilePath := fmt.Sprintf("/opt/scrutiny/config/collector-%s.yaml", collectorName)
-	configFilePathAlternative := fmt.Sprintf("/opt/scrutiny/config/collector-%s.yml", collectorName)
-	configFilePathFallback := "/opt/scrutiny/config/collector.yaml"
-	configFilePathFallbackAlt := "/opt/scrutiny/config/collector.yml"
-	if !utils.FileExists(configFilePath) && utils.FileExists(configFilePathAlternative) {
-		return configFilePathAlternative
-	}
-	if !utils.FileExists(configFilePath) && !utils.FileExists(configFilePathAlternative) {
-		if utils.FileExists(configFilePathFallback) {
-			return configFilePathFallback
-		}
-		if utils.FileExists(configFilePathFallbackAlt) {
-			return configFilePathFallbackAlt
-		}
-	}
-	return configFilePath
-}
-
-func readOptionalCollectorConfig(cfg config.Interface, configFilePath string, bootstrapLogger *logrus.Entry) error {
-	err := cfg.ReadConfig(configFilePath, bootstrapLogger)
-	if _, ok := err.(errors.ConfigFileMissingError); ok {
-		return nil
-	}
-	return err
 }
 
 func applyCollectorOverrides(c *cli.Context, cfg config.Interface) {

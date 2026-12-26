@@ -16,6 +16,8 @@ COLLECTOR_BTRFS_BINARY_NAME = scrutiny-collector-btrfs
 COLLECTOR_OMNIBUS_BINARY_NAME = scrutiny-collector-omnibus
 WEB_BINARY_NAME = scrutiny-web
 LD_FLAGS =
+# Leave out commit state and local paths, so the same source and Go version give the same binary.
+GO_BUILD_FLAGS = -buildvcs=false -trimpath
 
 STATIC_TAGS =
 # enable multiarch docker image builds
@@ -120,7 +122,7 @@ catalog-fix:
 
 .PHONY: binary-collector
 binary-collector: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-metrics/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-metrics/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_BINARY_NAME)
 	file $(COLLECTOR_BINARY_NAME) || true
@@ -130,7 +132,7 @@ endif
 
 .PHONY: binary-collector-zfs
 binary-collector-zfs: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_ZFS_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-zfs/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_ZFS_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-zfs/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_ZFS_BINARY_NAME)
 	file $(COLLECTOR_ZFS_BINARY_NAME) || true
@@ -140,7 +142,7 @@ endif
 
 .PHONY: binary-collector-performance
 binary-collector-performance: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_PERF_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-performance/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_PERF_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-performance/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_PERF_BINARY_NAME)
 	file $(COLLECTOR_PERF_BINARY_NAME) || true
@@ -150,7 +152,7 @@ endif
 
 .PHONY: binary-collector-mdadm
 binary-collector-mdadm: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_MDADM_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-mdadm/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_MDADM_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-mdadm/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_MDADM_BINARY_NAME)
 	file $(COLLECTOR_MDADM_BINARY_NAME) || true
@@ -160,7 +162,7 @@ endif
 
 .PHONY: binary-collector-filesystem
 binary-collector-filesystem: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_FILESYSTEM_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-filesystem/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_FILESYSTEM_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-filesystem/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_FILESYSTEM_BINARY_NAME)
 	file $(COLLECTOR_FILESYSTEM_BINARY_NAME) || true
@@ -170,7 +172,7 @@ endif
 
 .PHONY: binary-collector-btrfs
 binary-collector-btrfs: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_BTRFS_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-btrfs/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_BTRFS_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-btrfs/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_BTRFS_BINARY_NAME)
 	file $(COLLECTOR_BTRFS_BINARY_NAME) || true
@@ -180,7 +182,7 @@ endif
 
 .PHONY: binary-collector-omnibus
 binary-collector-omnibus: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_OMNIBUS_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-omnibus/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(COLLECTOR_OMNIBUS_BINARY_NAME) $(STATIC_TAGS) ./collector/cmd/collector-omnibus/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(COLLECTOR_OMNIBUS_BINARY_NAME)
 	file $(COLLECTOR_OMNIBUS_BINARY_NAME) || true
@@ -196,7 +198,7 @@ package-collector-omnibus:
 
 .PHONY: binary-web
 binary-web: binary-dep
-	go build -buildvcs=false -ldflags "$(LD_FLAGS)" -o $(WEB_BINARY_NAME) $(STATIC_TAGS) ./webapp/backend/cmd/scrutiny/
+	go build $(GO_BUILD_FLAGS) -ldflags "$(LD_FLAGS)" -o $(WEB_BINARY_NAME) $(STATIC_TAGS) ./webapp/backend/cmd/scrutiny/
 ifneq ($(OS),Windows_NT)
 	chmod +x $(WEB_BINARY_NAME)
 	file $(WEB_BINARY_NAME) || true
@@ -214,7 +216,6 @@ binary-frontend: export NPM_CONFIG_LOGLEVEL = warn
 binary-frontend: export NG_CLI_ANALYTICS = false
 binary-frontend:
 	cd webapp/frontend
-	npm install -g @angular/cli@^22
 	npm ci
 	npm run build:prod
 

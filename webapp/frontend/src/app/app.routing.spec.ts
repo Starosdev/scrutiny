@@ -12,4 +12,10 @@ describe('appRoutes', () => {
 
         expect(protectedRoute?.children?.some((child) => child.path === 'hosts')).toBeTrue();
     });
+
+    it('should expose the API tokens page behind sign-in', () => {
+        const protectedRoute = appRoutes.find((route) => route.children?.some((child) => child.path === 'dashboard'));
+
+        expect(protectedRoute?.children?.some((child) => child.path === 'api-tokens')).toBeTrue();
+    });
 });

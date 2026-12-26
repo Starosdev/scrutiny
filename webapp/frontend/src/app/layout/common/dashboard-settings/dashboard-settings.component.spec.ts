@@ -159,6 +159,30 @@ describe('DashboardSettingsComponent', () => {
         }
     });
 
+    it('saves whole auto-archive days from 0 to 3650', () => {
+        for (const invalid of [null, -1, 3651, 1.5]) {
+            component.autoArchiveStaleDays = invalid;
+            expect(component.notificationSettingsInvalid).toBeTrue();
+        }
+        component.autoArchiveStaleDays = 30;
+        expect(component.notificationSettingsInvalid).toBeFalse();
+        component.saveSettings();
+        expect(configService.config.metrics.auto_archive_stale_days).toBe(30);
+    });
+
+    it('shows a configured auto-archive time read-only and keeps the saved one', async () => {
+        configService.config$.next({ ...appConfig, metrics: { ...appConfig.metrics, auto_archive_stale_days: 5 }, auto_archive_stale_days_config: 30 });
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const field = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('mat-form-field')).find((el) => el.textContent.includes('Archive Silent Drives After'));
+        expect(field.querySelector('input').value).toBe('30');
+        expect(field.querySelector('input').disabled).toBeTrue();
+        expect(field.querySelector('.mat-mdc-form-field-subscript-wrapper').textContent).toContain('Set by the Scrutiny configuration');
+        component.saveSettings();
+        expect(configService.config.metrics.auto_archive_stale_days).toBe(5);
+    });
+
     it('saves Celsius and a zero duration', () => {
         component.notifyOnTemperature = true;
         component.setTemperatureUnit('fahrenheit');
@@ -326,10 +350,14 @@ describe('DashboardSettingsComponent notification channel fields', () => {
 describe('DashboardSettingsComponent notification URL errors', () => {
     let component: DashboardSettingsComponent;
     let fixture: ComponentFixture<DashboardSettingsComponent>;
-    let notifyService: { addNotifyUrl: jasmine.Spy; testNotifyUrl: jasmine.Spy };
+    let notifyService: { addNotifyUrl: jasmine.Spy; testNotifyUrl: jasmine.Spy; setHeartbeatEnabled: jasmine.Spy };
 
     beforeEach(async () => {
-        notifyService = { addNotifyUrl: jasmine.createSpy('addNotifyUrl'), testNotifyUrl: jasmine.createSpy('testNotifyUrl') };
+        notifyService = {
+            addNotifyUrl: jasmine.createSpy('addNotifyUrl'),
+            testNotifyUrl: jasmine.createSpy('testNotifyUrl'),
+            setHeartbeatEnabled: jasmine.createSpy('setHeartbeatEnabled'),
+        };
         TestBed.configureTestingModule({
             imports: [DashboardSettingsComponent, MatIconTestingModule],
             providers: [
@@ -378,7 +406,10 @@ describe('DashboardSettingsComponent notification URL errors', () => {
         component.addNotifyUrl();
         fixture.detectChanges();
         expect(component.showAddUrlForm).toBeTrue();
-        const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+        // In the form next to Save, not above the channel list.
+        const save = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('button')).find((el) => el.textContent.trim() === 'Save' && !el.closest('mat-dialog-actions'));
+        const alert = save.parentElement.previousElementSibling;
+        expect(alert.getAttribute('role')).toBe('alert');
         expect(alert.textContent).toContain('script:// URLs can only be set in the config file.');
     });
 
@@ -387,6 +418,23 @@ describe('DashboardSettingsComponent notification URL errors', () => {
         component.testNotifyUrl({ id: 3, url: 'x', source: 'ui' } as any);
         expect(component.notifyUrlError).toBe('Unsafe URL');
         expect(component.testingUrlId).toBeNull();
+    });
+
+    it('shows an error and moves the heartbeat switch back when saving it fails', async () => {
+        notifyService.setHeartbeatEnabled.and.returnValue(throwError(() => ({ status: 0 })));
+        component.notifyUrls = [{ id: 7, source: 'ui', url: 'discord://masked', heartbeatEnabled: true }];
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const heartbeat = () => fixture.nativeElement.querySelector('tr.mat-mdc-row button[role="switch"]') as HTMLButtonElement;
+        expect(heartbeat().getAttribute('aria-checked')).toBe('true');
+        heartbeat().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(notifyService.setHeartbeatEnabled).toHaveBeenCalledOnceWith(7, false);
+        expect(heartbeat().getAttribute('aria-checked')).toBe('true');
+        const alerts = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="alert"]')).map((el) => el.textContent.trim());
+        expect(alerts).toContain('Could not change the heartbeat setting. Try again.');
     });
 
     it('falls back to the errors array, then a generic message', () => {

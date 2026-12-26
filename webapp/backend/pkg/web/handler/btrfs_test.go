@@ -48,7 +48,9 @@ func setupBtrfsRouter(t *testing.T, configure func(*mock_database.MockDeviceRepo
 func TestRegisterBtrfsFilesystems(t *testing.T) {
 	filesystem := models.BtrfsFilesystem{UUID: "11111111-2222-3333-4444-555555555555"}
 	router := setupBtrfsRouter(t, func(repo *mock_database.MockDeviceRepo) {
+		repo.EXPECT().GetBtrfsFilesystemDetails(gomock.Any(), filesystem.UUID).Return(models.BtrfsFilesystem{}, gorm.ErrRecordNotFound)
 		repo.EXPECT().RegisterBtrfsFilesystem(gomock.Any(), &filesystem).Return(nil)
+		repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil)
 	})
 	router.POST("/api/btrfs/filesystems/register", handler.RegisterBtrfsFilesystems)
 
@@ -252,4 +254,25 @@ func TestUploadBtrfsMetricsNotifiesWhenFilesystemBecomesDegraded(t *testing.T) {
 	require.Equal(t, http.StatusOK, postBtrfsMetrics(t, router, models.BtrfsFilesystem{UUID: uuid, Status: models.BtrfsFilesystemStatusDegraded, DeviceMissing: 1}))
 	require.Equal(t, []string{"details", "register"}, calls)
 	require.Equal(t, int32(1), deliveries.Load())
+}
+
+func TestAcknowledgeBtrfsFilesystem(t *testing.T) {
+	uuid := "11111111-2222-3333-4444-555555555555"
+	router := setupBtrfsRouter(t, func(repo *mock_database.MockDeviceRepo) {
+		repo.EXPECT().UpdateBtrfsFilesystemAcknowledged(gomock.Any(), uuid, true).Return(nil)
+		repo.EXPECT().UpdateBtrfsFilesystemAcknowledged(gomock.Any(), uuid, false).Return(errors.New("db down"))
+	})
+	router.POST("/filesystem/:uuid/acknowledge", handler.AcknowledgeBtrfsFilesystem)
+	router.POST("/filesystem/:uuid/unacknowledge", handler.UnacknowledgeBtrfsFilesystem)
+
+	for path, want := range map[string]int{
+		"/filesystem/" + uuid + "/acknowledge":   http.StatusOK,
+		"/filesystem/" + uuid + "/unacknowledge": http.StatusInternalServerError,
+		"/filesystem/not-a-uuid/acknowledge":     http.StatusBadRequest,
+	} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodPost, path, nil)
+		router.ServeHTTP(w, req)
+		require.Equal(t, want, w.Code, path)
+	}
 }

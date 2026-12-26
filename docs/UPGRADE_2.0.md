@@ -18,9 +18,10 @@ services and restore the matching data, configuration and previous images togeth
 
 Do not start 1.x on InfluxDB data that 2.0 has used, unless you first set these values:
 
-- `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY=1814400` and
-  `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY=7862400`. Without them, 1.x applies its shorter
-  defaults (15 days and 9 weeks) at the first start, and InfluxDB permanently deletes the
+- `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY=2419200`,
+  `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY=8467200` and
+  `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY=96768000`. Without them, 1.x applies its shorter
+  defaults (15 days, 9 weeks and 25 months) at the first start, and InfluxDB permanently deletes the
   older readings. If you set your own retention values, keep those instead.
 - `SCRUTINY_WEB_INFLUXDB_TOKEN`, if 2.0 generated the InfluxDB token. Use the value in
   `/opt/scrutiny/config/.influxdb-token`. 1.x does not read that file.
@@ -58,6 +59,8 @@ Three schema changes run on upgrade from 1.82.0:
 - `devices.auto_archived` is new. It is `true` when the missed-ping monitor archived the device
   (`web.devices.auto_archive_stale_days`) and `false` when a person did. Devices archived before
   2.0 count as archived by a person.
+  After 2.0.0, a device the monitor archived is unarchived when it reports again. A device
+  a person archived stays archived.
 - `devices.replacement_risk_score` is new. It holds the score from the drive's last report, so
   the list shows no risk level until the drive reports again.
 
@@ -145,7 +148,7 @@ Both InfluxDB images keep `INFLUXD_USE_HASHED_TOKENS=false`. Hashed tokens are n
 
 ## Retention defaults raised
 
-The default `web.influxdb.retention.daily` is now 21 days (was 15) and `web.influxdb.retention.weekly` is 13 weeks (was 9). Before this change a single missed weekly downsample run (container stopped on Sunday 01:00) lost a week of history, because the source bucket deleted the oldest points about a day after the task window ended. Now a missed run has 7 days to catch up. Scrutiny applies the new periods to the existing buckets at start; nothing needs to be done. If you set these values yourself, they are kept; see [DOWNSAMPLING.md](DOWNSAMPLING.md) for the margins to preserve. The cost is about six more days of raw points per device.
+Version 2.0.0 raised the default `web.influxdb.retention.daily` to 21 days (was 15) and `web.influxdb.retention.weekly` to 13 weeks (was 9). The release after it raises them to 28 days and 14 weeks, and `web.influxdb.retention.monthly` to 37 months (was 25). With these periods, the next downsample run also picks up the data of one missed run, for example when the container was stopped on Sunday at 01:00. In 2.0.0 and earlier, a missed run lost that part of the history. Scrutiny applies the new periods to the existing buckets at start; nothing needs to be done. If you set these values yourself, they are kept; see [DOWNSAMPLING.md](DOWNSAMPLING.md) for the minimum values. The cost is about two more weeks of raw points per device than in 1.x.
 
 ## Config schema cleanup
 
@@ -175,7 +178,7 @@ Compare your settings with [example.scrutiny.yaml](../example.scrutiny.yaml) and
 
 The collector images and the omnibus image still run as root. Collectors need raw device access for `smartctl`, `zpool`, `mdadm`, `btrfs`, and `fio`, and the omnibus image runs InfluxDB, the web server, cron, and the collectors under one s6 supervisor. See [DEPLOYMENTS.md](DEPLOYMENTS.md#container-users-and-privileges).
 
-The `collector` image also gained a `HEALTHCHECK` (cron running, optional age limit); see [DEPLOYMENTS.md](DEPLOYMENTS.md#collector-image-health).
+The `collector` image also gained a `HEALTHCHECK` (cron running, optional age limit). After 2.0.0, the ZFS, Btrfs, MDADM and performance collector images have it too; see [DEPLOYMENTS.md](DEPLOYMENTS.md#collector-image-health).
 
 ## API contract and scoped tokens
 
@@ -198,5 +201,6 @@ Added, with no breaking change:
   (`when_failed: now`) from a past threshold crossing (`past`). For NVMe drives, inspect
   the reason for each critical warning. A healthy drive needs no test failure.
 - Automatic archiving of silent devices is off by default. Review
-  `web.devices.auto_archive_stale_days` before you enable it.
+  `web.devices.auto_archive_stale_days` before you enable it. Releases after 2.0.0 also have it under
+  **Settings > Health and alerts**.
 - Test your active notification channels and confirm receipt.

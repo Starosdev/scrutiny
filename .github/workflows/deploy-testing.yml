@@ -72,4 +72,5 @@ jobs:
             ${{ env.REGISTRY }}/${{ steps.image_name.outputs.value }}:develop-omnibus
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=testing-omnibus
-          cache-to: type=gha,mode=max,scope=testing-omnibus
+          # min: see docker-build.yaml
+          cache-to: type=gha,mode=min,scope=testing-omnibus

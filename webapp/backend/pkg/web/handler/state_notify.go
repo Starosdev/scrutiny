@@ -22,6 +22,11 @@ type stateNotification struct {
 	// silenced is true when the stored row is muted or archived. Those flags
 	// are written by their own routes and never carried by the upload payload.
 	silenced bool
+	// registration is true for a collector's register request. The collector
+	// uploads the same state as metrics right after it, so by then the state
+	// before the run is gone. New problems are therefore found here, and
+	// repeats are left to the metrics upload so that a run notifies once.
+	registration bool
 }
 
 // notifyStateChange sends at most one notification for an upload, through the
@@ -41,6 +46,9 @@ func notifyStateChange(c *gin.Context, deviceRepo database.DeviceRepo, logger *l
 	if settings != nil {
 		repeat = settings.Metrics.RepeatNotifications
 		usageThreshold = settings.Metrics.FilesystemUsageThresholdPercent
+	}
+	if n.registration && repeat {
+		return
 	}
 	failureTypes := n.failureTypes(repeat, usageThreshold)
 	if len(failureTypes) == 0 {

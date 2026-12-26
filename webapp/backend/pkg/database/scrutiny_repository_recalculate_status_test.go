@@ -98,3 +98,15 @@ func TestPersistRecalculatedDeviceStatus(t *testing.T) {
 	require.NoError(t, repo.persistRecalculatedDeviceStatus(ctx, "d1", &models.Device{DeviceStatus: pkg.DeviceStatusFailedScrutiny}, pkg.DeviceStatusPassed))
 	require.Equal(t, pkg.DeviceStatusPassed, stored())
 }
+
+func TestRecalculateStatusFromSmart_StoredOverallFailureSurvivesIgnoredAttribute(t *testing.T) {
+	device := &models.Device{DeviceProtocol: pkg.DeviceProtocolNvme, DeviceStatus: pkg.DeviceStatusFailedSmart}
+	smart := recalcSmart(map[string]measurements.SmartAttribute{
+		"critical_warning": &measurements.SmartNvmeAttribute{AttributeId: "critical_warning", Value: 1, Status: pkg.AttributeStatusFailedSmart},
+	})
+	smart.OverallHealthFailed = true
+	ov := []overrides.AttributeOverride{{Protocol: pkg.DeviceProtocolNvme, AttributeId: "critical_warning", Action: overrides.AttributeOverrideActionIgnore}}
+
+	status, _ := recalculateStatusFromSmart(nil, device, smart, ov)
+	require.Equal(t, pkg.DeviceStatusFailedSmart, status)
+}

@@ -86,7 +86,9 @@ Besides the master token (`web.auth.token`), an admin can create named tokens fo
 
 `admin` includes every other scope. `read` and `collector` do not include each other: a collector token cannot read settings and a read token cannot upload metrics. The master token and session JWTs are admin. A token used on a route above its scope gets HTTP 403.
 
-Tokens can be created only while `web.auth.enabled` is `true`; otherwise the request gets HTTP 409. Manage tokens with an admin credential:
+Tokens can be created only while `web.auth.enabled` is `true`; otherwise the request gets HTTP 409.
+
+To create, list and revoke tokens in the web UI, open **Settings** and select **API tokens** (in the Classic interface on a desktop, **API tokens** in the top bar). To do the same through the API, use an admin credential:
 
 ```bash
 # Create (the plaintext token is in this response only)

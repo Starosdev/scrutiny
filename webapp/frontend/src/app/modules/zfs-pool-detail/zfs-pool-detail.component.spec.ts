@@ -13,6 +13,7 @@ describe('ZFSPoolDetailComponent', () => {
     let fixture: ComponentFixture<ZFSPoolDetailComponent>;
     let config: BehaviorSubject<AppConfig>;
     let poolData: BehaviorSubject<ZFSPoolDetailsResponseWrapper>;
+    let setAcknowledged: jasmine.Spy;
 
     const pool = {
         guid: '1',
@@ -45,6 +46,7 @@ describe('ZFSPoolDetailComponent', () => {
     beforeEach(async () => {
         config = new BehaviorSubject<AppConfig>({ zfs_pool_modifications_allowed: false });
         poolData = new BehaviorSubject<ZFSPoolDetailsResponseWrapper>({ success: true, data: { pool, metrics_history: [] } });
+        setAcknowledged = jasmine.createSpy('setAcknowledged').and.returnValue(of({ success: true }));
         const iconRegistry = jasmine.createSpyObj<MatIconRegistry>('MatIconRegistry', ['getNamedSvgIcon']);
         iconRegistry.getNamedSvgIcon.and.returnValue(of(document.createElementNS('http://www.w3.org/2000/svg', 'svg')));
 
@@ -58,6 +60,7 @@ describe('ZFSPoolDetailComponent', () => {
                     provide: ZFSPoolDetailService,
                     useValue: {
                         data$: poolData.asObservable(),
+                        setAcknowledged,
                         setMuted: jasmine.createSpy('setMuted').and.returnValue(of({ success: true })),
                     },
                 },
@@ -86,6 +89,35 @@ describe('ZFSPoolDetailComponent', () => {
         const text = fixture.nativeElement.textContent as string;
         expect(text).toContain('MISSING');
         expect(text).toContain('Missing from last inventory');
+    });
+
+    it('offers to acknowledge new errors and to undo an acknowledgment', () => {
+        const button = (id: string): HTMLButtonElement => fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+        const show = (changes: Partial<ZFSPoolModel>): void => {
+            poolData.next({ success: true, data: { pool: { ...pool, ...changes }, metrics_history: [] } });
+            fixture.detectChanges();
+        };
+        const acknowledged_errors = { at: '2026-12-01T00:00:00Z' };
+
+        show({ unacknowledged_errors: true });
+        expect(button('acknowledge-errors')).withContext('modifications disabled').toBeNull();
+
+        config.next({ zfs_pool_modifications_allowed: true });
+        fixture.detectChanges();
+        button('acknowledge-errors').click();
+        expect(setAcknowledged).toHaveBeenCalledWith('1', true);
+
+        show({ acknowledged_errors });
+        expect(button('acknowledge-errors')).toBeNull();
+        button('undo-acknowledgment').click();
+        expect(setAcknowledged).toHaveBeenCalledWith('1', false);
+
+        show({ acknowledged_errors, unacknowledged_errors: true });
+        expect(button('acknowledge-errors')).withContext('new errors after an acknowledgment').not.toBeNull();
+
+        show({});
+        expect(button('acknowledge-errors')).toBeNull();
+        expect(button('undo-acknowledgment')).toBeNull();
     });
 
     it('fills the card with the capacity history chart', () => {

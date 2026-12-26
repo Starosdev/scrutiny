@@ -779,6 +779,26 @@ func TestTemperatureSettingsPersistAcrossConfigReload(t *testing.T) {
 	}
 }
 
+func TestAutoArchiveSettingPersistsAcrossConfigReload(t *testing.T) {
+	repo := createMigrationTestRepository(t)
+	require.NoError(t, repo.migrateSQLite(context.Background(), false))
+	load := func() *models.Settings {
+		var err error
+		repo.appConfig, err = config.Create()
+		require.NoError(t, err)
+		settings, err := repo.LoadSettings(context.Background())
+		require.NoError(t, err)
+		return settings
+	}
+	settings := load()
+	require.Zero(t, settings.Metrics.AutoArchiveStaleDays, "off after an upgrade")
+
+	settings.Metrics.AutoArchiveStaleDays = 30
+	require.NoError(t, repo.SaveSettings(context.Background(), *settings))
+	require.NoError(t, migrateAutoArchiveSetting(repo.gormClient), "running it again keeps the saved value")
+	require.Equal(t, 30, load().Metrics.AutoArchiveStaleDays)
+}
+
 // Without the seeded row SaveSettings has nothing to update, so a threshold
 // set in the UI silently reverts to disabled on the next restart.
 func TestFilesystemUsageThresholdPersistsAcrossConfigReload(t *testing.T) {

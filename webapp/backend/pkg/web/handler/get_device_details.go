@@ -3,6 +3,7 @@ package handler
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
@@ -71,6 +72,14 @@ func GetDeviceDetails(c *gin.Context) {
 	}
 	if filesystemStatus != nil {
 		data["filesystem_status"] = filesystemStatus
+	}
+	// Advisory, so a failure here must not hide the SMART data. Omitted when unknown, as in the summary.
+	staleness, err := loadStaleness(c, deviceRepo)
+	if err != nil {
+		logger.Warnln("Could not check whether the device stopped reporting", err)
+	}
+	if stale := staleness.Check(&device, time.Now()); stale != nil {
+		data["stale"] = *stale
 	}
 
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": data, "metadata": deviceMetadata})

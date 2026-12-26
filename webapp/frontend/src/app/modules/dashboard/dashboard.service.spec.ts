@@ -35,11 +35,11 @@ describe('DashboardService', () => {
         httpClientSpy.get.and.returnValue(of({ success: true, data: page }));
         let published = false;
         const sub = service.pageData$.subscribe((value) => (published ||= !!value));
-        service.getSummaryPage({ page: 2, pageSize: 25, register: { search: 'disk', health: 'failed', host: 'Group 1' } }).subscribe((value) => {
+        service.getSummaryPage({ page: 2, pageSize: 25, register: { search: 'disk', health: 'failed', host: 'Group 1', notReporting: true } }).subscribe((value) => {
             expect(value.pagination.register.order).toEqual([]);
         });
         expect(httpClientSpy.get).toHaveBeenCalledOnceWith(jasmine.stringMatching(/summary$/), {
-            params: { page: '2', archived: 'false', page_size: '25', view: 'register', health: 'failed', exact_host: 'Group 1', search: 'disk' },
+            params: { page: '2', archived: 'false', page_size: '25', view: 'register', health: 'failed', exact_host: 'Group 1', search: 'disk', not_reporting: 'true' },
         });
         expect(published).toBeFalse();
         sub.unsubscribe();

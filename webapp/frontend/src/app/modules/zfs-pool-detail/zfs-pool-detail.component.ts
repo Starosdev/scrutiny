@@ -252,6 +252,10 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
         });
     }
 
+    setAcknowledged(acknowledged: boolean): void {
+        this._zfsPoolDetailService.setAcknowledged(this.pool.guid, acknowledged).subscribe();
+    }
+
     goBack(): void {
         this.router.navigate(['/zfs-pools']);
     }

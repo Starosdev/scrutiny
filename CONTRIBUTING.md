@@ -155,8 +155,8 @@ This avoids startup races where layout or theme code reads `config.layout` befor
 ## Frontend temperature chart tooltip rule
 
 - **Problem:** ApexCharts hides shared-tooltip rows whose aligned value is `null`, even when `tooltip.hideEmptySeries` is `false`. The fixed data panel then changes height while the pointer moves between timestamps.
-- **Approach:** Keep timestamp-aligned series padded with `null`, then render one custom tooltip row per visible series and show `--` for a missing reading.
-- **Dead ends:** Do not carry values forward, widen timestamp matching, or rely on `hideEmptySeries`. Those options either change recorded data or still hide `null` rows.
+- **Approach:** Keep timestamp-aligned series padded with `null`, then render one custom tooltip row per visible series. For a slot without a reading, show the last reading and the time it was taken, or `--` when there is none yet. The line holds the last reading only within 1.5 of that series' own sampling intervals, so an outage stays a gap.
+- **Dead ends:** Do not interpolate between readings, carry a value forward without its time, widen timestamp matching, or rely on `hideEmptySeries`. Those options either change recorded data or still hide `null` rows.
 - **Rule:** Any shared tooltip over null-padded aligned series must keep its visible-series row set stable across adjacent timestamps.
 
 # Modifying both Scrutiny Backend and Frontend Applications

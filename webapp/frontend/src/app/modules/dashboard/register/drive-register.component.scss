@@ -47,6 +47,8 @@ thead { background:var(--rg-tint); }
     .drive a { display:flex; flex-wrap:wrap; gap:7px 10px; padding:14px 0; }
     .name { flex:1; font-size:17px; }
     .evidence { width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .evidence small { flex-shrink:0; }
+    .evidence strong { white-space:nowrap; }
     .columns code,.date { font-size:12px; color:var(--rg-muted); }
     .date { margin-left:auto; }
     th,td { font-size:13px; padding:10px 5px; min-width:100px; }

@@ -96,6 +96,8 @@ func registerZFSPoolRoutes(zfs routeGroups, allowPoolModifications bool) {
 	zfsPoolMutations.POST("/unarchive", handler.UnarchiveZFSPool)
 	zfsPoolMutations.POST("/mute", handler.MuteZFSPool)
 	zfsPoolMutations.POST("/unmute", handler.UnmuteZFSPool)
+	zfsPoolMutations.POST("/acknowledge", handler.AcknowledgeZFSPool)
+	zfsPoolMutations.POST("/unacknowledge", handler.UnacknowledgeZFSPool)
 	zfsPoolMutations.POST("/label", handler.UpdateZFSPoolLabel)
 	zfsPoolMutations.DELETE("", handler.DeleteZFSPool)
 }
@@ -194,6 +196,8 @@ func registerAPIRoutes(api *gin.RouterGroup, metricsEnabled bool, allowZFSPoolMo
 	btrfs.admin.POST("/filesystem/:uuid/unarchive", handler.UnarchiveBtrfsFilesystem)
 	btrfs.admin.POST("/filesystem/:uuid/mute", handler.MuteBtrfsFilesystem)
 	btrfs.admin.POST("/filesystem/:uuid/unmute", handler.UnmuteBtrfsFilesystem)
+	btrfs.admin.POST("/filesystem/:uuid/acknowledge", handler.AcknowledgeBtrfsFilesystem)
+	btrfs.admin.POST("/filesystem/:uuid/unacknowledge", handler.UnacknowledgeBtrfsFilesystem)
 	btrfs.admin.POST("/filesystem/:uuid/label", handler.UpdateBtrfsFilesystemLabel)
 	btrfs.admin.DELETE("/filesystem/:uuid", handler.DeleteBtrfsFilesystem)
 

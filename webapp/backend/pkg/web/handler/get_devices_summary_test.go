@@ -227,17 +227,33 @@ func TestSummaryRegisterParams(t *testing.T) {
 	router := setupSummaryRouter(t, repo)
 	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil)
 	repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(map[string]time.Time{}, nil)
-	for _, param := range []string{"health=bad", "group_by=host", "host=partial"} {
+	for _, param := range []string{"health=bad", "not_reporting=maybe", "group_by=host", "host=partial"} {
 		rec := httptest.NewRecorder()
 		req, _ := http.NewRequest(http.MethodGet, "/api/summary?page=1&view=register&"+param, nil)
 		router.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	}
-	opts := models.DeviceSummaryPageOptions{Register: true, Page: 1, Health: "failed", Search: "data", ExactHost: "a"}
+	opts := models.DeviceSummaryPageOptions{Register: true, Page: 1, Health: "failed", Search: "data", ExactHost: "a", NotReporting: true, Staleness: &models.Staleness{LastSeen: map[string]time.Time{}}}
 	repo.EXPECT().GetSummaryPage(gomock.Any(), opts).Return(&models.DeviceSummaryPage{Pagination: models.PaginationMetadata{Register: &models.RegisterMetadata{Order: []string{"sample"}}}}, nil)
 	rec := httptest.NewRecorder()
-	req, _ := http.NewRequest(http.MethodGet, "/api/summary?page=1&view=register&health=failed&exact_host=a&search=data", nil)
+	req, _ := http.NewRequest(http.MethodGet, "/api/summary?page=1&view=register&health=failed&exact_host=a&search=data&not_reporting=true", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"order":["sample"]`)
+}
+
+func TestSummaryRegisterLastSeenFailure(t *testing.T) {
+	repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+	router := setupSummaryRouter(t, repo)
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil).Times(2)
+	repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(nil, errors.New("influx down")).Times(2)
+	repo.EXPECT().GetSummaryPage(gomock.Any(), models.DeviceSummaryPageOptions{Register: true, Page: 1}).Return(&models.DeviceSummaryPage{}, nil)
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/summary?page=1&view=register", nil))
+	require.Equal(t, http.StatusOK, rec.Code, "the drive list must not depend on staleness data")
+
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/summary?page=1&view=register&not_reporting=true", nil))
+	require.Equal(t, http.StatusInternalServerError, rec.Code, "an empty list would claim every drive is reporting")
 }

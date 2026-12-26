@@ -38,6 +38,7 @@ case "$1" in
             echo "none-prose-commit"
             echo "none-prose-merge"
             echo "develop-only-commit"
+            echo "beta-merge"
         fi
         ;;
 esac
@@ -75,6 +76,11 @@ JSON
     */none-prose-commit/pulls)
         cat <<'JSON'
 [{"number":46,"title":"Promote develop to master: dependency updates","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"none-prose-merge","body":"## Product changes\n\n## Summary\n\nNone. Dependency updates and CI configuration only.\n\n## Reason\n\nx","base":{"ref":"master"},"head":{"ref":"develop"}}]
+JSON
+        ;;
+    */beta-merge/pulls)
+        cat <<'JSON'
+[{"number":50,"title":"fix: beta change","merged_at":"2026-09-05T00:00:00Z","merge_commit_sha":"beta-merge","body":"## Summary\n\nFixed in the beta.\n\n## Changes Made\n\n- Beta detail","base":{"ref":"beta"},"head":{"ref":"fix/beta"}}]
 JSON
         ;;
     */develop-only-commit/pulls)
@@ -116,6 +122,8 @@ refute -Fq "#99"
 refute -Fq "#46"
 refute -Fq "Dependency updates and CI configuration only"
 refute -Fq "Stale change"
+# A stable release leaves out PRs merged into a prerelease branch.
+refute -Fq "#50"
 
 # Wrapped prose must join into one item per paragraph. Emitting one bullet per
 # physical line split sentences mid-way in the published v1.72.0 notes.
@@ -151,3 +159,21 @@ if MOCK_DUPLICATE_SUMMARY=1 PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/genera
     exit 1
 fi
 grep -Fq "Use exactly one ## Summary section." "$MOCK_BIN/invalid-error"
+
+# A prerelease includes PRs into its own branch. They use the ordinary template, with no Product changes heading.
+NOTES=$(PATH="$MOCK_BIN:$PATH" "$ROOT/.github/scripts/generate-release-notes.sh" v1.0.0 v1.1.0-beta.1)
+grep -Fq -- "- **Beta change** ([#50](https://github.com/Starosdev/scrutiny/pull/50))" <<< "$NOTES"
+grep -Fq "Fixed in the beta." <<< "$NOTES"
+grep -Fq "Visible change" <<< "$NOTES"
+refute -Fq "#43"
+
+# The release workflow takes the previous tag from semantic-release, which skips prerelease tags for a stable release.
+mkdir -p "$MOCK_BIN/release/node_modules/semantic-release"
+cp "$ROOT/.github/scripts/run-semantic-release.mjs" "$MOCK_BIN/release/"
+echo '{"type":"module","main":"index.js"}' > "$MOCK_BIN/release/node_modules/semantic-release/package.json"
+cat > "$MOCK_BIN/release/node_modules/semantic-release/index.js" <<'EOF'
+export default async () => ({ lastRelease: { gitTag: "v1.0.0" }, nextRelease: { version: "1.0.1", notes: "* change" } });
+EOF
+GITHUB_OUTPUT="$MOCK_BIN/release/output" node "$MOCK_BIN/release/run-semantic-release.mjs"
+grep -Fxq "last_release_tag=v1.0.0" "$MOCK_BIN/release/output"
+grep -Fq "steps.semantic.outputs.last_release_tag" "$ROOT/.github/workflows/release.yaml"

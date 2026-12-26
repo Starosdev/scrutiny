@@ -13,6 +13,7 @@ import { DeviceTitlePipe } from 'app/shared/device-title.pipe';
 import { DeviceSummaryModel } from 'app/core/models/device-summary-model';
 import { FilesystemCapacityModel, FilesystemHostStatusModel } from 'app/core/models/filesystem-summary-model';
 import { filesystemUsageClass } from 'app/shared/filesystem-usage.utils';
+import { getReleaseUrl } from 'app/shared/release-url.utils';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -483,13 +484,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     filesystemUsageClass = filesystemUsageClass;
 
-    getReleaseUrl(version: string): string | null {
-        if (!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(version)) {
-            return null;
-        }
-
-        return `https://github.com/Starosdev/scrutiny/releases/tag/v${version}`;
-    }
+    getReleaseUrl = getReleaseUrl;
 
     /**
      * Get the collector version for a host group (from first device in group)

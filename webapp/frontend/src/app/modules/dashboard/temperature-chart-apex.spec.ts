@@ -84,10 +84,10 @@ describe('dashboard temperature ApexCharts integration', () => {
         expect({ left: tooltip?.style.left, top: tooltip?.style.top }).toEqual(initialPosition);
     });
 
-    it('reports an interpolated value for a series sampled less often than its neighbour', async () => {
+    it('reports the held reading for a series sampled less often than its neighbour', async () => {
         // #1076: a padded slot used to read as "--" for every series sampled less
-        // often than its neighbours. It now carries an interpolated reading, so this
-        // pins what the shared tooltip shows there.
+        // often than its neighbours. It now repeats the last reading and names its time (#1137),
+        // so this pins what the shared tooltip shows there.
         const timestamp = (hour: number) => new Date(Date.UTC(2026, 7, 1, hour));
         const series = alignTemperatureChartSeries([
             { name: 'Hourly drive', data: [0, 1, 2, 3, 4].map((hour) => ({ x: timestamp(hour), y: 40 })) },
@@ -101,11 +101,11 @@ describe('dashboard temperature ApexCharts integration', () => {
             },
         ]);
 
-        expect(series[1].data.map((point) => point.y)).toEqual([30, 32, 34, 36, 38]);
+        expect(series[1].data.map((point) => point.y)).toEqual([30, 30, 34, 34, 38]);
 
         const provenance = temperatureSlotProvenance(series);
         expect(provenance[0].map((slot) => slot.kind)).toEqual(['measured', 'measured', 'measured', 'measured', 'measured']);
-        expect(provenance[1].map((slot) => slot.kind)).toEqual(['measured', 'estimated', 'measured', 'estimated', 'measured']);
+        expect(provenance[1].map((slot) => slot.kind)).toEqual(['measured', 'stale', 'measured', 'stale', 'measured']);
 
         chart = new ApexCharts(host, {
             chart: {
@@ -135,23 +135,23 @@ describe('dashboard temperature ApexCharts integration', () => {
         });
         await chart.render();
 
-        // Hovering a slot the sparse drive did report: no marker, it is a measurement.
+        // Hovering a slot the sparse drive did report: no time, it is a measurement.
         await hoverPoint(chart, host, 0, 2);
         let rows = visibleTooltipRows(host);
         expect(rows.length).toBe(series.length);
         expect(rows[1].textContent).toMatch(/Sparse drive:\s*34/);
-        expect(rows[1].textContent).not.toMatch(/~/);
+        expect(rows[1].textContent).not.toMatch(/@/);
 
-        // Hovering a padded slot: the value is interpolated and must be marked as such.
+        // Hovering a padded slot: the last reading, with the time it was taken.
         await hoverPoint(chart, host, 0, 1);
         rows = visibleTooltipRows(host);
         expect(rows.length).toBe(series.length);
-        expect(rows[1].textContent).toMatch(/Sparse drive:\s*~32/);
-        expect(rows[0].textContent).not.toMatch(/~/);
+        expect(rows[1].textContent).toMatch(/Sparse drive:\s*30\s*°C @ \d/);
+        expect(rows[0].textContent).not.toMatch(/@/);
         expect(rows.some((row) => /--/.test(row.textContent ?? ''))).toBeFalse();
     });
 
-    it('reports the nearest real reading where a series has no value', async () => {
+    it('reports the last real reading where a series has no value', async () => {
         // The shipped default collector schedule leaves a drive without SCT history two
         // readings a day apart. The line correctly shows a gap; the tooltip must still
         // answer with a measurement rather than "--". The rendered time is formatted in the
@@ -206,7 +206,6 @@ describe('dashboard temperature ApexCharts integration', () => {
         expect(rows.length).toBe(series.length);
         expect(rows[1].textContent).toMatch(/Daily drive:\s*33\s*°C @ \d/);
         expect(rows[1].textContent).not.toMatch(/--/);
-        expect(rows[1].textContent).not.toMatch(/~/);
     });
 });
 

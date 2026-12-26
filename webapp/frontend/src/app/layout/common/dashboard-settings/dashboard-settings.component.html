@@ -207,7 +207,7 @@
                     <mat-hint>
                         Apply vetted ATA consumer drive model or family overrides to SMART status evaluation and replacement-risk scoring. Disable to use generic ATA rules only.
                         <a
-                            href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
+                            href="https://github.com/Starosdev/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="text-blue-500 underline hover:text-blue-700"
@@ -276,6 +276,24 @@
                         <mat-hint>Minimum time between repeat notifications per device (0 = use timeout)</mat-hint>
                     </mat-form-field>
                 </div>
+            }
+
+            <!-- Auto-archive silent drives -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Archive Silent Drives After (days)</mat-label>
+                    @if (autoArchiveStaleDaysConfig > 0) {
+                        <input matInput type="number" [value]="autoArchiveStaleDaysConfig" disabled />
+                    } @else {
+                        <input matInput type="number" [(ngModel)]="autoArchiveStaleDays" min="0" max="3650" step="1" required />
+                    }
+                    <mat-hint>{{
+                        autoArchiveStaleDaysConfig > 0 ? 'Set by the Scrutiny configuration' : 'Hides drives that stop reporting until they report again; 0 disables'
+                    }}</mat-hint>
+                </mat-form-field>
+            </div>
+            @if (autoArchiveStaleDaysInvalid) {
+                <p role="alert" class="mt-5">Enter a whole number between 0 and 3650.</p>
             }
 
             <!-- Temperature Notifications -->
@@ -716,7 +734,7 @@
                     <mat-panel-title class="flex items-center gap-1">
                         Notification Channels
                         <app-help-link-icon
-                            href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/TROUBLESHOOTING_NOTIFICATIONS.md"
+                            href="https://github.com/Starosdev/scrutiny/blob/master/docs/TROUBLESHOOTING_NOTIFICATIONS.md"
                             tooltip="Notification channel documentation"
                         ></app-help-link-icon>
                     </mat-panel-title>
@@ -768,7 +786,7 @@
                                         aria-label="Send heartbeats"
                                         [checked]="!entry.skipReason && entry.heartbeatEnabled"
                                         [disabled]="entry.source !== 'ui' || !!entry.skipReason"
-                                        (change)="toggleHeartbeat(entry)"
+                                        (change)="toggleHeartbeat(entry, $event.source)"
                                         color="primary"
                                     >
                                     </mat-slide-toggle>
@@ -961,6 +979,8 @@
                                 </mat-slide-toggle>
                             </div>
 
+                            <div class="mt-4 text-red-600 text-sm" role="alert">{{ addUrlError }}</div>
+
                             <div class="flex gap-2 mt-4">
                                 <button mat-raised-button color="primary" (click)="addNotifyUrl()" [disabled]="!buildNotifyUrl()">Save</button>
                                 <button mat-button (click)="showAddUrlForm = false; resetAddForm()">Cancel</button>
@@ -971,7 +991,7 @@
             </mat-expansion-panel>
         }
         @if (!section || section === 'Navigation') {
-            <mat-expansion-panel [expanded]="!!section">
+            <mat-expansion-panel [expanded]="!!section" class="mt-5">
                 <mat-expansion-panel-header>
                     <mat-panel-title>Navigation</mat-panel-title>
                     <mat-panel-description>Show or hide navigation links</mat-panel-description>

@@ -43,10 +43,22 @@ func RegisterZFSPools(c *gin.Context) {
 			}
 			detectedPools[i].HostID = hostID
 		}
+		notifyChanges := make([]func(), 0, len(detectedPools))
+		for i := range detectedPools {
+			if previous, known := previousZFSState(c, deviceRepo, logger, detectedPools[i].GUID); known {
+				detectedPools[i].KeepUnread(previous)
+				notifyChanges = append(notifyChanges, func() {
+					maybeNotifyZFS(c, deviceRepo, logger, previous, &detectedPools[i], true)
+				})
+			}
+		}
 		if err := deviceRepo.RegisterZFSPoolInventory(c, hostID, detectedPools); err != nil {
 			logger.Errorln("An error occurred while recording ZFS pool inventory", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 			return
+		}
+		for _, notifyChange := range notifyChanges {
+			notifyChange()
 		}
 		c.JSON(http.StatusOK, models.ZFSPoolWrapper{
 			Success:  true,
@@ -58,10 +70,17 @@ func RegisterZFSPools(c *gin.Context) {
 	}
 
 	errs := []error{}
-	for _, pool := range detectedPools {
+	for i := range detectedPools {
+		pool := detectedPools[i]
+		previous, previousKnown := previousZFSState(c, deviceRepo, logger, pool.GUID)
+		pool.KeepUnread(previous)
 		// Insert pools into DB (and update specified columns if pool is already registered)
 		if err := deviceRepo.RegisterZFSPool(c, pool); err != nil {
 			errs = append(errs, err)
+			continue
+		}
+		if previousKnown {
+			maybeNotifyZFS(c, deviceRepo, logger, previous, &pool, true)
 		}
 	}
 

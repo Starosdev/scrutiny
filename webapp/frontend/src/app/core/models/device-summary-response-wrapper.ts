@@ -10,6 +10,8 @@ export interface RegisterHost extends DriveCounts {
 }
 
 export interface RegisterMetadata extends DriveCounts {
+    /** Absent when the server cannot tell, for example with missed ping alerts off. */
+    not_reporting?: number;
     hosts: RegisterHost[];
     order: string[];
 }

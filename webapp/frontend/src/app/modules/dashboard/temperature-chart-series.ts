@@ -1,8 +1,8 @@
 export interface TemperatureChartPoint {
     x: Date;
     y: number | null;
-    /** True when y was interpolated by alignTemperatureChartSeries rather than reported by the drive. */
-    estimated?: boolean;
+    /** True when alignTemperatureChartSeries repeated the last reading here rather than the drive reporting it. */
+    held?: boolean;
 }
 
 export interface TemperatureChartSeries {
@@ -77,22 +77,13 @@ function hasReading(point: TemperatureChartPoint): boolean {
  * Alignment pads every series onto the shared index, so a series sampled less often
  * than its neighbours is null in most slots: ApexCharts draws no line through null
  * and the shared tooltip reports no value (#1076). ApexCharts 8 has no option to
- * connect a line across null, so the padded slots have to carry a value; interpolate
- * them linearly between the series' own readings, and only across gaps within
- * MAX_FILL_INTERVALS of this series' own median sampling interval. Wider gaps are a
- * real outage and stay visible as gaps, as do the slots before its first and after
- * its last reading.
- *
- * An interpolated slot reports a temperature the drive never sent, which is why the
- * bound is narrow. It is not the value the rendered line shows either: the stroke
- * curve is a user setting and defaults to 'smooth', so the drawn curve between two
- * readings is a spline rather than this straight segment.
+ * connect a line across null, so the padded slots have to carry a value. Hold the
+ * series' last reading until its next one (#1137): a value between two readings is a
+ * temperature the drive never reported. Hold only across gaps within MAX_FILL_INTERVALS
+ * of this series' own median sampling interval. Wider gaps are a real outage and stay
+ * visible as gaps, as do the slots before its first and after its last reading.
  */
-function interpolatePaddedReadings(points: TemperatureChartPoint[], maxGapMs: number): TemperatureChartPoint[] {
-    if (maxGapMs <= 0) {
-        return points;
-    }
-
+function holdLastReading(points: TemperatureChartPoint[], maxGapMs: number): TemperatureChartPoint[] {
     const filled = [...points];
     let previous = -1;
 
@@ -101,27 +92,12 @@ function interpolatePaddedReadings(points: TemperatureChartPoint[], maxGapMs: nu
             continue;
         }
 
-        const gapStart = previous;
+        if (previous >= 0 && filled[index].x.getTime() - filled[previous].x.getTime() <= maxGapMs) {
+            for (let padded = previous + 1; padded < index; padded++) {
+                filled[padded] = { x: filled[padded].x, y: filled[previous].y, held: true };
+            }
+        }
         previous = index;
-
-        if (gapStart < 0 || index - gapStart < 2) {
-            continue;
-        }
-
-        const startTime = filled[gapStart].x.getTime();
-        const endTime = filled[index].x.getTime();
-        if (endTime - startTime > maxGapMs) {
-            continue;
-        }
-
-        const startValue = filled[gapStart].y as number;
-        const endValue = filled[index].y as number;
-        const span = endTime - startTime;
-
-        for (let padded = gapStart + 1; padded < index; padded++) {
-            const progress = span > 0 ? (filled[padded].x.getTime() - startTime) / span : 0;
-            filled[padded] = { x: filled[padded].x, y: startValue + (endValue - startValue) * progress, estimated: true };
-        }
     }
 
     return filled;
@@ -179,7 +155,7 @@ export function alignTemperatureChartSeries(series: TemperatureChartSeries[]): T
 
         return {
             name: entry.name,
-            data: interpolatePaddedReadings(aligned, maxGapMs),
+            data: holdLastReading(aligned, maxGapMs),
         };
     });
 }
@@ -187,16 +163,14 @@ export function alignTemperatureChartSeries(series: TemperatureChartSeries[]): T
 /**
  * What a slot of an aligned series actually represents.
  *
- * `stale` carries the series' nearest real reading and the time it was taken. Padding
- * outside the interpolation bound keeps a null y, so the line correctly shows a gap, but
- * the shared tooltip can still answer with a true statement about a real measurement
- * instead of "--". That is the only honest answer available for a series whose readings
- * are too far apart to interpolate, which on the default `0 0 * * *` collector schedule
- * is every drive without an SCT temperature history table.
+ * `stale` carries the series' last real reading before the slot and the time it was taken.
+ * It covers held slots and also padding outside the hold bound. That padding keeps a null y,
+ * so the line correctly shows a gap, but the shared tooltip can still answer with a true
+ * statement about a real measurement instead of "--". On the default `0 0 * * *` collector
+ * schedule that is every drive without an SCT temperature history table. `none` is a slot
+ * with no reading at or before it.
  */
-export type TemperatureSlotProvenance = { kind: 'measured' } | { kind: 'estimated' } | { kind: 'stale'; value: number; at: Date };
-
-const MEASURED: TemperatureSlotProvenance = { kind: 'measured' };
+export type TemperatureSlotProvenance = { kind: 'measured' } | { kind: 'none' } | { kind: 'stale'; value: number; at: Date };
 
 /**
  * Classify every slot of every aligned series. The shared tooltip renders by series index
@@ -204,33 +178,16 @@ const MEASURED: TemperatureSlotProvenance = { kind: 'measured' };
  */
 export function temperatureSlotProvenance(series: TemperatureChartSeries[]): TemperatureSlotProvenance[][] {
     return series.map((entry) => {
-        const readings = entry.data.filter((point) => hasReading(point) && point.estimated !== true);
+        // Slots are in time order, so the last reading seen is the last measurement taken
+        // before the slot, never one taken after the hovered time.
+        let last: TemperatureChartPoint | undefined;
 
-        if (readings.length === 0) {
-            return entry.data.map(() => MEASURED);
-        }
-
-        // Slots and readings are both in time order, so one forward pointer finds the
-        // nearest reading for every slot in a single pass. The comparison below is strict,
-        // so a slot exactly between two readings keeps the earlier one: the honest answer
-        // is the last measurement taken, never one taken after the hovered time.
-        let next = 0;
-
-        return entry.data.map((point) => {
-            if (point.estimated === true) {
-                return { kind: 'estimated' } as TemperatureSlotProvenance;
+        return entry.data.map((point): TemperatureSlotProvenance => {
+            if (hasReading(point) && !point.held) {
+                last = point;
+                return { kind: 'measured' };
             }
-            if (hasReading(point)) {
-                return MEASURED;
-            }
-
-            const slotTime = point.x.getTime();
-            while (next + 1 < readings.length && Math.abs(readings[next + 1].x.getTime() - slotTime) < Math.abs(readings[next].x.getTime() - slotTime)) {
-                next++;
-            }
-
-            const nearest = readings[next];
-            return { kind: 'stale', value: nearest.y as number, at: nearest.x } as TemperatureSlotProvenance;
+            return last ? { kind: 'stale', value: last.y as number, at: last.x } : { kind: 'none' };
         });
     });
 }

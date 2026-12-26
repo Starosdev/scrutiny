@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
@@ -281,4 +282,44 @@ func TestRegisterHottestFirstSkipsMissingReadings(t *testing.T) {
 	}
 	page := buildSummaryPage(rows, models.DeviceSummaryPageOptions{Register: true, Page: 1, PageSize: 25, Sort: "temperature_desc"})
 	require.Equal(t, []string{"c", "b", "a"}, page.Pagination.Register.Order)
+}
+
+func TestRegisterNotReporting(t *testing.T) {
+	old, recent := time.Now().Add(-48*time.Hour), time.Now()
+	rows := map[string]*models.DeviceSummary{}
+	staleness := &models.Staleness{LastSeen: map[string]time.Time{}, TimeoutMinutes: 60, Enabled: true}
+	for j := 0; j < 60; j++ {
+		id := fmt.Sprintf("unit-%02d", j)
+		rows[id] = &models.DeviceSummary{Device: models.Device{DeviceID: id}, SmartResults: &models.SmartSummary{}}
+		staleness.LastSeen[id] = recent
+	}
+	// Name order puts these on the last page, so filtering after paging would miss them.
+	staleness.LastSeen["unit-57"] = old
+	staleness.LastSeen["unit-58"] = old
+	rows["unit-58"].Device.DeviceStatus = pkg.DeviceStatusFailedSmart
+	staleness.LastSeen["unit-59"] = old
+	rows["unit-59"].Device.MissedPingTimeoutOverride = 4320
+	staleness.LastSeen["unit-56"] = old
+	rows["unit-56"].Device.Archived = true
+	delete(staleness.LastSeen, "unit-55")
+
+	opts := models.DeviceSummaryPageOptions{Register: true, Page: 1, PageSize: 25, Sort: "title_asc", Staleness: staleness}
+	m := buildSummaryPage(rows, opts).Pagination.Register
+	require.Equal(t, 2, *m.NotReporting)
+
+	opts.NotReporting = true
+	page := buildSummaryPage(rows, opts)
+	require.Equal(t, []string{"unit-57", "unit-58"}, page.Pagination.Register.Order)
+	require.Equal(t, 2, page.Pagination.TotalItems)
+	require.Equal(t, 58, page.Pagination.Register.Passed, "counts stay fleet-wide")
+
+	opts.Health = "failed"
+	m = buildSummaryPage(rows, opts).Pagination.Register
+	require.Equal(t, []string{"unit-58"}, m.Order)
+	require.Equal(t, 2, *m.NotReporting, "the count must not shrink with other filters")
+
+	staleness.Enabled = false
+	m = buildSummaryPage(rows, opts).Pagination.Register
+	require.Empty(t, m.Order)
+	require.Nil(t, m.NotReporting)
 }

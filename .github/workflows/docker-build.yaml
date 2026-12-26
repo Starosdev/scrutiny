@@ -143,4 +143,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.cache_scope }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
+          # min: the build stages copy the whole source first, so only the final stage is ever reused.
+          # max stored them all and overran the 10 GB cache limit, which evicted layers mid-build.
+          cache-to: type=gha,mode=min,scope=${{ matrix.cache_scope }}

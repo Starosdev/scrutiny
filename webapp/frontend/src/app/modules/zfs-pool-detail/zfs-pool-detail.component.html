@@ -14,6 +14,27 @@
 
             @if (config?.zfs_pool_modifications_allowed === true) {
                 <div class="flex items-center">
+                    @if (pool.unacknowledged_errors) {
+                        <button
+                            mat-stroked-button
+                            data-testid="acknowledge-errors"
+                            class="mr-2"
+                            (click)="setAcknowledged(true)"
+                            matTooltip="Stop repeat notifications for these errors. New errors still notify."
+                        >
+                            Acknowledge errors
+                        </button>
+                    } @else if (pool.acknowledged_errors) {
+                        <button
+                            mat-stroked-button
+                            data-testid="undo-acknowledgment"
+                            class="mr-2"
+                            (click)="setAcknowledged(false)"
+                            [matTooltip]="'Acknowledged ' + (pool.acknowledged_errors.at | date: (config?.time_format === '12' ? 'MMM dd, yyyy h:mm a' : 'MMM dd, yyyy HH:mm'))"
+                        >
+                            Undo acknowledgment
+                        </button>
+                    }
                     <button mat-stroked-button data-testid="zfs-pool-mute-toggle" (click)="toggleMuted()" [matTooltip]="pool.muted ? 'Unmute notifications' : 'Mute notifications'">
                         <mat-icon class="icon-size-20" [svgIcon]="pool.muted ? 'notifications_off' : 'notifications'"> </mat-icon>
                         <span class="ml-2">{{ pool.muted ? 'Unmute' : 'Mute' }}</span>

@@ -34,7 +34,7 @@ s6-svwait -u /run/service/scrutiny
 until $(curl --output /dev/null --silent --head --fail http://localhost:8080/api/health); do log_info "scrutiny api not ready" && sleep 5; done
 
 log_info "starting MDADM collector (run-once mode)"
-COLLECTOR_CRON_SCHEDULE= COLLECTOR_MDADM_RUN_STARTUP= /opt/scrutiny/bin/scrutiny-collector-mdadm run
+COLLECTOR_CRON_SCHEDULE= COLLECTOR_MDADM_RUN_STARTUP= flock --verbose -w 300 /run/scrutiny-collector-mdadm.lock /opt/scrutiny/bin/scrutiny-collector-mdadm run
 
 touch /tmp/mdadm-collector-init-performed
 s6-svc -D /run/service/collector-mdadm-once

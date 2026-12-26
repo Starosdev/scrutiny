@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
@@ -339,6 +340,11 @@ func registerSummaries(rows []*models.DeviceSummary, options *models.DeviceSumma
 	result := &models.RegisterMetadata{Order: []string{}, Hosts: []models.RegisterHost{}}
 	search := strings.ToLower(strings.TrimSpace(options.Search))
 	selected := rows[:0]
+	now := time.Now()
+	notReporting := 0
+	if options.Staleness != nil && options.Staleness.Enabled {
+		result.NotReporting = &notReporting
+	}
 	for _, item := range rows {
 		d := &item.Device
 		if len(result.Hosts) == 0 || result.Hosts[len(result.Hosts)-1].Host != d.HostId {
@@ -346,6 +352,14 @@ func registerSummaries(rows []*models.DeviceSummary, options *models.DeviceSumma
 		}
 		host := &result.Hosts[len(result.Hosts)-1]
 		health := countRegisterDrive(item, host, result, options.StatusThreshold)
+		stale := options.Staleness.Check(d, now)
+		silent := stale != nil && *stale
+		if silent {
+			notReporting++
+		}
+		if options.NotReporting && !silent {
+			continue
+		}
 		if options.Health != "" && options.Health != health || options.ExactHost != "" && options.ExactHost != d.HostId {
 			continue
 		}

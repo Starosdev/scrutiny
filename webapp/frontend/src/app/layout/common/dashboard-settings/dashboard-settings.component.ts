@@ -195,9 +195,18 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
         return value == null || !Number.isInteger(value) || value < 0 || value > 100;
     }
 
+    // Archive drives that stop reporting, days; 0 disables it
+    autoArchiveStaleDays: number | null = 0;
+    autoArchiveStaleDaysConfig = 0;
+
+    get autoArchiveStaleDaysInvalid(): boolean {
+        const value = this.autoArchiveStaleDays;
+        return value == null || !Number.isInteger(value) || value < 0 || value > 3650;
+    }
+
     get notificationSettingsInvalid(): boolean {
         if (this.section && this.section !== 'Health and alerts') return false;
-        return this.temperatureSettingsInvalid || this.filesystemUsageThresholdInvalid;
+        return this.temperatureSettingsInvalid || this.filesystemUsageThresholdInvalid || this.autoArchiveStaleDaysInvalid;
     }
 
     // Missed ping settings
@@ -269,6 +278,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
     // Notification URL management
     notifyUrls: NotifyUrlEntry[] = [];
     notifyUrlError = '';
+    addUrlError = '';
     notifyUrlColumns: string[] = ['label', 'url', 'source', 'heartbeat', 'actions'];
     showAddUrlForm = false;
     selectedEngine: 'shoutrrr' | 'apprise' = 'shoutrrr';
@@ -359,6 +369,8 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
 
             // Uptime Kuma settings
             this.uptimeKumaConfig = config.uptime_kuma_config;
+            this.autoArchiveStaleDays = config.metrics.auto_archive_stale_days ?? 0;
+            this.autoArchiveStaleDaysConfig = config.auto_archive_stale_days_config ?? 0;
             this.uptimeKumaEnabled = config.metrics.uptime_kuma_enabled ?? false;
             this.uptimeKumaPushURL = config.metrics.uptime_kuma_push_url ?? '';
             this.uptimeKumaIntervalSeconds = config.metrics.uptime_kuma_interval_seconds ?? 60;
@@ -543,10 +555,11 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
             });
     }
 
-    toggleHeartbeat(entry: NotifyUrlEntry): void {
+    toggleHeartbeat(entry: NotifyUrlEntry, toggle: { checked: boolean }): void {
         if (!entry.id) {
             return;
         }
+        this.notifyUrlError = '';
         const newValue = !entry.heartbeatEnabled;
         this._notifyUrlService
             .setHeartbeatEnabled(entry.id, newValue)
@@ -555,7 +568,11 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
                 next: () => {
                     entry.heartbeatEnabled = newValue;
                 },
-                error: () => {
+                error: (err) => {
+                    // The switch already moved, and a reload can fail too, so move it back here.
+                    toggle.checked = entry.heartbeatEnabled;
+                    this.notifyUrlError = this.notifyUrlErrorMessage(err, 'Could not change the heartbeat setting. Try again.');
+                    this._changeDetectorRef.markForCheck();
                     this.loadNotifyUrls();
                 },
             });
@@ -645,7 +662,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
             return;
         }
         const label = this.newUrlLabel.trim();
-        this.notifyUrlError = '';
+        this.addUrlError = '';
 
         this._notifyUrlService
             .addNotifyUrl(url, label, this.newUrlHeartbeatEnabled)
@@ -657,7 +674,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
                     this.resetAddForm();
                 },
                 error: (err) => {
-                    this.notifyUrlError = this.notifyUrlErrorMessage(err, 'Could not save the notification URL.');
+                    this.addUrlError = this.notifyUrlErrorMessage(err, 'Could not save the notification URL.');
                 },
             });
     }
@@ -668,7 +685,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
     }
 
     resetAddForm(): void {
-        this.notifyUrlError = '';
+        this.addUrlError = '';
         this.selectedEngine = 'shoutrrr';
         this.selectedShoutrrrService = 'custom';
         this.selectedAppriseService = 'custom';
@@ -727,6 +744,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
                 filesystem_usage_threshold_percent: this.filesystemUsageThresholdInvalid ? 0 : this.filesystemUsageThresholdPercent,
                 notify_on_missed_ping: this.notifyOnMissedPing,
                 missed_ping_timeout_minutes: this.missedPingTimeoutMinutes,
+                auto_archive_stale_days: this.autoArchiveStaleDaysInvalid ? 0 : this.autoArchiveStaleDays,
                 missed_ping_check_interval_mins: this.missedPingCheckIntervalMins,
                 missed_ping_cooldown_minutes: this.missedPingCooldownMinutes,
                 notification_rate_limit: this.notificationRateLimit,

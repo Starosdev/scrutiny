@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
@@ -53,6 +54,7 @@ func deviceDetailsRequest(
 		Return([]measurements.Smart{}, nil)
 	fakeRepo.EXPECT().GetMergedOverrides(gomock.Any()).Return([]overrides.AttributeOverride{})
 	fakeRepo.EXPECT().GetFilesystemSummary(gomock.Any()).Return(filesystems, hostStatuses, summaryErr)
+	fakeRepo.EXPECT().LoadSettings(gomock.Any()).Return(nil, errors.New("settings are unreadable"))
 
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
@@ -174,4 +176,47 @@ func TestGetDeviceDetailsStillServesSmartDataWhenFilesystemReadFails(t *testing.
 	require.Equal(t, "device-1", response.Data.Device.DeviceID)
 	require.Empty(t, response.Data.Filesystems)
 	require.Nil(t, response.Data.FilesystemStatus)
+}
+
+func TestGetDeviceDetailsReportsStale(t *testing.T) {
+	yes, no := true, false
+	silent := map[string]time.Time{"device-1": time.Now().Add(-2 * time.Hour)}
+	recent := map[string]time.Time{"device-1": time.Now().Add(-time.Minute)}
+	for name, tc := range map[string]struct {
+		monitoring bool
+		lastSeen   map[string]time.Time
+		want       *bool
+	}{
+		"silent longer than the timeout": {true, silent, &yes},
+		"reported recently":              {true, recent, &no},
+		"monitoring off":                 {false, silent, nil},
+		"never reported":                 {true, map[string]time.Time{}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().GetDeviceDetails(gomock.Any(), "device-1").Return(testDevice(), nil)
+			repo.EXPECT().GetSmartAttributeHistory(gomock.Any(), "device-1", "forever", 0, 0, nil).Return([]measurements.Smart{}, nil)
+			repo.EXPECT().GetMergedOverrides(gomock.Any()).Return(nil)
+			repo.EXPECT().GetFilesystemSummary(gomock.Any()).Return(nil, nil, nil)
+			settings := &models.Settings{}
+			settings.Metrics.NotifyOnMissedPing = tc.monitoring
+			settings.Metrics.MissedPingTimeoutMinutes = 60
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(settings, nil)
+			repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(tc.lastSeen, nil)
+
+			r := setupSummaryRouter(t, repo) // also turns the last-seen cache off
+			r.GET("/api/device/:id/details", handler.GetDeviceDetails)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/device/device-1/details", nil))
+
+			var body struct {
+				Data struct {
+					Stale *bool `json:"stale"`
+				} `json:"data"`
+			}
+			require.Equal(t, http.StatusOK, w.Code)
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			require.Equal(t, tc.want, body.Data.Stale)
+		})
+	}
 }

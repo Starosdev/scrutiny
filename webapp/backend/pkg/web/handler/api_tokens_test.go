@@ -225,6 +225,7 @@ func TestGetSettings_RedactsSecretsBelowAdmin(t *testing.T) {
 		cfg.EXPECT().GetBool(config.WebZFSAllowPoolModificationsKey).Return(false)
 		cfg.EXPECT().IsSet(config.WebUptimeKumaEnabledKey).Return(false)
 		cfg.EXPECT().GetString(config.WebUptimeKumaPushURLKey).Return("https://kuma.example/api/push/CONFIGTOKEN")
+		cfg.EXPECT().GetInt(config.WebDevicesAutoArchiveStaleDaysKey).Return(0)
 
 		gin.SetMode(gin.TestMode)
 		r := gin.New()

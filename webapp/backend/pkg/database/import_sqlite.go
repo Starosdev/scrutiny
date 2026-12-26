@@ -37,7 +37,7 @@ func ImportSQLite(ctx context.Context, appConfig config.Interface, sourcePath st
 	}
 
 	// Read-only, so a mistyped path or a running server cannot be changed by the import.
-	source, err := gorm.Open(sqlite.Open("file:"+sourcePath+"?mode=ro"), &gorm.Config{
+	source, err := gorm.Open(sqlite.Open(readOnlySQLiteDSN(sourcePath)), &gorm.Config{
 		Logger: gormLogger.Default.LogMode(gormLogger.Silent),
 	})
 	if err != nil {

@@ -1276,6 +1276,20 @@ func (mr *MockDeviceRepoMockRecorder) TryAcquireLease(ctx, name, holder, ttl any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TryAcquireLease", reflect.TypeOf((*MockDeviceRepo)(nil).TryAcquireLease), ctx, name, holder, ttl)
 }
 
+// UpdateBtrfsFilesystemAcknowledged mocks base method.
+func (m *MockDeviceRepo) UpdateBtrfsFilesystemAcknowledged(ctx context.Context, uuid string, acknowledged bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateBtrfsFilesystemAcknowledged", ctx, uuid, acknowledged)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateBtrfsFilesystemAcknowledged indicates an expected call of UpdateBtrfsFilesystemAcknowledged.
+func (mr *MockDeviceRepoMockRecorder) UpdateBtrfsFilesystemAcknowledged(ctx, uuid, acknowledged any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateBtrfsFilesystemAcknowledged", reflect.TypeOf((*MockDeviceRepo)(nil).UpdateBtrfsFilesystemAcknowledged), ctx, uuid, acknowledged)
+}
+
 // UpdateBtrfsFilesystemArchived mocks base method.
 func (m *MockDeviceRepo) UpdateBtrfsFilesystemArchived(ctx context.Context, uuid string, archived bool) error {
 	m.ctrl.T.Helper()
@@ -1529,6 +1543,20 @@ func (m *MockDeviceRepo) UpdateNotifyUrlHeartbeat(ctx context.Context, id uint, 
 func (mr *MockDeviceRepoMockRecorder) UpdateNotifyUrlHeartbeat(ctx, id, enabled any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateNotifyUrlHeartbeat", reflect.TypeOf((*MockDeviceRepo)(nil).UpdateNotifyUrlHeartbeat), ctx, id, enabled)
+}
+
+// UpdateZFSPoolAcknowledged mocks base method.
+func (m *MockDeviceRepo) UpdateZFSPoolAcknowledged(ctx context.Context, guid string, acknowledged bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateZFSPoolAcknowledged", ctx, guid, acknowledged)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateZFSPoolAcknowledged indicates an expected call of UpdateZFSPoolAcknowledged.
+func (mr *MockDeviceRepoMockRecorder) UpdateZFSPoolAcknowledged(ctx, guid, acknowledged any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateZFSPoolAcknowledged", reflect.TypeOf((*MockDeviceRepo)(nil).UpdateZFSPoolAcknowledged), ctx, guid, acknowledged)
 }
 
 // UpdateZFSPoolArchived mocks base method.

@@ -40,6 +40,11 @@ func TestBtrfsFailureTypes(t *testing.T) {
 		return fs
 	}
 
+	acknowledged := func(fs *models.BtrfsFilesystem, at *models.BtrfsFilesystem) *models.BtrfsFilesystem {
+		fs.AcknowledgedErrors = at.ErrorState(t1)
+		return fs
+	}
+
 	for _, tc := range []struct {
 		name      string
 		previous  *models.BtrfsFilesystem
@@ -79,6 +84,17 @@ func TestBtrfsFailureTypes(t *testing.T) {
 		{name: "usage above on first upload", current: withUsage(95), threshold: 90, want: []string{NotifyFailureTypeBtrfsUsageHigh}},
 		{name: "usage below threshold", previous: withUsage(50), current: withUsage(89), threshold: 90},
 		{name: "usage threshold disabled", previous: withUsage(50), current: withUsage(99)},
+		{name: "acknowledged errors with repeat", previous: acknowledged(withDeviceErrors(2), withDeviceErrors(2)), current: withDeviceErrors(2), repeat: true},
+		{name: "new errors above the acknowledged ones with repeat", previous: acknowledged(withDeviceErrors(3), withDeviceErrors(2)), current: withDeviceErrors(3), repeat: true, want: []string{NotifyFailureTypeBtrfsDeviceErrors}},
+		{name: "errors after a reset below the acknowledged ones with repeat", previous: acknowledged(withDeviceErrors(9), withDeviceErrors(9)), current: withDeviceErrors(1), repeat: true, want: []string{NotifyFailureTypeBtrfsDeviceErrors}},
+		{name: "errors on a device added after the acknowledgment with repeat", previous: acknowledged(withDeviceErrors(2), withDeviceErrors(2)), current: func() *models.BtrfsFilesystem {
+			fs := withDeviceErrors(2)
+			fs.Devices = append(fs.Devices, models.BtrfsDevice{DeviceID: 3, ReadIOErrors: 1})
+			return fs
+		}(), repeat: true, want: []string{NotifyFailureTypeBtrfsDeviceErrors}},
+		{name: "acknowledged scrub with repeat", previous: acknowledged(withScrubErrors(t2), withScrubErrors(t2)), current: withScrubErrors(t2), repeat: true},
+		{name: "newer scrub after acknowledgment with repeat", previous: acknowledged(withScrubErrors(t2), withScrubErrors(t1)), current: withScrubErrors(t2), repeat: true, want: []string{NotifyFailureTypeBtrfsScrubErrors}},
+		{name: "acknowledgment does not cover a degraded filesystem", previous: acknowledged(degraded(), degraded()), current: degraded(), repeat: true, want: []string{NotifyFailureTypeBtrfsDegraded}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, BtrfsFailureTypes(tc.previous, tc.current, tc.repeat, tc.threshold))
@@ -121,6 +137,12 @@ func TestNewBtrfsNotify(t *testing.T) {
 	require.Contains(t, n.Payload.Message, "Device 2 (/dev/sdb): write_io_errs=0 read_io_errs=0 flush_io_errs=0 corruption_errs=7 generation_errs=0")
 	require.Contains(t, n.Payload.HTMLMessage, "BTRFS PROBLEM")
 	require.Contains(t, n.Payload.HTMLMessage, "/dev/sdb")
+	require.Contains(t, n.Payload.Message, btrfsErrorNote)
+	require.Contains(t, n.Payload.HTMLMessage, "select Acknowledge errors on the filesystem")
+	require.Contains(t, n.Payload.HTMLMessage, "btrfs device stats -z &lt;mount point&gt;")
+
+	degradedOnly := NewBtrfsNotify(logrus.New(), cfg, filesystem, []string{NotifyFailureTypeBtrfsDegraded})
+	require.NotContains(t, degradedOnly.Payload.Message, btrfsErrorNote)
 }
 
 func TestBtrfsUsagePercent(t *testing.T) {

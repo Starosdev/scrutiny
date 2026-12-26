@@ -5,10 +5,10 @@
             @if (position >= 0) {
                 <small>{{ position + 1 }} of {{ register.order.length }} {{ register.fromComparison ? 'selected' : 'on page' }}</small>
                 @if (position > 0) {
-                    <a [routerLink]="['/device', register.order[position - 1]]">‹ Previous</a>
+                    <a aria-keyshortcuts="ArrowLeft" title="Left arrow key" [routerLink]="['/device', register.order[position - 1]]">‹ Previous</a>
                 }
                 @if (position + 1 < register.order.length) {
-                    <a [routerLink]="['/device', register.order[position + 1]]">Next drive ›</a>
+                    <a aria-keyshortcuts="ArrowRight" title="Right arrow key" [routerLink]="['/device', register.order[position + 1]]">Next drive ›</a>
                 }
             }
         </nav>
@@ -28,15 +28,18 @@
             </div>
             <div class="rg-controls">
                 <button class="rg-button wide" (click)="openSettingsDialog()">Drive settings</button>
-                <button class="rg-button" [matMenuTriggerFor]="deviceMenu" aria-label="Drive actions"><span class="wide">Actions</span><mat-icon svgIcon="more_horiz" /></button>
+                <button class="rg-button" #driveActions="matMenuTrigger" [matMenuTriggerFor]="deviceMenu" aria-label="Drive actions">
+                    <span class="wide">Actions</span><mat-icon svgIcon="more_horiz" />
+                </button>
                 <mat-menu #deviceMenu="matMenu">
-                    <button mat-menu-item (click)="openSettingsDialog()">Drive settings</button>
+                    <!-- Restore trigger focus before a dialog captures its return target. -->
+                    <button mat-menu-item (click)="driveActions.closeMenu(); openSettingsDialog()">Drive settings</button>
                     <button mat-menu-item (click)="section = 'Identity'">Full drive identity</button>
                     @if (device.device_status !== 0) {
-                        <button mat-menu-item (click)="confirmReset()">Reset status to passed…</button>
+                        <button mat-menu-item (click)="driveActions.closeMenu(); confirmReset()">Reset status to passed…</button>
                     }
-                    <button mat-menu-item (click)="manage('archive')">{{ device.archived ? 'Unarchive' : 'Archive…' }}</button>
-                    <button mat-menu-item (click)="manage('delete')">Delete…</button>
+                    <button mat-menu-item (click)="driveActions.closeMenu(); manage('archive')">{{ device.archived ? 'Unarchive' : 'Archive…' }}</button>
+                    <button mat-menu-item (click)="driveActions.closeMenu(); manage('delete')">Delete…</button>
                 </mat-menu>
             </div>
         </div>
@@ -49,7 +52,9 @@
                 <button (click)="reloadDetails()">Retry</button>
             </p>
         }
-        @if (staleReading(smart_results[0]?.date)) {
+        @if (notReporting) {
+            <p class="rg-notice">Not reporting. This drive missed its expected report. Check the collector before relying on this result.</p>
+        } @else if (staleReading(smart_results[0]?.date)) {
             <p class="rg-notice">Last reading is over two weeks old. Check the collector before relying on this result.</p>
         }
         <div class="evidence-grid" [class.full]="section !== 'Evidence'">
@@ -274,7 +279,7 @@
 
                     <!-- Actions menu (mobile / xs) -->
                     <div class="hidden xs:flex">
-                        <button mat-icon-button [matMenuTriggerFor]="actionsMenu" aria-label="Open device actions">
+                        <button mat-icon-button #classicActions="matMenuTrigger" [matMenuTriggerFor]="actionsMenu" aria-label="Open device actions">
                             <mat-icon [svgIcon]="'more_vert'"></mat-icon>
                         </button>
 
@@ -284,7 +289,7 @@
                                 <span class="ml-2">Export</span>
                             </button>
 
-                            <button mat-menu-item (click)="openSettingsDialog()">
+                            <button mat-menu-item (click)="classicActions.closeMenu(); openSettingsDialog()">
                                 <mat-icon class="icon-size-20 rotate-90 mirror" [svgIcon]="'tune'"> </mat-icon>
                                 <span class="ml-2">Settings</span>
                             </button>
@@ -336,7 +341,11 @@
                         @if (device?.collector_version) {
                             <div class="my-2 col-span-1">
                                 <div [class.text-yellow-500]="isCollectorOutdated()">
-                                    {{ device?.collector_version }}
+                                    @if (getReleaseUrl(device.collector_version); as releaseUrl) {
+                                        <a class="hover:underline" [href]="releaseUrl" target="_blank" rel="noopener noreferrer">{{ device.collector_version }}</a>
+                                    } @else {
+                                        {{ device.collector_version }}
+                                    }
                                     @if (isCollectorOutdated()) {
                                         <mat-icon
                                             class="text-sm align-middle ml-1"
@@ -1493,7 +1502,7 @@
         @if (profileSuppliedFailureRateThresholds) {
             Where this drive's
             <a
-                href="https://github.com/Staros-Labs/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
+                href="https://github.com/Starosdev/scrutiny/blob/master/docs/CONSUMER_DRIVE_PROFILES.md"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-blue-500 underline hover:text-blue-700"
