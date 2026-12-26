@@ -12,7 +12,7 @@ RUN make binary-frontend
 
 
 ######## Build the backend
-FROM golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS backendbuild
+FROM --platform=${BUILDPLATFORM} golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS backendbuild
 
 WORKDIR /go/src/github.com/analogj/scrutiny
 COPY --link . /go/src/github.com/analogj/scrutiny
@@ -20,6 +20,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive \
     apt-get install -y --no-install-recommends \
     file \
     && rm -rf /var/lib/apt/lists/*
+# Cross-compile for the target platform. Compiling under emulation takes several times as long.
+ARG TARGETOS
+ARG TARGETARCH
+RUN go env -w GOOS=${TARGETOS} GOARCH=${TARGETARCH}
 RUN make binary-clean binary-all WEB_BINARY_NAME=scrutiny
 
 
