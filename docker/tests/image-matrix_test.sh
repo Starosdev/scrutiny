@@ -38,4 +38,11 @@ done < <(find "${repo_root}/docker" -maxdepth 1 -type f -name 'Dockerfile*' -pri
 
 diff -u <(printf '%s\n' "${repository_files[@]}") <(printf '%s\n' "${manifest_files[@]}")
 
+# A bare tag changes under us. Dependabot updates the tag and digest together.
+unpinned="$(grep -HE '^FROM ' "${repo_root}"/docker/Dockerfile* | grep -vE '@sha256:[0-9a-f]{64}( |$)' || true)"
+if [[ -n "${unpinned}" ]]; then
+    printf 'Base images must be pinned by digest:\n%s\n' "${unpinned}" >&2
+    exit 1
+fi
+
 echo "Docker image matrix tests passed"
