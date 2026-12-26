@@ -91,6 +91,9 @@ type ZFSPool struct {
 	TotalChecksumErrors int64 `json:"total_checksum_errors"`
 
 	Vdevs []ZFSVdev `json:"vdevs,omitempty"`
+
+	// StatusUnread is set when zpool status failed, so the error totals and scrub fields are unknown, not zero.
+	StatusUnread bool `json:"status_unread,omitempty"`
 }
 
 // ZFSVdev represents a virtual device in a ZFS pool

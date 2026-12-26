@@ -69,7 +69,8 @@ publishes, so the only symptom is a changelog entry with no bullets. That pin
 cost 28 releases of changelog history (#1112).
 
 - Semantic versioning still comes from conventional commits and `semantic-release`.
-- Raw release notes are generated deterministically from `master` PR merge commits reachable between the previous tag and the new tag.
+- Raw release notes are generated deterministically from `master` PR merge commits reachable between the previous tag and the new tag. The previous tag is the last release that semantic-release found, so a stable release never starts from a prerelease tag.
+- A prerelease tag such as `v2.1.0-beta.1` also includes PRs merged into its branch (`beta`). Those PRs use the ordinary template, so their `## Summary` is published without a `## Product changes` heading, and a PR with no summary is left out.
 - The generator uses merged PR metadata as the source of truth. Master promotion PRs must contain `## Product changes` followed by `## Summary`. A Summary is skipped when it is exactly `None.` or when its first line starts with `None.` followed by an explanation. Any other summary is user-facing; their linked issues supply release-note content.
 - Promotion PRs must also contain release-ready `## Changes Made` details. The generator publishes the full section under "Included Changes", including maintenance changes when the summary is `None.`. It removes HTML comments outside code. The author and reviewer must check that the section covers every included change.
 - When every PR in the range is skipped that way, the generator lists the range's non-merge commits (minus `chore(release)`) under "No user-facing changes" instead of linking to the commit history, so a release never ships notes that say nothing. A range with nothing but the release commit reads "This release contains no code changes."
@@ -228,7 +229,19 @@ No example publishes port 8086 any more. The web server reaches InfluxDB over th
 
 ## Collector Image Health
 
-The `collector` image has a `HEALTHCHECK` that passes while the cron daemon runs. The cron job and the run-on-startup path touch `/tmp/scrutiny-collector-last-run` after a collection exits 0. Set `COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS` to also report unhealthy when that file (or, before the first run, the container start) is older than that many hours. Use about twice your `COLLECTOR_CRON_SCHEDULE` interval, for example `48` for the daily default. The age check is off by default because the schedule is yours to choose. The other collector images do not have this check yet.
+The `collector`, `collector-zfs`, `collector-btrfs`, `collector-mdadm` and `collector-performance` images have a `HEALTHCHECK` that passes while the cron daemon or a collection runs. A `COLLECTOR_*_RUN_STARTUP_SLEEP` longer than about 15 minutes makes the container report unhealthy until the startup collection begins, because neither runs during the sleep. The cron job and the run-on-startup path touch `/tmp/scrutiny-collector-last-run` after a collection exits 0.
+
+Set `COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS` to also report unhealthy when that file (or, before the first run, the container start) is older than that many hours. It must be a whole number. The age check is off by default because the schedule is yours to choose. Use about twice your schedule's interval:
+
+| Image | Default schedule | Suggested value |
+| --- | --- | --- |
+| `collector` | Daily | `48` |
+| `collector-zfs`, `collector-btrfs`, `collector-mdadm` | Every 15 minutes | `1` |
+| `collector-performance` | Weekly | `336` |
+
+The age check detects runs that fail as a whole, for example when the web server is unreachable. A run that only fails to upload one drive, pool or array logs the error and still counts as successful.
+
+The `collector-omnibus` image has no `HEALTHCHECK`.
 
 ## Zeus MDADM Testing Notes
 

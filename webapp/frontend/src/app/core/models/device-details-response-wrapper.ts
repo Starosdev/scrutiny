@@ -16,6 +16,8 @@ export interface DeviceDetailsResponseWrapper {
         // is what separates "never enabled" from "running under a host id this
         // drive's host does not share".
         filesystem_collector_reporting?: boolean;
+        // Omitted when unknown, for example while missed ping alerts are off.
+        stale?: boolean;
     };
     metadata: { [key: string]: AttributeMetadataModel } | { [key: number]: AttributeMetadataModel };
 }

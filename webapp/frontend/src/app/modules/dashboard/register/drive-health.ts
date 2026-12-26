@@ -28,7 +28,7 @@ export function staleReading(date?: string): boolean {
     return Date.parse(date) < Date.now() - 14 * 86400000;
 }
 
-export function driveHealth({ device, smart }: DeviceSummaryModel, threshold: MetricsStatusThreshold) {
+export function driveHealth({ device, smart, stale }: DeviceSummaryModel, threshold: MetricsStatusThreshold) {
     const measured = hasReading(smart);
     const health = DeviceStatusPipe.deviceStatusForModelWithThreshold(device, measured, threshold) as DriveHealth;
     const status = device.device_status & (threshold || MetricsStatusThreshold.Both);
@@ -44,7 +44,7 @@ export function driveHealth({ device, smart }: DeviceSummaryModel, threshold: Me
         health,
         evidence,
         risk: riskLabels[smart?.risk_category],
-        stale: staleReading(smart?.collector_date),
+        stale: stale ? 'Not reporting' : staleReading(smart?.collector_date) ? 'Over 2 weeks old' : '',
         source: source || (measured ? device.device_protocol : 'Check collector'),
     };
 }

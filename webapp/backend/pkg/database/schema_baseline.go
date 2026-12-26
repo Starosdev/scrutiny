@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -280,6 +281,12 @@ func classifySQLiteDatabase(db *gorm.DB) (fresh bool, err error) {
 	return false, nil
 }
 
+// readOnlySQLiteDSN is the read-only connection string for the database file at path. The path is
+// escaped, because SQLite would read a '?', '#' or '%' in it as part of the URI and open another file.
+func readOnlySQLiteDSN(path string) string {
+	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?mode=ro"
+}
+
 // precheckSQLiteDatabase classifies the SQLite database at path over a read-only connection and
 // returns ErrDatabaseTooOld for a database Migrate would refuse, so the refusal happens before the
 // normal connection sets journal_mode=WAL on it. A missing file is a new install. Any other
@@ -288,7 +295,7 @@ func precheckSQLiteDatabase(path string, logger logrus.FieldLogger) error {
 	if _, err := os.Stat(path); err != nil {
 		return nil
 	}
-	db, err := gorm.Open(sqlite.Open("file:"+path+"?mode=ro"), &gorm.Config{
+	db, err := gorm.Open(sqlite.Open(readOnlySQLiteDSN(path)), &gorm.Config{
 		Logger: gormLogger.Default.LogMode(gormLogger.Silent),
 	})
 	if err != nil {

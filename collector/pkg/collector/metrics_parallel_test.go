@@ -88,10 +88,12 @@ func TestMetricsCollector_ReportSkipped_OneScanErrorPerDevice(t *testing.T) {
 		body = string(b)
 		require.Equal(t, "/api/collector/scan-error", req.URL.Path)
 	})
+	mc.config.Set("host.id", "nas-01")
 	mc.reportSkipped([]detect.SkippedDevice{{DeviceName: "sdb", Reason: "smartctl --info failed for sdb: exit status 2"}})
 	require.Equal(t, int32(1), atomic.LoadInt32(&posts))
 	require.Contains(t, body, `"error_type":"info"`)
 	require.Contains(t, body, `"device_name":"sdb"`)
+	require.Contains(t, body, `"host_id":"nas-01"`)
 }
 
 func TestMetricsCollector_CollectAll_InvalidParallelismFallsBackToOne(t *testing.T) {

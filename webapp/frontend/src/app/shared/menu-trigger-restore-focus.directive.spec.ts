@@ -119,6 +119,21 @@ describe('MenuTriggerRestoreFocusDirective', () => {
             expect(document.activeElement).toBe(triggerElement);
         }));
 
+        it('restores focus on repeated opens without changing the trigger preference', fakeAsync(() => {
+            for (let i = 0; i < 2; i++) {
+                host.trigger.openMenu();
+                fixture.detectChanges();
+                flush();
+                host.trigger.closeMenu();
+                fixture.detectChanges();
+                flush();
+
+                expect(document.activeElement).toBe(triggerElement);
+                expect(host.trigger.restoreFocus).toBeTrue();
+            }
+            expect(focusSpy).toHaveBeenCalledTimes(2);
+        }));
+
         it('takes focus restoration over from the menu trigger', fakeAsync(() => {
             expect(host.trigger.restoreFocus).toBeTrue();
 

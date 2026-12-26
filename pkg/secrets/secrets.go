@@ -37,7 +37,7 @@ const (
 	lockSuffix      = ".lock"
 	staleLockAge    = 30 * time.Second
 	lockPollEvery   = 10 * time.Millisecond
-	lockWaitTimeout = 10 * time.Second
+	lockWaitTimeout = staleLockAge + 5*time.Second // outlasts the lock of a crashed holder
 	maxAttempts     = 5
 )
 
@@ -164,14 +164,28 @@ func publishLocked(path, tmpName string) (bool, error) {
 }
 
 // acquireLock creates lockPath exclusively, waiting for a holder to finish. A lock older than
-// staleLockAge belongs to a crashed process and is removed.
+// staleLockAge belongs to a crashed process and is removed. The lock file holds a random owner value,
+// so a holder that was only slow does not remove the lock of the caller that took over from it.
 func acquireLock(lockPath string) (release func(), err error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return nil, fmt.Errorf("lock %s: %w", lockPath, err)
+	}
+	owner := hex.EncodeToString(buf)
 	deadline := time.Now().Add(lockWaitTimeout)
 	for {
 		f, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
-			_ = f.Close()
-			return func() { _ = os.Remove(lockPath) }, nil
+			_, err = f.WriteString(owner)
+			if err = errors.Join(err, f.Close()); err != nil {
+				_ = os.Remove(lockPath)
+				return nil, fmt.Errorf("lock %s: %w", lockPath, err)
+			}
+			return func() {
+				if holder, readErr := readRegular(lockPath); readErr == nil && holder == owner {
+					_ = os.Remove(lockPath)
+				}
+			}, nil
 		}
 		if !errors.Is(err, os.ErrExist) {
 			return nil, fmt.Errorf("lock %s: %w", lockPath, err)

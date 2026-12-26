@@ -380,6 +380,23 @@ describe('DetailComponent', () => {
         expect(component.reasons).toEqual([]);
     });
 
+    it('says when the drive stopped reporting, before the two-week reading age', () => {
+        Object.assign(TestBed.inject(InterfaceService), { classic: false });
+        fixture.destroy();
+        fixture = TestBed.createComponent(DetailComponent);
+        fixture.detectChanges();
+        const notices = (stale: boolean | undefined, ageDays: number) => {
+            const date = new Date(Date.now() - ageDays * 86400000).toISOString();
+            dataSubject.next({ data: { device: { device_id: 'disk', device_protocol: 'ATA' }, smart_results: [{ date, attrs: {} }], stale }, metadata: {} });
+            fixture.detectChanges();
+            return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.rg-notice')).map((el) => el.textContent);
+        };
+        expect(notices(true, 1)).toEqual([jasmine.stringContaining('Not reporting.')]);
+        expect(notices(true, 20)).toEqual([jasmine.stringContaining('Not reporting.')]);
+        expect(notices(undefined, 20)).toEqual([jasmine.stringContaining('over two weeks old')]);
+        expect(notices(false, 1)).toEqual([]);
+    });
+
     it('explains retained failures, overrides and daily counter changes', () => {
         Object.assign(TestBed.inject(InterfaceService), { classic: false });
         const detail = TestBed.createComponent(DetailComponent).componentInstance;
@@ -413,6 +430,31 @@ describe('DetailComponent', () => {
         expect(detail.section).toBe('SMART');
     });
 
+    it('returns focus to Drive actions before a dialog captures its return target', async () => {
+        Object.assign(TestBed.inject(InterfaceService), { classic: false });
+        const detail = TestBed.createComponent(DetailComponent);
+        detail.detectChanges();
+        dataSubject.next({ data: { device: { device_id: 'disk', device_protocol: 'ATA', device_status: 0 }, smart_results: [] }, metadata: {} });
+        detail.detectChanges();
+        const trigger = detail.nativeElement.querySelector('[aria-label="Drive actions"]') as HTMLButtonElement;
+        mockDialog.open.and.callFake(() => {
+            expect(document.activeElement).toBe(trigger);
+            return { componentInstance: { changed: false }, afterClosed: () => of(undefined) } as never;
+        });
+
+        for (const action of ['Drive settings', 'Archive…', 'Delete…']) {
+            trigger.click();
+            detail.detectChanges();
+            await detail.whenStable();
+            const item = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((button) => button.textContent.trim() === action)!;
+            item.focus();
+            item.click();
+            detail.detectChanges();
+            await detail.whenStable();
+        }
+        expect(mockDialog.open).toHaveBeenCalledTimes(3);
+    });
+
     it('handles archive, delete and unarchive failures and returns only after success', () => {
         const router = TestBed.inject(Router);
         const back = spyOn(router, 'navigateByUrl');
@@ -435,6 +477,42 @@ describe('DetailComponent', () => {
         component.manage('archive');
         expect(unarchiveDevice).toHaveBeenCalledWith('disk');
         expect(back).toHaveBeenCalledOnceWith('/dashboard');
+    });
+
+    it('moves between drives with the arrow keys, but not while they are in use elsewhere', () => {
+        const go = spyOn(TestBed.inject(Router), 'navigate');
+        const dialog = mockDialog as unknown as { openDialogs: unknown[] };
+        dialog.openDialogs = [];
+        Object.assign(component, { classic: false });
+        component.register.order = ['a', 'b', 'c'];
+        component.device.device_id = 'b';
+        const press = (key: string, init: KeyboardEventInit = {}, target: Element = document.body) =>
+            target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+
+        press('ArrowRight');
+        press('ArrowLeft');
+        expect(go.calls.allArgs()).toEqual([[['/device', 'c']], [['/device', 'a']]]);
+        go.calls.reset();
+
+        for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+            press('ArrowRight', { [modifier]: true });
+            press('ArrowLeft', { [modifier]: true });
+        }
+        press('ArrowRight', { repeat: true });
+        const input = document.body.appendChild(document.createElement('input'));
+        press('ArrowRight', {}, input);
+        input.remove();
+        dialog.openDialogs = [{}];
+        press('ArrowRight');
+        dialog.openDialogs = [];
+        component.device.device_id = 'c';
+        press('ArrowRight');
+        component.device.device_id = 'elsewhere';
+        press('ArrowRight');
+        Object.assign(component, { classic: true });
+        component.device.device_id = 'b';
+        press('ArrowRight');
+        expect(go).not.toHaveBeenCalled();
     });
 
     it('refreshes partial settings and reports failed reads and resets', () => {

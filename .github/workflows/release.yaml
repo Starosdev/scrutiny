@@ -83,7 +83,8 @@ jobs:
           push: false
           tags: scrutiny-release-validation-${{ matrix.image }}
           cache-from: type=gha,scope=release-validation-${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=release-validation-${{ matrix.image }}
+          # min: see docker-build.yaml
+          cache-to: type=gha,mode=min,scope=release-validation-${{ matrix.image }}
 
   release:
     name: Semantic Release
@@ -167,13 +168,6 @@ jobs:
         # not the pre-release workspace state, so runtime banners and API
         # version surfaces stay on the semantic version.
 
-      - name: Get previous tag
-        id: prev_tag
-        if: steps.semantic.outputs.new_release_published == 'true'
-        run: |
-          PREV_TAG=$(git describe --tags --abbrev=0 "v${{ steps.semantic.outputs.new_release_version }}^" 2>/dev/null || echo "")
-          echo "tag=$PREV_TAG" >> "$GITHUB_OUTPUT"
-
       # The tag and release already exist here. A notes failure must not take the
       # binary build and asset upload down with it: notes are repairable afterwards
       # with generate-release-notes.sh and gh release edit, assets are not.
@@ -186,7 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x .github/scripts/generate-release-notes.sh
-          if .github/scripts/generate-release-notes.sh "${{ steps.prev_tag.outputs.tag }}" "v${{ steps.semantic.outputs.new_release_version }}" > /tmp/release-notes-raw.md; then
+          if .github/scripts/generate-release-notes.sh "${{ steps.semantic.outputs.last_release_tag }}" "v${{ steps.semantic.outputs.new_release_version }}" > /tmp/release-notes-raw.md; then
             cp /tmp/release-notes-raw.md /tmp/release-notes.md
           else
             echo "::error::Release note generation failed; release notes need manual repair. Binaries and assets still upload."

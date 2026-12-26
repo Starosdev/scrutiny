@@ -34,7 +34,7 @@ s6-svwait -u /run/service/scrutiny
 until $(curl --output /dev/null --silent --head --fail http://localhost:8080/api/health); do log_info "scrutiny api not ready" && sleep 5; done
 
 log_info "starting ZFS collector (run-once mode)"
-COLLECTOR_CRON_SCHEDULE= /opt/scrutiny/bin/scrutiny-collector-zfs run
+COLLECTOR_CRON_SCHEDULE= flock --verbose -w 300 /run/scrutiny-collector-zfs.lock /opt/scrutiny/bin/scrutiny-collector-zfs run
 
 touch /tmp/zfs-collector-init-performed
 s6-svc -D /run/service/collector-zfs-once

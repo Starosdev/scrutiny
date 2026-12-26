@@ -42,28 +42,22 @@ jobs:
             package-lock.json
             webapp/frontend/package-lock.json
 
-      - name: Test audit policy
-        run: node --test .github/scripts/audit-release-tooling.test.mjs
+      - name: Test release configuration
+        run: node --test .github/scripts/release-config.test.mjs
 
       - name: Install release tooling
         run: npm ci --ignore-scripts
 
-      # Allowlists advisories in npm's own bundled dependencies until a fixed npm
-      # release exists (issue 927). Every other finding still fails the step.
       - name: Audit release tooling
-        run: node .github/scripts/audit-release-tooling.mjs
+        run: npm audit
 
       - name: Install frontend dependencies
         working-directory: webapp/frontend
         run: npm ci --ignore-scripts
 
-      # Same script and allowlist. The frontend bundles no npm, so the bundled
-      # exception cannot apply here: only an advisory with no patched release
-      # (UNPATCHED_ADVISORIES), or a moderate-or-lower one on a dev-only package
-      # (DEV_ONLY_ADVISORIES), can pass.
       - name: Audit frontend dependencies
         working-directory: webapp/frontend
-        run: node ../../.github/scripts/audit-release-tooling.mjs
+        run: npm audit
 
   go-vulnerability:
     name: govulncheck

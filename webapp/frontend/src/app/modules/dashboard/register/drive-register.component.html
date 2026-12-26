@@ -32,6 +32,12 @@
                         {{ totals[status] }} {{ status === 'unknown' ? 'no data' : status }}
                     </button>
                 }
+                @if (totals.not_reporting || q.notReporting) {
+                    <button type="button" class="rg-unknown" [attr.aria-pressed]="q.notReporting" (click)="filter({ notReporting: !q.notReporting })">
+                        <mat-icon svgIcon="schedule" />
+                        {{ totals.not_reporting ?? 0 }} not reporting
+                    </button>
+                }
             </div>
         }
     </div>
@@ -89,7 +95,7 @@
                                 }
                             </select>
                         }
-                        <button class="rg-button" [attr.aria-pressed]="q.archived" (click)="filter({ archived: !q.archived, host: '' })">
+                        <button class="rg-button" [attr.aria-pressed]="q.archived" (click)="filter({ archived: !q.archived, host: '', notReporting: false })">
                             {{ q.archived ? 'Show active' : 'Archived' }}
                         </button>
                     </div>
@@ -101,7 +107,8 @@
                 <button [attr.aria-pressed]="view() === 'cards'" (click)="state.view.set('cards')">Cards</button>
                 <button [attr.aria-pressed]="view() === 'temperature'" (click)="state.view.set('temperature')">Temperature</button>
                 @if (view() === 'list') {
-                    <button class="rg-button" [attr.aria-pressed]="comparing()" (click)="comparing.set(!comparing())">Compare</button>
+                    <button class="rg-button" [attr.aria-pressed]="comparing()" (click)="toggleComparing()">Compare</button>
+                    <button class="rg-button" [attr.aria-pressed]="managing()" (click)="toggleManaging()">Manage</button>
                 }
             </div>
         </div>
@@ -188,14 +195,26 @@
                 }
             </div>
         }
-        @if (q.search || q.host || q.health) {
-            <div class="rg-controls rg-notice">{{ q.search }} {{ q.host }} {{ labels[q.health] }} <button class="rg-button" (click)="clear()">Clear filters</button></div>
+        @if (q.search || q.host || q.health || q.notReporting) {
+            <div class="rg-controls rg-notice">
+                {{ q.search }} {{ q.host }} {{ labels[q.health] }} {{ q.notReporting ? 'Not reporting' : '' }} <button class="rg-button" (click)="clear()">Clear filters</button>
+            </div>
         }
         @if (comparing()) {
             <div class="rg-controls rg-notice">
                 Select 2 to 4 drives.
                 <button class="rg-button" [disabled]="selected().length < 2" (click)="state.view.set('compare')">Compare ({{ selected().length }})</button>
                 <button class="rg-button" (click)="selected.set([])">Clear selection</button>
+            </div>
+        }
+        @if (managing()) {
+            <div class="rg-controls rg-notice" role="group" aria-label="Manage drives">
+                <span role="status">{{ managed().length }} selected</span>
+                <button class="rg-button" [disabled]="!rows().length" (click)="managePage()">{{ pageManaged() ? 'Deselect page' : 'Select page' }}</button>
+                <button class="rg-button" [disabled]="!managed().length" (click)="runManaged(q.archived ? 'unarchive' : 'archive')">
+                    {{ q.archived ? 'Unarchive…' : 'Archive…' }}
+                </button>
+                <button class="rg-button rg-failed" [disabled]="!managed().length" (click)="runManaged('delete')">Delete…</button>
             </div>
         }
         <div class="inventory" [class.grouped]="!overview && totals?.hosts.length > 1">
@@ -229,7 +248,7 @@
             }
             <div class="list">
                 @if (visible().length) {
-                    <div class="columns headings" [class.selecting]="comparing()" aria-hidden="true">
+                    <div class="columns headings" [class.selecting]="comparing() || managing()" aria-hidden="true">
                         <span>Drive</span><span>Health</span><span>Latest evidence</span><span>Temp.</span><span>Capacity</span><span>Reported</span>
                     </div>
                 }
@@ -245,6 +264,14 @@
                                     [checked]="ids().includes(d.device_id)"
                                     [disabled]="selected().length >= 4 && !ids().includes(d.device_id)"
                                     (change)="select(row.item)"
+                            /></label>
+                        } @else if (managing()) {
+                            <label
+                                ><input
+                                    type="checkbox"
+                                    [attr.aria-label]="'Select ' + title(row.item) + ' ' + d.host_id"
+                                    [checked]="managedIds().has(d.device_id)"
+                                    (change)="manage(row.item)"
                             /></label>
                         }
                         <a [id]="'drive-' + row.id" class="columns" [routerLink]="['/device', row.id]" (click)="remember(row.id)">
@@ -269,7 +296,7 @@
                             <code>{{ d.capacity | fileSize: cfg?.file_size_si_units }}</code>
                             <span class="date">
                                 @if (row.stale) {
-                                    <strong class="rg-unknown">Over 2 weeks old </strong>
+                                    <strong class="rg-unknown">{{ row.stale }} </strong>
                                 }
                                 {{ (smart?.collector_date | date: 'short') || 'No report' }}</span
                             >
@@ -277,7 +304,7 @@
                     </div>
                 } @empty {
                     <div class="rg-notice" role="status">
-                        @if (q.search || q.host || q.health) {
+                        @if (q.search || q.host || q.health || q.notReporting) {
                             No matching drives.
                         } @else if (overview && totals && totals.failed + totals.unknown > 0) {
                             No exceptions on this page. Check earlier pages.

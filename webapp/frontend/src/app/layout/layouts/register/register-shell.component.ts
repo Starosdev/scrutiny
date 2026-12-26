@@ -57,6 +57,7 @@ export class RegisterShellComponent {
     private destination(url: string): string {
         const path = url.split(/[/?#]/)[1];
         if (path === 'hosts' || path === 'workload' || path === 'mobile-settings') return path;
+        if (path === 'api-tokens') return 'mobile-settings';
         if (/^(storage|mdadm|btrfs-|zfs-)/.test(path)) return 'storage';
         return 'drives';
     }

@@ -7,6 +7,7 @@ import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { getVersionUrl } from 'app/shared/release-url.utils';
 
 @Component({
     selector: 'mobile-settings',
@@ -22,6 +23,7 @@ export class MobileSettingsComponent {
     readonly config$ = inject(ScrutinyConfigService).config$;
 
     readonly ui = inject(InterfaceService);
+    readonly getVersionUrl = getVersionUrl;
     readonly sections = [
         ['Display', 'Appearance, units and card layout'],
         ['Health and alerts', 'Status thresholds, collectors, notifications and quiet hours'],

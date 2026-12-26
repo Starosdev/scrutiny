@@ -1,0 +1,83 @@
+<section class="register-page" aria-labelledby="api-tokens-title">
+    <div class="rg-heading">
+        <div>
+            <h1 #heading id="api-tokens-title" tabindex="-1">API tokens</h1>
+            <p>Give each collector, app or script its own token, so you can revoke one without changing the rest.</p>
+        </div>
+    </div>
+
+    @if (created(); as secret) {
+        <div class="rg-notice">
+            <p role="status">
+                <strong>Copy the token for "{{ secret.name }}" now.</strong> Scrutiny cannot show it again.
+            </p>
+            <div class="fields">
+                <input #tokenField type="text" class="secret" readonly aria-label="New API token" [value]="secret.token" (focus)="tokenField.select()" />
+                <button type="button" class="rg-button" (click)="copy()">Copy</button>
+                <button type="button" class="rg-button" (click)="done()">Done</button>
+                <span role="status">{{ copyResult() }}</span>
+            </div>
+        </div>
+    } @else if (!authEnabled) {
+        <div class="rg-notice">
+            Sign-in is off, so tokens cannot be created and requests do not need one. Set <code>web.auth.enabled: true</code> in <code>scrutiny.yaml</code> to use tokens.
+        </div>
+    } @else {
+        <form class="fields" (ngSubmit)="create()">
+            <label>Name <input type="text" name="name" required maxlength="100" autocomplete="off" [(ngModel)]="name" /></label>
+            <label>
+                Access
+                <select name="scope" [(ngModel)]="scope">
+                    @for (option of scopes; track option[0]) {
+                        <option [value]="option[0]">{{ option[1] }}</option>
+                    }
+                </select>
+            </label>
+            <label>Expires after (optional) <input type="date" name="expires" [min]="today" [(ngModel)]="expires" /></label>
+            <button type="submit" class="rg-button" [disabled]="busy() || !name.trim()">Create token</button>
+        </form>
+    }
+
+    @if (actionError()) {
+        <div class="rg-notice" role="alert">{{ actionError() }}</div>
+    }
+
+    @if (loadError()) {
+        <div class="rg-notice" role="alert">{{ loadError() }} <button type="button" class="rg-button" (click)="load()">Retry</button></div>
+    } @else if (!tokens()) {
+        <p role="status">Loading API tokens…</p>
+    } @else if (!tokens().length) {
+        <p>No API tokens yet.</p>
+    } @else {
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Access</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Last used</th>
+                    <th scope="col">Expires</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (token of tokens(); track token.id) {
+                    @let state = status(token);
+                    <tr>
+                        <th scope="row">{{ token.name }}</th>
+                        <td data-label="Access">{{ scopeLabel(token.scope) }}</td>
+                        <td data-label="Created">{{ token.created_at | date: 'short' }}</td>
+                        <td data-label="Last used">{{ (token.last_used_at | date: 'short') || 'Never' }}</td>
+                        <td data-label="Expires">{{ (token.expires_at | date: 'short') || 'Never' }}</td>
+                        <td data-label="Status">
+                            {{ state }}
+                            @if (!token.revoked) {
+                                <button type="button" class="rg-button" [disabled]="busy()" [attr.aria-label]="'Revoke ' + token.name" (click)="revoke(token)">Revoke</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>

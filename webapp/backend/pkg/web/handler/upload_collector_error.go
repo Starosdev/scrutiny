@@ -3,6 +3,7 @@ package handler
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database"
@@ -22,6 +23,8 @@ type CollectorErrorRequest struct {
 	// DeviceName is an optional hint used when no WWN is available (e.g. during --info).
 	// It is included in the notification subject so operators can identify the device.
 	DeviceName string `json:"device_name"`
+	// HostID is the collector's host.id. Only scan errors use it; older collectors do not send it.
+	HostID string `json:"host_id"`
 }
 
 // sendNotificationViaGate dispatches n through the NOTIFICATION_GATE middleware if present,
@@ -86,10 +89,9 @@ func UploadCollectorError(c *gin.Context) {
 }
 
 // UploadCollectorScanError handles POST /api/collector/scan-error.
-// The collector calls this endpoint when smartctl --scan itself fails (no devices
-// available to attach the error to). The notification is sent host-scoped rather
-// than device-scoped. An optional device_name hint in the payload is used to
-// produce a more informative notification subject when no WWN is available.
+// The collector calls this endpoint when smartctl --scan itself fails, and when --info
+// cannot identify a device, so there is no registered device to attach the error to.
+// The optional device_name and host_id in the payload say where the error happened.
 func UploadCollectorScanError(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 	appConfig := c.MustGet("CONFIG").(config.Interface)
@@ -109,12 +111,12 @@ func UploadCollectorScanError(c *gin.Context) {
 		return
 	}
 
-	// For scan errors we have no specific device. Populate DeviceName from the request
-	// hint (if provided) so the notification subject is more informative than "(unknown device)".
-	device := models.Device{DeviceName: req.DeviceName}
+	// There is no registered device, so the notification names the request's device and host.
+	hostID := strings.TrimSpace(req.HostID)
+	device := models.Device{DeviceName: req.DeviceName, HostId: hostID}
 	errorNotify := notify.NewCollectorError(logger, appConfig, &device, req.ErrorType, req.ErrorMessage)
 	errorNotify.LoadDatabaseUrls(c, deviceRepo)
-	sendNotificationViaGate(c, logger, &errorNotify, deviceRepo, "scan:"+req.DeviceName, req.ErrorType, req.ErrorMessage)
+	sendNotificationViaGate(c, logger, &errorNotify, deviceRepo, "scan:"+hostID+":"+req.DeviceName, req.ErrorType, req.ErrorMessage)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

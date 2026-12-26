@@ -4,17 +4,22 @@
 
 
 ########
-FROM golang:1.27-trixie AS backendbuild
+FROM --platform=${BUILDPLATFORM} golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS backendbuild
 
 WORKDIR /go/src/github.com/analogj/scrutiny
 
 COPY . /go/src/github.com/analogj/scrutiny
 
 RUN apt-get update && apt-get install -y file && rm -rf /var/lib/apt/lists/*
+# Cross-compile for the target platform. Compiling under emulation takes several times as long.
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETVARIANT
+RUN go env -w GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v}
 RUN make binary-clean binary-collector
 
 ########
-FROM debian:trixie-slim AS runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime
 WORKDIR /opt/scrutiny
 ENV PATH="/opt/scrutiny/bin:${PATH}"
 
@@ -37,8 +42,8 @@ RUN chmod +x /opt/scrutiny/bin/scrutiny-collector-metrics && \
 
 # Collectors run as root on purpose: smartctl needs raw device access (CAP_SYS_RAWIO / CAP_SYS_ADMIN)
 # and the cron daemon needs root. Lock the container down with cap_drop and an explicit cap_add instead.
-# The check passes while cron runs. Set COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS to also fail when no
-# collection has succeeded for that long (see docs/DEPLOYMENTS.md).
+# The check passes while cron or a collection runs. Set COLLECTOR_HEALTHCHECK_MAX_AGE_HOURS to also
+# fail when no collection has succeeded for that long (see docs/DEPLOYMENTS.md).
 HEALTHCHECK --interval=5m --timeout=10s --start-period=1m --retries=3 \
     CMD ["/healthcheck-collector.sh"]
 

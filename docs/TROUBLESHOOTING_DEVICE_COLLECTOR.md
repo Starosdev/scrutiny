@@ -591,6 +591,16 @@ cron and startup jobs pass this override. Removing the environment variable alon
 does not disable a schedule in the YAML file. Standalone scheduled runs without
 this override retain their configured schedule.
 
+### Overlapping runs in the Docker images
+
+In the all-in-one image, scheduled runs, startup runs, and the dashboard's **Run
+collectors** action never run the same collector twice at once. The later run waits
+up to 5 minutes for the earlier one. If the earlier run is still active after that,
+the later run is skipped: cron and startup runs log `flock: timeout while waiting to
+get lock`, and the dashboard action logs that the collector was skipped. Different
+collectors can still run at the same time. Cron runs in the single-collector images
+follow the same rule. A collector you start yourself with `docker exec` does not wait.
+
 ### Optional collectors in the dashboard
 
 The dashboard's **Run collectors** action runs SMART by default. It runs ZFS and

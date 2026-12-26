@@ -99,6 +99,7 @@ type DeviceRepo interface {
 	GetBtrfsFilesystemDetails(ctx context.Context, uuid string) (models.BtrfsFilesystem, error)
 	UpdateBtrfsFilesystemArchived(ctx context.Context, uuid string, archived bool) error
 	UpdateBtrfsFilesystemMuted(ctx context.Context, uuid string, muted bool) error
+	UpdateBtrfsFilesystemAcknowledged(ctx context.Context, uuid string, acknowledged bool) error
 	UpdateBtrfsFilesystemLabel(ctx context.Context, uuid string, label string) error
 	DeleteBtrfsFilesystem(ctx context.Context, uuid string) error
 	GetBtrfsFilesystemsSummary(ctx context.Context) (map[string]*models.BtrfsFilesystem, error)
@@ -136,6 +137,7 @@ type DeviceRepo interface {
 	GetZFSPoolDetails(ctx context.Context, guid string) (models.ZFSPool, error)
 	UpdateZFSPoolArchived(ctx context.Context, guid string, archived bool) error
 	UpdateZFSPoolMuted(ctx context.Context, guid string, muted bool) error
+	UpdateZFSPoolAcknowledged(ctx context.Context, guid string, acknowledged bool) error
 	UpdateZFSPoolLabel(ctx context.Context, guid string, label string) error
 	DeleteZFSPool(ctx context.Context, guid string) error
 	GetZFSPoolsSummary(ctx context.Context) (map[string]*models.ZFSPool, error)

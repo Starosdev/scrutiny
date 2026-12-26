@@ -48,7 +48,7 @@ func (d *Detect) findMissingDevices(detectedDevices []models.Device) ([]models.D
 
 		// check if device is already detected.
 		diskName := strings.TrimPrefix(disk.Name, DevicePrefix())
-		if deviceAlreadyDetected(detectedDevices, diskName) {
+		if deviceAlreadyDetected(detectedDevices, diskName) || d.excludedByConfig(DeviceFullPath(diskName)) {
 			continue
 		}
 
@@ -80,6 +80,21 @@ func (d *Detect) shouldIgnoreDisk(disk *ghw.Disk) bool {
 	default:
 		return false
 	}
+}
+
+// excludedByConfig reports whether the config keeps deviceFile out of the scan results: it is
+// marked "ignore", or an allow list exists without it. TransformDetectedDevices already removed
+// such a device, so manual detection must not add it back.
+func (d *Detect) excludedByConfig(deviceFile string) bool {
+	if !d.Config.IsAllowlistedDevice(deviceFile) {
+		return true
+	}
+	for _, override := range d.Config.GetDeviceOverrides() {
+		if override.Ignore && sameDeviceFile(override.Device, deviceFile) {
+			return true
+		}
+	}
+	return false
 }
 
 // deviceAlreadyDetected reports whether diskName is already present in detectedDevices.

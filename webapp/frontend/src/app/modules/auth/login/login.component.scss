@@ -190,7 +190,8 @@
     color: rgba(0, 0, 0, 0.7);
 
     code {
-        word-break: break-all;
+        // Breaks a path at a slash first, and inside a word only when it cannot fit.
+        overflow-wrap: anywhere;
     }
 
     @media (prefers-color-scheme: dark) {

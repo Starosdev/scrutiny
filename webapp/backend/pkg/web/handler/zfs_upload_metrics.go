@@ -38,18 +38,8 @@ func UploadZFSPoolMetrics(c *gin.Context) {
 	// Ensure the GUID matches the URL parameter
 	pool.GUID = guid
 
-	// The previous state has to be read before the register call replaces it.
-	// A read error other than not-found leaves the previous state unknown, and
-	// comparing against an unknown state would report every existing error
-	// total as new, so that upload skips the notification check.
-	var previous *models.ZFSPool
-	previousKnown := true
-	if stored, err := deviceRepo.GetZFSPoolDetails(c, guid); err == nil {
-		previous = &stored
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		logger.Warnf("Could not read previous ZFS state for pool %s, skipping notification check: %v", guid, err)
-		previousKnown = false
-	}
+	previous, previousKnown := previousZFSState(c, deviceRepo, logger, guid)
+	pool.KeepUnread(previous)
 
 	// Update the pool in the database
 	if err := deviceRepo.RegisterZFSPool(c, pool); err != nil {
@@ -66,7 +56,7 @@ func UploadZFSPoolMetrics(c *gin.Context) {
 	}
 
 	if previousKnown {
-		maybeNotifyZFS(c, deviceRepo, logger, previous, &pool)
+		maybeNotifyZFS(c, deviceRepo, logger, previous, &pool, false)
 	}
 
 	if collectorVal, exists := c.Get("METRICS_COLLECTOR"); exists {
@@ -80,11 +70,29 @@ func UploadZFSPoolMetrics(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
-func maybeNotifyZFS(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, previous *models.ZFSPool, current *models.ZFSPool) {
+// previousZFSState returns the stored pool, or nil when there is none. It has to
+// be read before a register call replaces it. A read error other than not-found
+// leaves the previous state unknown, and comparing against an unknown state
+// would report every existing error total as new, so known is false and the
+// caller skips the notification check.
+func previousZFSState(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, guid string) (previous *models.ZFSPool, known bool) {
+	stored, err := deviceRepo.GetZFSPoolDetails(c, guid)
+	if err == nil {
+		return &stored, true
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, true
+	}
+	logger.Warnf("Could not read previous ZFS state for pool %s, skipping notification check: %v", guid, err)
+	return nil, false
+}
+
+func maybeNotifyZFS(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, previous *models.ZFSPool, current *models.ZFSPool, registration bool) {
 	notifyStateChange(c, deviceRepo, logger, stateNotification{
-		kind:       "ZFS pool",
-		identifier: current.GUID,
-		silenced:   previous != nil && (previous.Muted || previous.Archived),
+		kind:         "ZFS pool",
+		identifier:   current.GUID,
+		silenced:     previous != nil && (previous.Muted || previous.Archived),
+		registration: registration,
 		failureTypes: func(repeat bool, usageThreshold int) []string {
 			return notify.ZFSFailureTypes(previous, current, repeat, usageThreshold)
 		},

@@ -21,9 +21,8 @@ interface TemperatureTooltipOptions {
 }
 
 /**
- * provenanceFor reports what a slot represents: a reading, a value interpolated by
- * alignTemperatureChartSeries, or a null slot that can still name the series' nearest real
- * reading. It is a callback rather than a captured array because _updateTemperatureChartSeries
+ * provenanceFor reports what a slot represents: a reading, or a slot without one that can
+ * still name the series' last reading and when it was taken. It is a callback rather than a captured array because _updateTemperatureChartSeries
  * replaces the series without rebuilding this closure, so a snapshot would go stale on every
  * refresh.
  */
@@ -80,14 +79,9 @@ export function createTemperatureChartTooltip(
             if (provenance?.kind === 'stale') {
                 const readingTime = formatDate(provenance.at, angularDateFormat('', timeFormat), 'en-US');
                 value.textContent = `${TemperaturePipe.formatTemperature(provenance.value, temperatureUnit, true)} @ ${readingTime}`;
-                value.title = `No reading at this time. Nearest reading was taken at ${readingTime}.`;
+                value.title = `No reading at this time. Last reading was taken at ${readingTime}.`;
             } else {
-                const formatted = String(TemperaturePipe.formatTemperature(series[seriesIndex]?.[dataPointIndex], temperatureUnit, true));
-                const estimated = provenance?.kind === 'estimated';
-                value.textContent = estimated ? `~${formatted}` : formatted;
-                if (estimated) {
-                    value.title = 'Estimated between readings';
-                }
+                value.textContent = String(TemperaturePipe.formatTemperature(series[seriesIndex]?.[dataPointIndex], temperatureUnit, true));
             }
             valueGroup.appendChild(value);
 

@@ -11,6 +11,27 @@
                 </div>
             </div>
             <div class="flex items-center">
+                @if (filesystem.unacknowledged_errors) {
+                    <button
+                        mat-stroked-button
+                        data-testid="acknowledge-errors"
+                        class="mr-2"
+                        (click)="setAcknowledged(true)"
+                        matTooltip="Stop repeat notifications for these errors. New errors still notify."
+                    >
+                        Acknowledge errors
+                    </button>
+                } @else if (filesystem.acknowledged_errors) {
+                    <button
+                        mat-stroked-button
+                        data-testid="undo-acknowledgment"
+                        class="mr-2"
+                        (click)="setAcknowledged(false)"
+                        [matTooltip]="'Acknowledged ' + (filesystem.acknowledged_errors.at | date: (config?.time_format === '12' ? 'MMM dd, yyyy h:mm a' : 'MMM dd, yyyy HH:mm'))"
+                    >
+                        Undo acknowledgment
+                    </button>
+                }
                 <button mat-stroked-button (click)="toggleMuted()">
                     <mat-icon class="icon-size-20" [svgIcon]="filesystem.muted ? 'notifications_off' : 'notifications'"></mat-icon>
                     <span class="ml-2">{{ filesystem.muted ? 'Unmute' : 'Mute' }}</span>

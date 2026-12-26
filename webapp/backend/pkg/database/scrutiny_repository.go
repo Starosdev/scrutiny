@@ -176,7 +176,9 @@ func openSQLiteDatabase(appConfig config.Interface, globalLogger logrus.FieldLog
 // setupInfluxClient creates the InfluxDB client and runs first-time setup when the server is
 // un-initialized. Credentials come from resolveInfluxToken/resolveInfluxPassword: generated at first
 // setup, and the configured or legacy token for an InfluxDB that was already onboarded.
-func setupInfluxClient(ctx context.Context, appConfig config.Interface, globalLogger logrus.FieldLogger) (influxdb2.Client, error) {
+// The server opens several repositories, so only the startup one, which runs the migrations, sets
+// checkToken and logs token problems.
+func setupInfluxClient(ctx context.Context, appConfig config.Interface, globalLogger logrus.FieldLogger, checkToken bool) (influxdb2.Client, error) {
 	// Create a new client using an InfluxDB server base URL and an authentication token
 	influxdbUrl := fmt.Sprintf("%s://%s:%s", appConfig.GetString("web.influxdb.scheme"), appConfig.GetString("web.influxdb.host"), appConfig.GetString("web.influxdb.port"))
 	globalLogger.Debugf("InfluxDB url: %s", influxdbUrl)
@@ -195,6 +197,9 @@ func setupInfluxClient(ctx context.Context, appConfig config.Interface, globalLo
 	token, tokenSource, err := resolveInfluxToken(appConfig, globalLogger, influxSetupComplete)
 	if err != nil {
 		return nil, err
+	}
+	if checkToken {
+		warnIfLegacyInfluxToken(token, tokenSource, globalLogger)
 	}
 	client := influxdb2.NewClientWithOptions(
 		influxdbUrl,
@@ -226,7 +231,7 @@ func setupInfluxClient(ctx context.Context, appConfig config.Interface, globalLo
 			client.Close()
 			return nil, err
 		}
-	} else {
+	} else if checkToken {
 		warnIfInfluxRejectsToken(ctx, client, appConfig.GetString(cfgInfluxDBOrg), tokenSource, globalLogger)
 	}
 	return client, nil
@@ -259,7 +264,7 @@ func newScrutinyRepository(appConfig config.Interface, globalLogger logrus.Field
 		}
 	}()
 
-	client, err := setupInfluxClient(backgroundContext, appConfig, globalLogger)
+	client, err := setupInfluxClient(backgroundContext, appConfig, globalLogger, runMigrations)
 	if err != nil {
 		return nil, err
 	}

@@ -86,6 +86,48 @@ func TestSaveSettingsFilesystemUsageThresholdValidation(t *testing.T) {
 	}
 }
 
+func TestSaveSettingsAutoArchiveValidation(t *testing.T) {
+	for days, status := range map[int]int{0: http.StatusOK, 3650: http.StatusOK, -1: http.StatusBadRequest, 3651: http.StatusBadRequest} {
+		t.Run(fmt.Sprint(days), func(t *testing.T) {
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+			if status == http.StatusOK {
+				repo.EXPECT().SaveSettings(gomock.Any(), gomock.Any()).Return(nil)
+			}
+			response := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(fmt.Sprintf(`{"metrics":{"auto_archive_stale_days":%d}}`, days)))
+			request.Header.Set("Content-Type", "application/json")
+			setupSettingsRouter(t, repo, false).ServeHTTP(response, request)
+			require.Equal(t, status, response.Code, response.Body.String())
+		})
+	}
+}
+
+func TestSettingsResponsesReportConfiguredAutoArchive(t *testing.T) {
+	for configured, expected := range map[string]string{"": "0", "-5": "0", "30": "30"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			t.Run(configured+" "+method, func(t *testing.T) {
+				t.Setenv("SCRUTINY_WEB_DEVICES_AUTO_ARCHIVE_STALE_DAYS", configured)
+				repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+				repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+				if method == http.MethodPost {
+					// The configured value must not replace the saved one.
+					repo.EXPECT().SaveSettings(gomock.Any(), *defaultSettings()).Return(nil)
+				}
+				response := httptest.NewRecorder()
+				request := httptest.NewRequest(method, "/api/settings", strings.NewReader(`{}`))
+				request.Header.Set("Content-Type", "application/json")
+				setupSettingsRouter(t, repo, false).ServeHTTP(response, request)
+
+				require.Equal(t, http.StatusOK, response.Code)
+				var body map[string]json.RawMessage
+				require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+				require.Equal(t, expected, string(body["auto_archive_stale_days_config"]))
+			})
+		}
+	}
+}
+
 func TestSaveSettingsKeepsOmittedValues(t *testing.T) {
 	saved := func() *models.Settings {
 		settings := defaultSettings()

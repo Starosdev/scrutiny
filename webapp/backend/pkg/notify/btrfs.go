@@ -2,6 +2,7 @@ package notify
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,22 +18,28 @@ const NotifyFailureTypeBtrfsDeviceErrors = "BtrfsDeviceErrors"
 const NotifyFailureTypeBtrfsScrubErrors = "BtrfsScrubErrors"
 const NotifyFailureTypeBtrfsUsageHigh = "BtrfsUsageHigh"
 
+const btrfsErrorNote = "Btrfs keeps device error counters until they are reset, and scrub results until the next scrub. " +
+	"With Repeat Notifications on, this alert repeats until you select Acknowledge errors on the filesystem's page in Scrutiny. New errors still notify. " +
+	"Resetting the counters on the host with 'btrfs device stats -z <mount point>' also stops the device error alert, but erases the error history."
+
 // BtrfsFailureTypes reports which Btrfs problems in current warrant a
 // notification, given the state recorded at the previous upload. previous is
 // nil on the first upload of a filesystem. With repeat set, a problem that is
 // still present notifies again; otherwise only a new problem notifies: a
 // filesystem that became degraded, a device error counter that grew, or a scrub
 // that finished with errors since the last upload. usageThreshold is a percent;
-// 0 disables the usage check.
+// 0 disables the usage check. Device and scrub errors the user acknowledged do
+// not repeat; the acknowledgment is read from previous, the stored row.
 func BtrfsFailureTypes(previous *models.BtrfsFilesystem, current *models.BtrfsFilesystem, repeat bool, usageThreshold int) []string {
 	var types []string
 	if current.Status == models.BtrfsFilesystemStatusDegraded && (repeat || previous == nil || previous.Status != models.BtrfsFilesystemStatusDegraded) {
 		types = append(types, NotifyFailureTypeBtrfsDegraded)
 	}
-	if btrfsDeviceErrorsGrew(previous, current, repeat) {
+	baseline := btrfsErrorBaseline(previous, current, repeat)
+	if current.DeviceErrorsSince(baseline) {
 		types = append(types, NotifyFailureTypeBtrfsDeviceErrors)
 	}
-	if btrfsScrubFoundErrors(previous, current, repeat) {
+	if current.ScrubErrorsSince(baseline) {
 		types = append(types, NotifyFailureTypeBtrfsScrubErrors)
 	}
 	var previousUsage float64
@@ -67,46 +74,17 @@ func usageCrossed(previousUsage, currentUsage float64, first, repeat bool, thres
 	return repeat || first || previousUsage < float64(threshold)
 }
 
-func btrfsDeviceErrorsGrew(previous *models.BtrfsFilesystem, current *models.BtrfsFilesystem, repeat bool) bool {
-	before := map[int]models.BtrfsDevice{}
-	if previous != nil {
-		for _, device := range previous.Devices {
-			before[device.DeviceID] = device
-		}
+// btrfsErrorBaseline is the state error counters are compared with: what the user acknowledged when
+// notifications repeat, or the previous upload when they do not.
+func btrfsErrorBaseline(previous *models.BtrfsFilesystem, current *models.BtrfsFilesystem, repeat bool) *models.BtrfsErrorState {
+	if previous == nil {
+		return nil
 	}
-	for _, device := range current.Devices {
-		if repeat && device.HasErrors() {
-			return true
-		}
-		// A device not seen before counts from zero, so any error on it is new.
-		last := before[device.DeviceID]
-		if device.ReadIOErrors > last.ReadIOErrors ||
-			device.WriteIOErrors > last.WriteIOErrors ||
-			device.FlushIOErrors > last.FlushIOErrors ||
-			device.CorruptionErrors > last.CorruptionErrors ||
-			device.GenerationErrors > last.GenerationErrors {
-			return true
-		}
+	if !repeat {
+		return previous.ErrorState(previous.UpdatedAt)
 	}
-	return false
-}
-
-func btrfsScrubFoundErrors(previous *models.BtrfsFilesystem, current *models.BtrfsFilesystem, repeat bool) bool {
-	if current.ScrubState != models.BtrfsScrubStateFinished || !current.HasErrors() {
-		return false
-	}
-	if repeat || previous == nil || !previous.HasErrors() {
-		return true
-	}
-	// Same error counts can belong to a newer scrub; the finish time tells them apart.
-	return !sameTime(previous.ScrubFinishedAt, current.ScrubFinishedAt)
-}
-
-func sameTime(a, b *time.Time) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return a.Equal(*b)
+	acknowledged, _ := current.AcknowledgedAfter(previous.AcknowledgedErrors)
+	return acknowledged
 }
 
 func btrfsDisplayName(filesystem *models.BtrfsFilesystem) string {
@@ -170,6 +148,10 @@ func NewBtrfsNotify(logger logrus.FieldLogger, appconfig config.Interface, files
 	for _, line := range btrfsDeviceErrorLines(filesystem) {
 		rows = append(rows, [2]string{"Device Errors", line})
 		messageParts = append(messageParts, line)
+	}
+	if slices.Contains(failureTypes, NotifyFailureTypeBtrfsDeviceErrors) || slices.Contains(failureTypes, NotifyFailureTypeBtrfsScrubErrors) {
+		rows = append(rows, [2]string{"Note", btrfsErrorNote})
+		messageParts = append(messageParts, "", btrfsErrorNote)
 	}
 	rows = append(rows, [2]string{"Date", date})
 	messageParts = append(messageParts, "", fmt.Sprintf(fmtDate, date))

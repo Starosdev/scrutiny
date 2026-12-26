@@ -22,6 +22,9 @@ const webListenMaxBodyBytesKey = "web.listen.max_body_bytes"
 // WebZFSAllowPoolModificationsKey controls whether user-facing ZFS pool mutation endpoints are enabled.
 const WebZFSAllowPoolModificationsKey = "web.zfs.allow_pool_modifications"
 
+// WebDevicesAutoArchiveStaleDaysKey overrides the saved metrics.auto_archive_stale_days when it is above 0.
+const WebDevicesAutoArchiveStaleDaysKey = "web.devices.auto_archive_stale_days"
+
 // WebUptimeKumaEnabledKey overrides the saved Uptime Kuma setting. It has no default, so IsSet reports whether the user set it.
 const WebUptimeKumaEnabledKey = "web.uptime_kuma.enabled"
 
@@ -62,7 +65,7 @@ func (c *configuration) Init() error {
 	// Largest accepted request body, in bytes. The biggest realistic collector payload (a FARM-merged
 	// smartctl report) is a few hundred KiB; 16 MiB leaves two orders of magnitude of headroom.
 	c.SetDefault(webListenMaxBodyBytesKey, DefaultMaxBodyBytes)
-	c.SetDefault("web.devices.auto_archive_stale_days", 0) // 0 = never auto-archive silent devices
+	c.SetDefault(WebDevicesAutoArchiveStaleDaysKey, 0) // 0 = use the saved setting, which is off by default
 	// Directory for generated PDF reports. Not settable through the API.
 	c.SetDefault("web.reports.path", "/opt/scrutiny/reports")
 	c.SetDefault("web.src.frontend.path", "/opt/scrutiny/web")
@@ -79,6 +82,7 @@ func (c *configuration) Init() error {
 	c.SetDefault("log.file", "")
 
 	c.SetDefault("notify.urls", []string{})
+	c.SetDefault("notify.subject_prefix", "")
 
 	c.SetDefault("web.influxdb.scheme", "http")
 	c.SetDefault("web.influxdb.host", "localhost")
@@ -95,14 +99,15 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.influxdb.retention_policy", true)
 
 	// InfluxDB retention period settings (in seconds)
-	// daily bucket: 21 days = 60*60*24*21 = 1,814,400 seconds. The weekly downsample task reads
-	// days 7-14, so this leaves 7 days for a missed task run to catch up before data ages out.
-	c.SetDefault("web.influxdb.retention.daily", 1_814_400)
-	// weekly bucket: 13 weeks = 60*60*24*7*13 = 7,862,400 seconds. The monthly task reads up to
-	// 2 months back, so this leaves about a month of margin.
-	c.SetDefault("web.influxdb.retention.weekly", 7_862_400)
-	// monthly bucket: 25 months = 60*60*24*7*(52+52+4) = 65,318,400 seconds
-	c.SetDefault("web.influxdb.retention.monthly", 65_318_400)
+	// daily bucket: 28 days = 60*60*24*28 = 2,419,200 seconds. The weekly downsample task reads up to
+	// 24 days back, so the next run still finds the data of a missed one.
+	c.SetDefault("web.influxdb.retention.daily", 2_419_200)
+	// weekly bucket: 14 weeks = 60*60*24*7*14 = 8,467,200 seconds. The monthly task reads up to
+	// 3 months back.
+	c.SetDefault("web.influxdb.retention.weekly", 8_467_200)
+	// monthly bucket: 160 weeks (about 37 months) = 60*60*24*7*160 = 96,768,000 seconds. The yearly
+	// task reads up to 3 years back.
+	c.SetDefault("web.influxdb.retention.monthly", 96_768_000)
 
 	c.SetDefault("failures.transient.ata", []int{195})
 

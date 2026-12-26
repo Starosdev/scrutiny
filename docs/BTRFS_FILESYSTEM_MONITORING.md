@@ -203,7 +203,7 @@ docker exec scrutiny sh -lc "cat /host/proc/mounts | grep btrfs"
 
 ## Notifications
 
-Every metrics upload is compared with the state stored from the previous upload. A notification is sent when:
+Every collector run is compared with the state stored from the previous run. A notification is sent when:
 
 - the filesystem status changes to `DEGRADED` (a device is missing),
 - a per-device error counter grows (`write_io_errs`, `read_io_errs`, `flush_io_errs`, `corruption_errs`, `generation_errs`),
@@ -213,6 +213,22 @@ Every metrics upload is compared with the state stored from the previous upload.
 One notification carries every reason found in that upload. Its `failure_type` is the most severe one: `BtrfsDegraded`, then `BtrfsDeviceErrors`, then `BtrfsScrubErrors`, then `BtrfsUsageHigh`. The `device_type` is `Btrfs` and `device_serial` is the filesystem UUID.
 
 Notifications go through the shared notification gate, so quiet hours and the rate limit apply. With **Repeat Notifications** enabled, a problem that is still present notifies on every upload; otherwise only a new problem notifies. A muted or archived filesystem never notifies.
+
+### Acknowledge errors that are already known
+
+Btrfs keeps device error counters until they are reset, and the result of a scrub until the next one. With **Repeat Notifications** enabled, the same errors therefore notify on every upload, even after you have dealt with the cause.
+
+To stop that, open the filesystem's page and select **Acknowledge errors**. Scrutiny stores the current error counters and scrub result, and repeat notifications then skip them. You still get a notification when:
+
+- an error counter rises above its acknowledged value
+- a newer scrub finishes with errors
+- the filesystem is degraded, or usage reaches the threshold, because an acknowledgment never covers those
+
+If a counter drops below its acknowledged value, it was reset on the host. Scrutiny then counts that counter from zero again, so the next error on it notifies. **Undo acknowledgment** makes the errors notify again.
+
+If `btrfs device stats` or `btrfs scrub status` fails during a collector run, Scrutiny keeps the last known values it could not read, so the acknowledgment stays. The collector and the server both need a version that supports this.
+
+You can also reset the counters on the host with `btrfs device stats -z <mount point>`. That stops the device error notification too, but it erases the error history. A scrub result is replaced by the next scrub.
 
 ## API Endpoints
 
@@ -228,5 +244,7 @@ The Btrfs monitoring feature exposes the following API endpoints:
 | POST | `/api/btrfs/filesystem/:uuid/unarchive` | Unarchive a filesystem |
 | POST | `/api/btrfs/filesystem/:uuid/mute` | Mute notifications for a filesystem |
 | POST | `/api/btrfs/filesystem/:uuid/unmute` | Unmute notifications |
+| POST | `/api/btrfs/filesystem/:uuid/acknowledge` | Acknowledge the current device and scrub errors |
+| POST | `/api/btrfs/filesystem/:uuid/unacknowledge` | Clear the acknowledgment |
 | POST | `/api/btrfs/filesystem/:uuid/label` | Set a custom label for a filesystem |
 | DELETE | `/api/btrfs/filesystem/:uuid` | Delete a filesystem and its data |

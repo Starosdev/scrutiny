@@ -4,9 +4,11 @@
 #
 # This script is deterministic:
 # - merged PR commits in the tagged range determine included PRs
+# - PRs into master count, and for a prerelease tag also PRs into its branch (v2.0.0-beta.1: beta)
 # - PR ## Summary blocks provide normal note content
 # - promotion ## Changes Made blocks are included without a bullet limit
-# - user-facing PRs opt in through a ## Product changes section
+# - PRs into master opt in through a ## Product changes section; PRs into a prerelease branch
+#   follow the ordinary template, so their plain ## Summary is used
 # - linked issues come from PR bodies
 # - when every PR opts out, the range's commits are listed so the notes are never empty
 # - completeness is validated before notes are emitted
@@ -14,13 +16,18 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PREV_TAG="${1:-$(git describe --tags --abbrev=0 HEAD~1 2>/dev/null || echo "")}"
-NEW_TAG="${2:-$(git describe --tags --abbrev=0 HEAD 2>/dev/null || echo "HEAD")}"
+PREV_TAG="${1:-}"
+NEW_TAG="${2:-}"
 REPO="${GITHUB_REPOSITORY:-Starosdev/scrutiny}"
 MAX_SUMMARY_BULLETS=8
-if [ -z "$PREV_TAG" ]; then
-    echo "Error: Could not determine previous tag" >&2
+if [ -z "$PREV_TAG" ] || [ -z "$NEW_TAG" ]; then
+    echo "Usage: $0 <previous-tag> <new-tag>" >&2
     exit 1
+fi
+
+BASE_BRANCHES='["master"]'
+if [[ "$NEW_TAG" =~ -([A-Za-z]+)\. ]]; then
+    BASE_BRANCHES="[\"master\",\"${BASH_REMATCH[1]}\"]"
 fi
 
 echo "Generating release notes for $PREV_TAG..$NEW_TAG" >&2
@@ -38,7 +45,7 @@ git rev-list "$PREV_TAG..$NEW_TAG" > "$RANGE_COMMITS_FILE"
 while IFS= read -r commit; do
     [ -z "$commit" ] && continue
     gh api --paginate "repos/$REPO/commits/$commit/pulls" \
-        | jq '[.[] | select(.base.ref == "master" and .merged_at != null) | {
+        | jq --argjson bases "$BASE_BRANCHES" '[.[] | select(.base.ref as $base | $bases | index($base)) | select(.merged_at != null) | {
             number,
             title,
             mergedAt: .merged_at,
@@ -53,19 +60,20 @@ MERGED_JSON=$(jq -s --rawfile range_commits "$RANGE_COMMITS_FILE" '
     flatten
     | unique_by(.number)
     | map(select(
-        .baseRefName == "master"
-        and (.mergeCommitSha as $merge_commit
-          | $merge_commit != null
-          | ($range_commits | split("\n") | index($merge_commit)) != null)
+        .mergeCommitSha as $merge_commit
+        | $merge_commit != null
+        | ($range_commits | split("\n") | index($merge_commit)) != null
     ))
     | sort_by(.mergedAt, .number)
 ' "$PRS_JSON")
 
 get_summary_block() {
-    local body="$1"
+    local body="$1" base="$2"
+    local args=(--summary)
     [ -z "$body" ] && return
+    [ "$base" = "master" ] || args+=(--plain)
 
-    printf '%s' "$body" | python3 "$SCRIPT_DIR/promotion-changes.py" --summary
+    printf '%s' "$body" | python3 "$SCRIPT_DIR/promotion-changes.py" "${args[@]}"
 }
 
 has_product_changes() {
@@ -215,6 +223,7 @@ for ((i = 0; i < PR_COUNT; i++)); do
     pr_title=$(echo "$MERGED_JSON" | jq -r ".[$i].title")
     pr_body=$(echo "$MERGED_JSON" | jq -r ".[$i].body // \"\"")
     pr_head=$(echo "$MERGED_JSON" | jq -r ".[$i].headRefName // \"\"")
+    pr_base=$(echo "$MERGED_JSON" | jq -r ".[$i].baseRefName")
 
     [ -z "$pr_num" ] && continue
 
@@ -226,7 +235,7 @@ for ((i = 0; i < PR_COUNT; i++)); do
         fi
     fi
 
-    summary=$(get_summary_block "$pr_body")
+    summary=$(get_summary_block "$pr_body" "$pr_base")
     if ! has_product_changes "$summary"; then
         continue
     fi

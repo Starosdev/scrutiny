@@ -351,6 +351,8 @@ For example, [the phone view of Bay 04](docs/drive-evidence-mobile.png) shows 12
 
 - **SMART** opens the full attribute table. Select a reading for history. On a phone use **More** in the drive section bar for temperature, benchmarks, filesystems, identity and risk when available.
 - **Compare** shows two to four drives. Readings reflect the time of selection. Clear and reselect drives to refresh those readings. Open a drive to move through the selected drives, then use **Back to comparison** to return. Clearing the selection, changing archive scope or reloading the app starts a new comparison.
+- **Manage** archives, unarchives or deletes several drives at once. Select drives one by one or with **Select page**. The selection carries over to other pages and filters, and the confirmation lists every selected drive. Deleting also removes the history and needs the word `DELETE`. To clean up silent drives, choose **not reporting** first.
+- **Arrow keys** open the previous or next drive while you view a drive.
 - **Replacement risk** uses the same 30-day assessment everywhere. The list and **Cards** show the level from the drive's last report, and show none until a drive reports after an upgrade to this version. Compare and drive detail request a fresh score each time you open them. A low score can coexist with a failed check. Check the failed attribute and the latest backup before deciding what to do.
 - **Temperature** shows history for multiple drives. On phones, open the three-dot menu beside **Filter** to find the drive views.
 - **Cards** keeps grouped drives, card density, host paging, filesystem summaries and collector controls on servers that enable them.
@@ -765,6 +767,8 @@ curl -H "Authorization: Bearer $SCRUTINY_TOKEN" \
 
 When multiple collectors miss their expected check-in within the configured timeout, Scrutiny sends a single consolidated notification listing all affected devices, instead of flooding your inbox with one email per device.
 
+While missed ping alerts are enabled, the drive list and the drive page also mark each of these drives **Not reporting**. When there are any, a **not reporting** button next to the health counts shows only those drives.
+
 ### Testing Notifications
 
 You can test that your notifications are configured correctly by posting an empty payload to the notifications health check API.
@@ -858,9 +862,9 @@ Dots and dashes in key names become underscores.
 | `web.influxdb.init_password` | `SCRUTINY_WEB_INFLUXDB_INIT_PASSWORD` | (empty: generated at first InfluxDB setup and saved to `web.secrets.dir`) |
 | `web.influxdb.tls.insecure_skip_verify` | `SCRUTINY_WEB_INFLUXDB_TLS_INSECURE_SKIP_VERIFY` | `false` |
 | `web.influxdb.retention_policy` | `SCRUTINY_WEB_INFLUXDB_RETENTION_POLICY` | `true` |
-| `web.influxdb.retention.daily` | `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY` | `1814400` (21 days) |
-| `web.influxdb.retention.weekly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY` | `7862400` (13 weeks) |
-| `web.influxdb.retention.monthly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY` | `65318400` (25 months) |
+| `web.influxdb.retention.daily` | `SCRUTINY_WEB_INFLUXDB_RETENTION_DAILY` | `2419200` (28 days) |
+| `web.influxdb.retention.weekly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_WEEKLY` | `8467200` (14 weeks) |
+| `web.influxdb.retention.monthly` | `SCRUTINY_WEB_INFLUXDB_RETENTION_MONTHLY` | `96768000` (37 months) |
 | `web.metrics.enabled` | `SCRUTINY_WEB_METRICS_ENABLED` | `true` |
 | `web.metrics.token` | `SCRUTINY_WEB_METRICS_TOKEN` | `` |
 | `web.uptime_kuma.enabled` | `SCRUTINY_WEB_UPTIME_KUMA_ENABLED` | Not set (uses the saved setting). Use `true` or `false`; other text counts as `false` |
@@ -888,6 +892,7 @@ Dots and dashes in key names become underscores.
 | `log.level` | `SCRUTINY_LOG_LEVEL` | `INFO` |
 | `log.file` | `SCRUTINY_LOG_FILE` | `` |
 | `notify.urls` | `SCRUTINY_NOTIFY_URLS` | `` |
+| `notify.subject_prefix` | `SCRUTINY_NOTIFY_SUBJECT_PREFIX` | `` |
 | `failures.transient.ata` | `SCRUTINY_FAILURES_TRANSIENT_ATA` | `[195]` |
 | `failures.ignored.ata` | `SCRUTINY_FAILURES_IGNORED_ATA` | `[]` |
 | `failures.ignored.devstat` | `SCRUTINY_FAILURES_IGNORED_DEVSTAT` | `[]` |

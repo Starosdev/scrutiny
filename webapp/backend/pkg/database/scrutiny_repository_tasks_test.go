@@ -11,6 +11,7 @@ import (
 	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	"strings"
 	"testing"
 )
 
@@ -23,6 +24,7 @@ func Test_DownsampleScript_Weekly(t *testing.T) {
 	fakeConfig := mock_config.NewMockInterface(mockCtrl)
 	fakeConfig.EXPECT().GetString("web.influxdb.bucket").Return("metrics").AnyTimes()
 	fakeConfig.EXPECT().GetString("web.influxdb.org").Return("scrutiny").AnyTimes()
+	fakeConfig.EXPECT().GetBool("web.influxdb.retention_policy").Return(false).AnyTimes()
 
 	deviceRepo := scrutinyRepository{
 		appConfig: fakeConfig,
@@ -35,13 +37,15 @@ func Test_DownsampleScript_Weekly(t *testing.T) {
 
 	//assert
 	require.Equal(t, `
+import "date"
+
 option task = { 
   name: "tsk-weekly-aggr",
   cron: "0 1 * * 0",
 }
 
 sourceBucket = "metrics"
-rangeStart = -2w
+rangeStart = date.truncate(t: -3w, unit: 1w)
 rangeEnd = -1w
 aggWindow = 1w
 destBucket = "metrics_weekly"
@@ -75,6 +79,7 @@ func Test_DownsampleScript_Monthly(t *testing.T) {
 	fakeConfig := mock_config.NewMockInterface(mockCtrl)
 	fakeConfig.EXPECT().GetString("web.influxdb.bucket").Return("metrics").AnyTimes()
 	fakeConfig.EXPECT().GetString("web.influxdb.org").Return("scrutiny").AnyTimes()
+	fakeConfig.EXPECT().GetBool("web.influxdb.retention_policy").Return(false).AnyTimes()
 
 	deviceRepo := scrutinyRepository{
 		appConfig: fakeConfig,
@@ -87,14 +92,16 @@ func Test_DownsampleScript_Monthly(t *testing.T) {
 
 	//assert
 	require.Equal(t, `
+import "date"
+
 option task = { 
   name: "tsk-monthly-aggr",
   cron: "30 1 1 * *",
 }
 
 sourceBucket = "metrics_weekly"
-rangeStart = -2mo
-rangeEnd = -1mo
+rangeStart = date.truncate(t: -3mo, unit: 1mo)
+rangeEnd = date.truncate(t: -1mo, unit: 1mo)
 aggWindow = 1mo
 destBucket = "metrics_monthly"
 destOrg = "scrutiny"
@@ -127,6 +134,7 @@ func Test_DownsampleScript_Yearly(t *testing.T) {
 	fakeConfig := mock_config.NewMockInterface(mockCtrl)
 	fakeConfig.EXPECT().GetString("web.influxdb.bucket").Return("metrics").AnyTimes()
 	fakeConfig.EXPECT().GetString("web.influxdb.org").Return("scrutiny").AnyTimes()
+	fakeConfig.EXPECT().GetBool("web.influxdb.retention_policy").Return(false).AnyTimes()
 
 	deviceRepo := scrutinyRepository{
 		appConfig: fakeConfig,
@@ -139,14 +147,16 @@ func Test_DownsampleScript_Yearly(t *testing.T) {
 
 	//assert
 	require.Equal(t, `
+import "date"
+
 option task = { 
   name: "tsk-yearly-aggr",
   cron: "0 2 1 1 *",
 }
 
 sourceBucket = "metrics_monthly"
-rangeStart = -2y
-rangeEnd = -1y
+rangeStart = date.truncate(t: -3y, unit: 1y)
+rangeEnd = date.truncate(t: -1y, unit: 1y)
 aggWindow = 1y
 destBucket = "metrics_yearly"
 destOrg = "scrutiny"
@@ -265,6 +275,7 @@ func TestDownsampleScriptCarriesDestBucketAssignment(t *testing.T) {
 	fakeConfig := mock_config.NewMockInterface(mockCtrl)
 	fakeConfig.EXPECT().GetString("web.influxdb.bucket").Return("metrics").AnyTimes()
 	fakeConfig.EXPECT().GetString("web.influxdb.org").Return("scrutiny").AnyTimes()
+	fakeConfig.EXPECT().GetBool("web.influxdb.retention_policy").Return(false).AnyTimes()
 	repo := scrutinyRepository{appConfig: fakeConfig}
 
 	script := repo.DownsampleScript("weekly", "tsk-weekly-aggr", "0 1 * * 0")
@@ -448,6 +459,18 @@ func TestEnsureDownsampleTaskAdoptsAPlaceholderTask(t *testing.T) {
 	require.Empty(t, tasks.deleted)
 }
 
+func TestNormalizeFluxIgnoresFormattingOnly(t *testing.T) {
+	t.Parallel()
+
+	generated := "\noption task = { \n  name: \"a\",\n  cron: \"0 1 * * 0\",\n}\nfrom(bucket: \"my bucket\")\n|> filter(fn: (r) => r[\"m\"] == \"smart\" )\n\t\t"
+	stored := "option task = {name: \"a\", cron: \"0 1 * * 0\"}\n\nfrom(bucket: \"my bucket\")\n    |> filter(fn: (r) => r[\"m\"] == \"smart\")\n"
+
+	require.Equal(t, normalizeFlux(generated), normalizeFlux(stored))
+	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "0 1 * * 0", "01 * * 0", 1)))
+	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "my bucket", "mybucket", 1)))
+	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "smart", "temp", 1)))
+}
+
 // adopting an unconfigured task must not extend to one that writes somewhere else: that belongs
 // to another deployment, and this one creates its own.
 func TestEnsureDownsampleTaskAdoptionStopsAtForeignTasks(t *testing.T) {
@@ -465,4 +488,33 @@ func TestEnsureDownsampleTaskAdoptionStopsAtForeignTasks(t *testing.T) {
 	require.Len(t, tasks.updated, 1)
 	require.Equal(t, "task-placeholder", tasks.updated[0].Id)
 	require.Empty(t, tasks.deleted, "the foreign task is left alone, not pruned as a duplicate")
+}
+
+func TestDownsampleScriptSkipsTheMissedRunWindowWithShortRetention(t *testing.T) {
+	t.Parallel()
+	const day = 24 * 60 * 60
+
+	for _, tc := range []struct {
+		aggregation, retentionKey string
+		policy                    bool
+		retention                 int
+		want                      string
+	}{
+		{"weekly", "web.influxdb.retention.daily", true, 28 * day, "-3w, unit: 1w"},
+		{"weekly", "web.influxdb.retention.daily", true, 21 * day, "-2w, unit: 1w"},
+		{"monthly", "web.influxdb.retention.weekly", true, 14 * 7 * day, "-3mo, unit: 1mo"},
+		{"monthly", "web.influxdb.retention.weekly", true, 13 * 7 * day, "-2mo, unit: 1mo"},
+		{"yearly", "web.influxdb.retention.monthly", true, 160 * 7 * day, "-3y, unit: 1y"},
+		{"yearly", "web.influxdb.retention.monthly", true, 65_318_400, "-2y, unit: 1y"},
+		{"yearly", "web.influxdb.retention.monthly", true, 0, "-3y, unit: 1y"},
+		{"yearly", "web.influxdb.retention.monthly", false, 65_318_400, "-3y, unit: 1y"},
+	} {
+		fakeConfig := mock_config.NewMockInterface(gomock.NewController(t))
+		fakeConfig.EXPECT().GetString(gomock.Any()).Return("metrics").AnyTimes()
+		fakeConfig.EXPECT().GetBool("web.influxdb.retention_policy").Return(tc.policy).AnyTimes()
+		fakeConfig.EXPECT().GetInt(tc.retentionKey).Return(tc.retention).AnyTimes()
+
+		repo := scrutinyRepository{appConfig: fakeConfig}
+		require.Contains(t, repo.DownsampleScript(tc.aggregation, "tsk", "0 1 * * 0"), "rangeStart = date.truncate(t: "+tc.want+")", "%+v", tc)
+	}
 }

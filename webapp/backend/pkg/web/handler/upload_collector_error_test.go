@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/notify"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/web/handler"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
@@ -153,4 +155,49 @@ func TestUploadCollectorScanError_NotifyDisabled(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusOK, w.Code)
+}
+
+func TestUploadCollectorScanError_NamesHostAndSeparatesHosts(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	mockCtrl := gomock.NewController(t)
+	fakeConfig := mock_config.NewMockInterface(mockCtrl)
+	fakeConfig.EXPECT().GetBool(testNotifySettingKey).Return(true).AnyTimes()
+
+	fakeRepo := mock_database.NewMockDeviceRepo(mockCtrl)
+	fakeRepo.EXPECT().GetNotifyUrls(gomock.Any()).Return(nil, nil).AnyTimes()
+	fakeRepo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil).AnyTimes()
+	var rows []models.NotificationOutbox
+	fakeRepo.EXPECT().EnqueueNotification(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, row *models.NotificationOutbox) error {
+			rows = append(rows, *row)
+			return nil
+		}).Times(3)
+
+	logger := logrus.WithField("test", t.Name())
+	gate := notify.NewNotificationGate(logger)
+	gate.UseOutbox(fakeRepo, nil)
+
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set("CONFIG", fakeConfig)
+		c.Set("DEVICE_REPOSITORY", fakeRepo)
+		c.Set("LOGGER", logger)
+		c.Set("NOTIFICATION_GATE", gate)
+	})
+	r.POST("/api/collector/scan-error", handler.UploadCollectorScanError)
+
+	// The last request is what a collector older than host_id sends.
+	for _, host := range []string{`,"host_id":" nas-01 "`, `,"host_id":"nas-02"`, ""} {
+		body := `{"error_type":"info","error_message":"smartctl --info failed","device_name":"/dev/sda"` + host + `}`
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest("POST", "/api/collector/scan-error", strings.NewReader(body))
+		r.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+	}
+
+	require.Len(t, rows, 3)
+	require.Contains(t, rows[0].Body, "on [nas-01] device: /dev/sda")
+	require.Contains(t, rows[1].Body, "on [nas-02] device: /dev/sda")
+	require.Contains(t, rows[2].Body, "on device: /dev/sda")
+	require.NotEqual(t, rows[0].DedupeKey, rows[1].DedupeKey)
 }

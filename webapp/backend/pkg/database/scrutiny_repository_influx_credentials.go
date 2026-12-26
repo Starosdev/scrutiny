@@ -44,14 +44,11 @@ func influxSecretsDir(appConfig config.Interface) string {
 //   - First-time setup (setupComplete=false): generate a token, save it under web.secrets.dir, and use it
 //     for onboarding. A leftover file from an interrupted earlier start is reused.
 //   - Already onboarded: use the saved token if one exists (a 2.0 install), otherwise the legacy default,
-//     because 1.x installs onboarded InfluxDB with it. The legacy path logs a rotation warning.
+//     because 1.x installs onboarded InfluxDB with it.
 //
 // The token value is never logged.
 func resolveInfluxToken(appConfig config.Interface, logger logrus.FieldLogger, setupComplete bool) (string, string, error) {
 	if token := appConfig.GetString(cfgInfluxDBToken); token != "" {
-		if token == LegacyInfluxToken {
-			logger.Warnf("web.influxdb.token is the well-known default token, which is public. Rotate it: see docs/UPGRADE_2.0.md, Generated InfluxDB credentials")
-		}
 		return token, influxTokenSourceConfig, nil
 	}
 
@@ -74,8 +71,19 @@ func resolveInfluxToken(appConfig config.Interface, logger logrus.FieldLogger, s
 	case err != nil && !errors.Is(err, os.ErrNotExist):
 		return "", "", fmt.Errorf("read influxdb token: %w", err)
 	}
-	logger.Warnf("InfluxDB was initialized before Scrutiny 2.0 and web.influxdb.token is not set: using the legacy default token, which is public. Rotate it: see docs/UPGRADE_2.0.md, Generated InfluxDB credentials")
 	return LegacyInfluxToken, influxTokenSourceLegacy, nil
+}
+
+// warnIfLegacyInfluxToken asks the operator to rotate the default token that 1.x shipped with.
+func warnIfLegacyInfluxToken(token, source string, logger logrus.FieldLogger) {
+	if token != LegacyInfluxToken {
+		return
+	}
+	reason := "web.influxdb.token is the well-known default token, which is public"
+	if source == influxTokenSourceLegacy {
+		reason = "InfluxDB was initialized before Scrutiny 2.0 and web.influxdb.token is not set: using the legacy default token, which is public"
+	}
+	logger.Warnf("%s. Rotate it: see docs/UPGRADE_2.0.md, Generated InfluxDB credentials", reason)
 }
 
 // resolveInfluxPassword picks the admin password used only during first-time InfluxDB setup.
@@ -101,8 +109,13 @@ func resolveInfluxPassword(appConfig config.Interface, logger logrus.FieldLogger
 // saved file, or the restored data. Other errors are left for the normal setup path to report.
 func warnIfInfluxRejectsToken(ctx context.Context, client influxdb2.Client, org, source string, logger logrus.FieldLogger) {
 	_, err := client.OrganizationsAPI().FindOrganizationByName(ctx, org)
-	// The client flattens API errors to text of the form "unauthorized: unauthorized access".
-	if err != nil && strings.HasPrefix(strings.ToLower(err.Error()), "unauthorized") {
+	if err == nil {
+		return
+	}
+	// The client flattens API errors to text: "unauthorized: unauthorized access" for a JSON body, and
+	// the HTTP status line ("401 Unauthorized: ...") for any other body, such as one from a proxy.
+	message := strings.ToLower(err.Error())
+	if strings.HasPrefix(message, "unauthorized") || strings.HasPrefix(message, "401 ") {
 		logger.Errorf("InfluxDB rejected the token (401). The token came from: %s. Set web.influxdb.token to a valid token for this InfluxDB; see docs/UPGRADE_2.0.md, Generated InfluxDB credentials", source)
 	}
 }

@@ -162,6 +162,7 @@ export interface AppConfig {
         // Missed collector ping notifications
         notify_on_missed_ping?: boolean;
         missed_ping_timeout_minutes?: number;
+        auto_archive_stale_days?: number;
         missed_ping_check_interval_mins?: number;
         // Notification cooldown / rate limiting
         missed_ping_cooldown_minutes?: number;
@@ -202,6 +203,8 @@ export interface AppConfig {
     server_version?: string;
     collector_trigger_enabled?: boolean;
     zfs_pool_modifications_allowed?: boolean;
+    // Above 0 when the configuration overrides metrics.auto_archive_stale_days
+    auto_archive_stale_days_config?: number;
     uptime_kuma_config?: { enabled: boolean | null; push_url_set: boolean };
 }
 
@@ -258,6 +261,7 @@ export const appConfig: AppConfig = {
         notify_on_collector_error: true,
         notify_on_missed_ping: false,
         missed_ping_timeout_minutes: 60,
+        auto_archive_stale_days: 0,
         missed_ping_check_interval_mins: 5,
         missed_ping_cooldown_minutes: 0,
         notification_rate_limit: 0,

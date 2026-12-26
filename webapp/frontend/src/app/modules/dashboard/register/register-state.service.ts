@@ -9,11 +9,12 @@ export interface RegisterQuery {
     search: string;
     host: string;
     health: DriveHealth | '';
+    notReporting: boolean;
     archived: boolean;
     sort: DashboardSort;
 }
 
-export const defaultQuery: RegisterQuery = { page: 1, search: '', host: '', health: '', archived: false, sort: 'status_desc' };
+export const defaultQuery: RegisterQuery = { page: 1, search: '', host: '', health: '', notReporting: false, archived: false, sort: 'status_desc' };
 
 @Injectable()
 export class RegisterState {

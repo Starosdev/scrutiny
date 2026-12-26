@@ -105,8 +105,18 @@ material-layout {
                     align-items: center;
                     gap: 8px;
 
+                    // Keeps the sign-out button on screen on narrow desktops.
+                    @media (max-width: 1100px) {
+                        gap: 0;
+                    }
+
                     .nav-link {
                         padding: 8px 16px;
+
+                        @media (max-width: 1100px) {
+                            padding: 8px 10px;
+                        }
+
                         border-radius: 6px;
                         font-weight: 500;
                         text-decoration: none;

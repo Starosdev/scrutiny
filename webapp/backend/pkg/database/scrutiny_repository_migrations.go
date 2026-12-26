@@ -44,6 +44,7 @@ import (
 	m20261013000001 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261013000001"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261027000000"
 	m20261223000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261223000000"
+	m20261225000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261225000000"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/deviceid"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
@@ -279,13 +280,13 @@ func (sr *scrutinyRepository) migrateSQLite(ctx context.Context, baseline bool) 
 				"3. Verify the volume mount has correct ownership\n\n"+
 				"Original error: %v", err)
 		} else {
-			sr.logger.Errorf("Database migration failed with error.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
+			sr.logger.Errorf("Database migration failed with error.\nPlease open a github issue at https://github.com/Starosdev/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
 		}
 		return err
 	}
 
 	if err := sr.ensureDeviceModelFamilyColumn(); err != nil {
-		sr.logger.Errorf("Database schema verification failed.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
+		sr.logger.Errorf("Database schema verification failed.\nPlease open a github issue at https://github.com/Starosdev/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
 		return err
 	}
 	sr.logger.Infoln("Database migration completed successfully")
@@ -314,7 +315,7 @@ func (sr *scrutinyRepository) migrateSQLite(ctx context.Context, baseline bool) 
 				"3. Verify the volume mount has correct ownership\n\n"+
 				"Original error: %v", err)
 		} else {
-			sr.logger.Errorf("SQLite global configuration migrations failed with error.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
+			sr.logger.Errorf("SQLite global configuration migrations failed with error.\nPlease open a github issue at https://github.com/Starosdev/scrutiny and attach a copy of your scrutiny.db file.\n%v", err)
 		}
 		return err
 	}
@@ -1254,6 +1255,17 @@ func migrateFilesystemUsageThresholdSetting(tx *gorm.DB) error {
 	return tx.Where("setting_key_name = ?", entry.SettingKeyName).FirstOrCreate(&entry).Error
 }
 
+// migrateAutoArchiveSetting seeds the auto-archive setting so SaveSettings has a row to update.
+func migrateAutoArchiveSetting(tx *gorm.DB) error {
+	entry := models.SettingEntry{
+		SettingKeyName:        "metrics.auto_archive_stale_days",
+		SettingKeyDescription: "Archive a device that has not reported for this many days (0 = disabled)",
+		SettingDataType:       "numeric",
+		SettingValueNumeric:   0,
+	}
+	return tx.Where("setting_key_name = ?", entry.SettingKeyName).FirstOrCreate(&entry).Error
+}
+
 // migrateMissingSettings seeds the settings that shipped without a row.
 // SaveSettings only updates existing rows, so changes to them were lost on restart.
 func migrateMissingSettings(tx *gorm.DB) error {
@@ -1778,6 +1790,8 @@ func (sr *scrutinyRepository) schemaMigrations(ctx context.Context) []*gormigrat
 		{ID: "m20261105000000", Migrate: migrateFilesystemUsageThresholdSetting}, // seed the Btrfs/ZFS usage alert threshold (#1132)
 		{ID: "m20261222000000", Migrate: migrateMissingSettings},                 // seed time format and replacement risk settings (#1220)
 		{ID: "m20261223000000", Migrate: m20261223000000.Migrate},                // add devices.replacement_risk_score (#1260)
+		{ID: "m20261225000000", Migrate: m20261225000000.Migrate},                // add acknowledged_errors to zfs_pools and btrfs_filesystems (#1136)
+		{ID: "m20261226000000", Migrate: migrateAutoArchiveSetting},              // seed the auto-archive setting (#973)
 	}
 }
 
@@ -1809,7 +1823,7 @@ func (sr *scrutinyRepository) migratePostgres(ctx context.Context) error {
 		return m.Migrate()
 	})
 	if err != nil {
-		sr.logger.Errorf("Database migration failed.\nPlease open a github issue at https://github.com/Staros-Labs/scrutiny with this error.\n%v", err)
+		sr.logger.Errorf("Database migration failed.\nPlease open a github issue at https://github.com/Starosdev/scrutiny with this error.\n%v", err)
 		return err
 	}
 	sr.logger.Infoln("Database migration completed successfully")

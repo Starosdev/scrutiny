@@ -75,6 +75,7 @@ export class ScrutinyConfigService {
                             collector_trigger_enabled: response.collector_trigger_enabled,
                             zfs_pool_modifications_allowed: response.zfs_pool_modifications_allowed ?? false,
                             uptime_kuma_config: response.uptime_kuma_config,
+                            auto_archive_stale_days_config: response.auto_archive_stale_days_config,
                         };
                     }),
                     tap((settings: AppConfig) => {
@@ -138,6 +139,7 @@ export class ScrutinyConfigService {
                     collector_trigger_enabled: response.collector_trigger_enabled ?? current.collector_trigger_enabled,
                     zfs_pool_modifications_allowed: response.zfs_pool_modifications_allowed ?? current.zfs_pool_modifications_allowed ?? false,
                     uptime_kuma_config: response.uptime_kuma_config ?? current.uptime_kuma_config,
+                    auto_archive_stale_days_config: response.auto_archive_stale_days_config ?? current.auto_archive_stale_days_config,
                 };
             }),
             tap((settings: AppConfig) => {

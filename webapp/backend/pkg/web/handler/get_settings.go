@@ -41,6 +41,11 @@ func uptimeKumaConfig(c *gin.Context) gin.H {
 	}
 }
 
+// autoArchiveStaleDaysConfig returns the configured value that overrides the saved one, or 0.
+func autoArchiveStaleDaysConfig(c *gin.Context) int {
+	return max(0, c.MustGet("CONFIG").(config.Interface).GetInt(config.WebDevicesAutoArchiveStaleDaysKey))
+}
+
 func GetSettings(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
@@ -65,5 +70,6 @@ func GetSettings(c *gin.Context) {
 		"collector_trigger_enabled":      collectorTriggerEnabled(),
 		"zfs_pool_modifications_allowed": zfsPoolModificationsAllowed(c),
 		"uptime_kuma_config":             uptimeKumaConfig(c),
+		"auto_archive_stale_days_config": autoArchiveStaleDaysConfig(c),
 	})
 }

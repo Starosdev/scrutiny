@@ -69,7 +69,7 @@ func Test_setupInfluxClient_FreshInstallGeneratesCredentials(t *testing.T) {
 	logger, hook := logrustest.NewNullLogger()
 
 	cfg := newInfluxCredentialConfig(t, srv, dir, "", "")
-	client, err := setupInfluxClient(context.Background(), cfg, logger)
+	client, err := setupInfluxClient(context.Background(), cfg, logger, true)
 	require.NoError(t, err)
 	client.Close()
 
@@ -108,7 +108,7 @@ func Test_setupInfluxClient_FreshInstallHonorsConfiguredToken(t *testing.T) {
 	dir := t.TempDir()
 	logger, _ := logrustest.NewNullLogger()
 
-	client, err := setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, dir, "operator-token", "operator-pass"), logger)
+	client, err := setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, dir, "operator-token", "operator-pass"), logger, true)
 	require.NoError(t, err)
 	client.Close()
 
@@ -125,7 +125,7 @@ func Test_setupInfluxClient_OnboardedInstanceSkipsSetup(t *testing.T) {
 	defer srv.Close()
 	logger, _ := logrustest.NewNullLogger()
 
-	client, err := setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger)
+	client, err := setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger, true)
 	require.NoError(t, err)
 	client.Close()
 	require.Nil(t, fake.setupBody, "an onboarded InfluxDB must not be set up again")
@@ -136,9 +136,10 @@ func Test_resolveInfluxToken_LegacyInstallKeepsDefaultToken(t *testing.T) {
 	defer srv.Close()
 	logger, hook := logrustest.NewNullLogger()
 
-	token, _, err := resolveInfluxToken(newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger, true)
+	token, source, err := resolveInfluxToken(newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger, true)
 	require.NoError(t, err)
 	require.Equal(t, LegacyInfluxToken, token)
+	warnIfLegacyInfluxToken(token, source, logger)
 	require.Len(t, hook.AllEntries(), 1)
 	require.Equal(t, logrus.WarnLevel, hook.LastEntry().Level)
 	require.Contains(t, hook.LastEntry().Message, "Rotate")
@@ -150,9 +151,10 @@ func Test_resolveInfluxToken_ExplicitLegacyTokenWarns(t *testing.T) {
 	defer srv.Close()
 	logger, hook := logrustest.NewNullLogger()
 
-	token, _, err := resolveInfluxToken(newInfluxCredentialConfig(t, srv, t.TempDir(), LegacyInfluxToken, ""), logger, true)
+	token, source, err := resolveInfluxToken(newInfluxCredentialConfig(t, srv, t.TempDir(), LegacyInfluxToken, ""), logger, true)
 	require.NoError(t, err)
 	require.Equal(t, LegacyInfluxToken, token)
+	warnIfLegacyInfluxToken(token, source, logger)
 	require.Equal(t, logrus.WarnLevel, hook.LastEntry().Level)
 }
 
@@ -164,6 +166,7 @@ func Test_resolveInfluxToken_ConfiguredTokenOnOnboardedInstance(t *testing.T) {
 	token, _, err := resolveInfluxToken(newInfluxCredentialConfig(t, srv, t.TempDir(), "my-token", ""), logger, true)
 	require.NoError(t, err)
 	require.Equal(t, "my-token", token)
+	warnIfLegacyInfluxToken(token, influxTokenSourceConfig, logger)
 	require.Empty(t, hook.AllEntries())
 }
 
@@ -181,24 +184,36 @@ func Test_resolveInfluxToken_FreshInstallUnwritableDirFails(t *testing.T) {
 }
 
 func Test_setupInfluxClient_LogsTokenSourceOn401(t *testing.T) {
+	for contentType, body := range map[string]string{
+		"application/json": `{"code":"unauthorized","message":"unauthorized access"}`,
+		"text/html":        "<html>login required</html>",
+	} {
+		t.Run(contentType, func(t *testing.T) { requireTokenSourceLogged(t, contentType, body) })
+	}
+}
+
+func requireTokenSourceLogged(t *testing.T, contentType, body string) {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/v2/setup" {
 			_ = json.NewEncoder(w).Encode(map[string]bool{"allowed": false})
 			return
 		}
+		w.Header().Set("Content-Type", contentType)
 		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"code":"unauthorized","message":"unauthorized access"}`))
+		_, _ = w.Write([]byte(body))
 	}))
 	defer srv.Close()
 	logger, hook := logrustest.NewNullLogger()
 
-	client, err := setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger)
+	client, err := setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger, true)
 	require.NoError(t, err)
 	client.Close()
 
-	var found bool
+	var found, warned bool
 	for _, entry := range hook.AllEntries() {
+		warned = warned || entry.Level == logrus.WarnLevel
 		if entry.Level == logrus.ErrorLevel {
 			found = true
 			require.Contains(t, entry.Message, "legacy default token")
@@ -206,4 +221,14 @@ func Test_setupInfluxClient_LogsTokenSourceOn401(t *testing.T) {
 		}
 	}
 	require.True(t, found, "expected an error naming the token source")
+	require.True(t, warned, "expected the rotation warning")
+
+	// Later connections of the same server must not repeat either message.
+	hook.Reset()
+	client, err = setupInfluxClient(context.Background(), newInfluxCredentialConfig(t, srv, t.TempDir(), "", ""), logger, false)
+	require.NoError(t, err)
+	client.Close()
+	for _, entry := range hook.AllEntries() {
+		require.Greater(t, entry.Level, logrus.WarnLevel, entry.Message)
+	}
 }

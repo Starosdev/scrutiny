@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/database"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
@@ -50,7 +52,7 @@ func TestShouldNotify_MustSkipPassingDevices(t *testing.T) {
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MustSkipMutedDevices(t *testing.T) {
@@ -68,7 +70,7 @@ func TestShouldNotify_MustSkipMutedDevices(t *testing.T) {
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusThresholdBoth_FailingSmartDevice(t *testing.T) {
@@ -84,7 +86,7 @@ func TestShouldNotify_MetricsStatusThresholdBoth_FailingSmartDevice(t *testing.T
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusThresholdSmart_FailingSmartDevice(t *testing.T) {
@@ -100,7 +102,7 @@ func TestShouldNotify_MetricsStatusThresholdSmart_FailingSmartDevice(t *testing.
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusThresholdScrutiny_FailingSmartDevice(t *testing.T) {
@@ -116,7 +118,7 @@ func TestShouldNotify_MetricsStatusThresholdScrutiny_FailingSmartDevice(t *testi
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithCriticalAttrs(t *testing.T) {
@@ -137,7 +139,7 @@ func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithCriticalAttrs(t 
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_NvmeCriticalWarning_SmartThreshold(t *testing.T) {
@@ -149,7 +151,7 @@ func TestShouldNotify_NvmeCriticalWarning_SmartThreshold(t *testing.T) {
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, pkg.MetricsStatusThresholdSmart, pkg.MetricsStatusFilterAttributesCritical, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, pkg.MetricsStatusThresholdSmart, pkg.MetricsStatusFilterAttributesCritical, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithMultipleCriticalAttrs(t *testing.T) {
@@ -173,7 +175,7 @@ func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithMultipleCritical
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_ATAManufacturerFailureRespectsAttributeFilter(t *testing.T) {
@@ -202,7 +204,7 @@ func TestShouldNotify_ATAManufacturerFailureRespectsAttributeFilter(t *testing.T
 		for _, level := range []pkg.MetricsNotifyLevel{pkg.MetricsNotifyLevelWarn, pkg.MetricsNotifyLevelFail} {
 			for _, repeat := range []bool{true, false} {
 				notify := func(filter pkg.MetricsStatusFilterAttributes) bool {
-					return ShouldNotify(logrus.StandardLogger(), &device, &smart, level, pkg.MetricsStatusThresholdSmart, filter, repeat, "", &gin.Context{}, repo, nil, pkg.DeviceStatusPassed)
+					return shouldNotify(logrus.StandardLogger(), &device, &smart, level, pkg.MetricsStatusThresholdSmart, filter, repeat, "", &gin.Context{}, repo, nil, pkg.DeviceStatusPassed)
 				}
 				require.True(t, notify(pkg.MetricsStatusFilterAttributesAll))
 				require.Equal(t, tc.wantCritical, notify(pkg.MetricsStatusFilterAttributesCritical),
@@ -230,7 +232,7 @@ func TestShouldNotify_MetricsStatusFilterAttributesCritical_WithNoFailingCritica
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 
 	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_MetricsStatusFilterAttributesCritical_MetricsStatusThresholdSmart_WithCriticalAttrsFailingScrutiny(t *testing.T) {
@@ -254,7 +256,7 @@ func TestShouldNotify_MetricsStatusFilterAttributesCritical_MetricsStatusThresho
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 
 	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 func TestShouldNotify_NoRepeat_DatabaseFailure(t *testing.T) {
 	t.Parallel()
@@ -275,7 +277,7 @@ func TestShouldNotify_NoRepeat_DatabaseFailure(t *testing.T) {
 	fakeDatabase.EXPECT().GetPreviousSmartSubmission(&gin.Context{}, "").Return([]measurements.Smart{}, errors.New("")).Times(1)
 
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_NoRepeat_NoDatabaseData(t *testing.T) {
@@ -297,7 +299,7 @@ func TestShouldNotify_NoRepeat_NoDatabaseData(t *testing.T) {
 	fakeDatabase.EXPECT().GetPreviousSmartSubmission(&gin.Context{}, "").Return([]measurements.Smart{}, nil).Times(1)
 
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 func TestShouldNotify_NoRepeat(t *testing.T) {
 	t.Parallel()
@@ -319,7 +321,7 @@ func TestShouldNotify_NoRepeat(t *testing.T) {
 	fakeDatabase.EXPECT().GetPreviousSmartSubmission(&gin.Context{}, "").Return([]measurements.Smart{smartAttrs}, nil).Times(1)
 
 	//assert
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 // shouldNotifyNoRepeat runs ShouldNotify with repeat notifications off against a previous
@@ -333,7 +335,7 @@ func shouldNotifyNoRepeat(t *testing.T, notifyLevel pkg.MetricsNotifyLevel, prev
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	fakeDatabase.EXPECT().GetPreviousSmartSubmission(&gin.Context{}, "").Return([]measurements.Smart{previousSmart}, nil).Times(1)
-	return ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, notifyLevel, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed)
+	return shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, notifyLevel, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed)
 }
 
 // ATA attributes without a Transform function have TransformedValue 0 on every submission, so
@@ -502,7 +504,7 @@ func TestShouldNotify_NoRepeat_AttributeAbsentFromPreviousSubmission(t *testing.
 	fakeDatabase.EXPECT().GetPreviousSmartSubmission(&gin.Context{}, "").Return([]measurements.Smart{previousSmartAttrs}, nil).Times(1)
 
 	//assert
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, false, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_WarnLevel_PassedDeviceWithWarnAttr(t *testing.T) {
@@ -522,7 +524,7 @@ func TestShouldNotify_WarnLevel_PassedDeviceWithWarnAttr(t *testing.T) {
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert: warn level should trigger on a device with only warning attributes
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 // A when_failed "past" attribute is a Scrutiny warning: it notifies at warn level and not at fail level.
@@ -536,8 +538,8 @@ func TestShouldNotify_WarnLevel_WhenFailedPastAttribute(t *testing.T) {
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 
-	require.True(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.True(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestShouldNotify_WarnLevel_PassedDeviceWithFailLevelSetting(t *testing.T) {
@@ -557,7 +559,7 @@ func TestShouldNotify_WarnLevel_PassedDeviceWithFailLevelSetting(t *testing.T) {
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	//assert: fail level should not trigger on a device with only warning attributes
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelFail, statusThreshold, notifyFilterAttributes, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 // shouldNotifyOverallHealthFailed runs ShouldNotify for a submission whose smartctl overall health
@@ -577,7 +579,7 @@ func shouldNotifyOverallHealthFailed(t *testing.T, notifyLevel pkg.MetricsNotify
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
 	fakeDatabase.EXPECT().GetPreviousSmartSubmission(gomock.Any(), gomock.Any()).Return([]measurements.Smart{smartAttrs}, nil).AnyTimes()
-	return ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, notifyLevel, statusThreshold, filter, repeat, "", &gin.Context{}, fakeDatabase, nil, previousDeviceStatus)
+	return shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, notifyLevel, statusThreshold, filter, repeat, "", &gin.Context{}, fakeDatabase, nil, previousDeviceStatus)
 }
 
 func TestShouldNotify_OverallHealthFailed_QualifiesAtEveryLevelAndFilter(t *testing.T) {
@@ -615,7 +617,7 @@ func TestShouldNotify_OverallHealthFailed_MutedDeviceStaysSilent(t *testing.T) {
 	mockCtrl := gomock.NewController(t)
 	defer mockCtrl.Finish()
 	fakeDatabase := mock_database.NewMockDeviceRepo(mockCtrl)
-	require.False(t, ShouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
+	require.False(t, shouldNotify(logrus.StandardLogger(), &device, &smartAttrs, pkg.MetricsNotifyLevelWarn, pkg.MetricsStatusThresholdBoth, pkg.MetricsStatusFilterAttributesAll, true, "", &gin.Context{}, fakeDatabase, nil, pkg.DeviceStatusPassed))
 }
 
 func TestNewPayload(t *testing.T) {
@@ -1529,4 +1531,10 @@ func TestShouldNotify_NoRepeat_AtaPastFailureWithOwnWarningValueChanged(t *testi
 	previous := map[string]measurements.SmartAttribute{"190": withOwnWarning(72)}
 	current := map[string]measurements.SmartAttribute{"190": withOwnWarning(71)}
 	require.True(t, shouldNotifyNoRepeat(t, pkg.MetricsNotifyLevelWarn, previous, current))
+}
+
+// shouldNotify keeps the tests that only check the decision to one return value.
+func shouldNotify(logger logrus.FieldLogger, device *models.Device, smartAttrs *measurements.Smart, notifyLevel pkg.MetricsNotifyLevel, statusThreshold pkg.MetricsStatusThreshold, statusFilterAttributes pkg.MetricsStatusFilterAttributes, repeatNotifications bool, deviceID string, c *gin.Context, deviceRepo database.DeviceRepo, cfg config.Interface, previousDeviceStatus pkg.DeviceStatus) bool {
+	notify, _ := ShouldNotify(logger, device, smartAttrs, notifyLevel, statusThreshold, statusFilterAttributes, repeatNotifications, deviceID, c, deviceRepo, cfg, previousDeviceStatus)
+	return notify
 }

@@ -30,8 +30,10 @@ type RegisterHost struct {
 }
 
 type RegisterMetadata struct {
-	Order []string       `json:"order"`
-	Hosts []RegisterHost `json:"hosts"`
+	// NotReporting is nil when staleness is unknown, for example with missed ping monitoring off.
+	NotReporting *int           `json:"not_reporting,omitempty"`
+	Order        []string       `json:"order"`
+	Hosts        []RegisterHost `json:"hosts"`
 	RegisterCounts
 }
 
@@ -46,6 +48,8 @@ type PaginationMetadata struct {
 }
 
 type DeviceSummaryPageOptions struct {
+	// Staleness is only used by the register, for its count and the NotReporting filter.
+	Staleness   *Staleness
 	Register    bool
 	Health      string
 	Search      string
@@ -57,6 +61,8 @@ type DeviceSummaryPageOptions struct {
 	PageSize    int
 	Archived    bool
 	GroupByHost bool
+	// NotReporting keeps only devices past their missed ping timeout.
+	NotReporting bool
 	// StatusThreshold masks DeviceStatus for the status sort, matching the dashboard badge.
 	StatusThreshold pkg.MetricsStatusThreshold
 }

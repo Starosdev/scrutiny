@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/notify"
@@ -367,23 +368,32 @@ func (m *MissedPingMonitor) checkMissedPings() {
 	m.cleanupStaleNotifications(currentDeviceIDs)
 }
 
-// configKeyAutoArchiveStaleDays is the config key for auto-archiving silent devices. 0 (default) disables it.
-const configKeyAutoArchiveStaleDays = "web.devices.auto_archive_stale_days"
-
 // autoArchiveStaleDevices archives devices whose last SMART submission is older than
-// web.devices.auto_archive_stale_days. It archives through AutoArchiveDevice, which also marks the
+// web.devices.auto_archive_stale_days or, when that is 0, the saved setting. It archives through AutoArchiveDevice, which also marks the
 // device auto-archived, and removes archived devices from MQTT and Prometheus. Devices that never
 // reported are left alone. This includes devices dropped by a failed smartctl --info scan (#969),
 // which stop reporting and so age out like any other silent device.
 func (m *MissedPingMonitor) autoArchiveStaleDevices(now time.Time) {
-	days := m.appEngine.Config.GetInt(configKeyAutoArchiveStaleDays)
-	if days <= 0 || m.ctx.Err() != nil {
+	if m.ctx.Err() != nil {
 		return
 	}
 
 	repo, err := m.getOrCreateRepo()
 	if err != nil {
 		m.logger.Errorf("Auto-archive: failed to get repository: %v", err)
+		return
+	}
+	settings, err := repo.LoadSettings(m.ctx)
+	if err != nil || settings == nil {
+		m.resetRepo()
+		m.logger.Errorf("Auto-archive: failed to load settings: %v", err)
+		return
+	}
+	days := m.appEngine.Config.GetInt(config.WebDevicesAutoArchiveStaleDaysKey)
+	if days <= 0 {
+		days = settings.Metrics.AutoArchiveStaleDays
+	}
+	if days <= 0 {
 		return
 	}
 	devices, err := repo.GetDevices(m.ctx)
@@ -399,18 +409,12 @@ func (m *MissedPingMonitor) autoArchiveStaleDevices(now time.Time) {
 		return
 	}
 
-	settings, err := repo.LoadSettings(m.ctx)
-	if err != nil || settings == nil {
-		m.resetRepo()
-		m.logger.Errorf("Auto-archive: failed to load settings: %v", err)
-		return
-	}
 	globalMinutes := settings.Metrics.MissedPingTimeoutMinutes
 	daysCutoff := time.Duration(days) * 24 * time.Hour
 	m.warnOnce.Do(func() {
 		global := (&models.Device{}).MissedPingTimeout(globalMinutes)
 		if daysCutoff < global {
-			m.logger.Warnf("%s (%d days) is shorter than the missed ping timeout (%v); devices are archived only after their own timeout", configKeyAutoArchiveStaleDays, days, global)
+			m.logger.Warnf("The auto-archive time (%d days) is shorter than the missed ping timeout (%v); devices are archived only after their own timeout", days, global)
 		}
 	})
 

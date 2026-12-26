@@ -13,7 +13,6 @@ import (
 
 	"github.com/analogj/scrutiny/collector/pkg/collector"
 	"github.com/analogj/scrutiny/collector/pkg/config"
-	"github.com/analogj/scrutiny/collector/pkg/errors"
 	"github.com/analogj/scrutiny/pkg/startup"
 	"github.com/analogj/scrutiny/pkg/utils"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/version"
@@ -28,26 +27,16 @@ var goarch string
 
 func main() {
 
-	config, err := config.Create()
+	appConfig, err := config.Create()
 	if err != nil {
 		fmt.Printf("FATAL: %+v\n", err)
 		os.Exit(1)
 	}
 
-	configFilePath := "/opt/scrutiny/config/collector.yaml"
-	configFilePathAlternative := "/opt/scrutiny/config/collector.yml"
-	if !utils.FileExists(configFilePath) && utils.FileExists(configFilePathAlternative) {
-		configFilePath = configFilePathAlternative
-	}
-
-	bootstrapLogger := startup.NewBootstrapLogger("metrics", config)
+	bootstrapLogger := startup.NewBootstrapLogger("metrics", appConfig)
 	startup.ConfigureMaxProcs(bootstrapLogger)
 
-	//we're going to load the config file manually, since we need to validate it.
-	err = config.ReadConfig(configFilePath, bootstrapLogger) // Find and read the config file
-	if _, ok := err.(errors.ConfigFileMissingError); ok {    // Handle errors reading the config file
-		//ignore "could not find config file"
-	} else if err != nil {
+	if err = config.ReadDefaultFile(appConfig, config.DefaultFilePaths(""), bootstrapLogger); err != nil {
 		os.Exit(1)
 	}
 
@@ -111,8 +100,8 @@ OPTIONS:
 				Usage: "Run the scrutiny smartctl metrics collector",
 				Action: func(c *cli.Context) error {
 					if c.IsSet("config") {
-						err = config.ReadConfig(c.String("config"), bootstrapLogger) // Find and read the config file
-						if err != nil {                                              // Handle errors reading the config file
+						err = appConfig.ReadConfig(c.String("config"), bootstrapLogger) // Find and read the config file
+						if err != nil {                                                 // Handle errors reading the config file
 							//ignore "could not find config file"
 							fmt.Printf("Could not find config file at specified path: %s", c.String("config"))
 							return err
@@ -120,50 +109,49 @@ OPTIONS:
 					}
 					//override config with flags if set
 					if c.IsSet("host-id") {
-						// config.KeyHostID is unreachable here: the local variable shadows the package.
-						config.Set("host.id", c.String("host-id")) // set/override the host-id using CLI.
+						appConfig.Set(config.KeyHostID, c.String("host-id")) // set/override the host-id using CLI.
 					}
 
 					if c.Bool("debug") {
-						config.Set("log.level", "DEBUG")
+						appConfig.Set("log.level", "DEBUG")
 					}
 
 					if c.IsSet("log-file") {
-						config.Set("log.file", c.String("log-file"))
+						appConfig.Set("log.file", c.String("log-file"))
 					}
 
 					if c.IsSet("api-endpoint") {
 						//if the user is providing an api-endpoint with a basepath (eg. http://localhost:8080/scrutiny),
 						//we need to ensure the basepath has a trailing slash, otherwise the url.Parse() path concatenation doesnt work.
 						apiEndpoint := strings.TrimSuffix(c.String("api-endpoint"), "/") + "/"
-						config.Set("api.endpoint", apiEndpoint)
+						appConfig.Set("api.endpoint", apiEndpoint)
 					}
 
 					if c.IsSet("api-token") {
-						config.Set("api.token", c.String("api-token"))
+						appConfig.Set("api.token", c.String("api-token"))
 					}
 
 					if c.IsSet("cron-schedule") {
-						config.Set("cron.schedule", c.String("cron-schedule"))
+						appConfig.Set("cron.schedule", c.String("cron-schedule"))
 					}
 
 					if c.IsSet("run-startup") {
-						config.Set("cron.run_on_startup", c.Bool("run-startup"))
+						appConfig.Set("cron.run_on_startup", c.Bool("run-startup"))
 					}
 
 					if c.IsSet("run-startup-sleep") {
-						config.Set("cron.startup_sleep_secs", c.Int("run-startup-sleep"))
+						appConfig.Set("cron.startup_sleep_secs", c.Int("run-startup-sleep"))
 					}
 
-					collectorLogger, logFile, err := CreateLogger(config)
+					collectorLogger, logFile, loggerErr := CreateLogger(appConfig)
 					if logFile != nil {
 						defer logFile.Close()
 					}
-					if err != nil {
-						return err
+					if loggerErr != nil {
+						return loggerErr
 					}
 
-					settingsMap := config.AllSettings()
+					settingsMap := appConfig.AllSettings()
 					if apiMap, ok := settingsMap["api"].(map[string]interface{}); ok {
 						if _, hasToken := apiMap["token"]; hasToken && apiMap["token"] != "" {
 							apiMap["token"] = "[REDACTED]"
@@ -176,16 +164,16 @@ OPTIONS:
 						collectorLogger.Debug(string(settingsData))
 					}
 					metricCollector, err := collector.CreateMetricsCollector(
-						config,
+						appConfig,
 						collectorLogger,
-						config.GetString("api.endpoint"),
+						appConfig.GetString("api.endpoint"),
 					)
 
 					if err != nil {
 						return err
 					}
 
-					cronSchedule := config.GetString("cron.schedule")
+					cronSchedule := appConfig.GetString("cron.schedule")
 					if cronSchedule == "" {
 						// No schedule configured: run once and exit (original behavior).
 						return metricCollector.Run()
@@ -198,8 +186,8 @@ OPTIONS:
 						}
 					}
 
-					if config.GetBool("cron.run_on_startup") {
-						sleepSecs := config.GetInt("cron.startup_sleep_secs")
+					if appConfig.GetBool("cron.run_on_startup") {
+						sleepSecs := appConfig.GetInt("cron.startup_sleep_secs")
 						if sleepSecs > 0 {
 							collectorLogger.Infof("Waiting %d seconds before startup run", sleepSecs)
 							time.Sleep(time.Duration(sleepSecs) * time.Second)

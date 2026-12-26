@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	mock_config "github.com/analogj/scrutiny/webapp/backend/pkg/config/mock"
 	mock_database "github.com/analogj/scrutiny/webapp/backend/pkg/database/mock"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/metrics"
@@ -456,7 +457,7 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices(t *testing.T) {
 
 	ae, mockCtrl := createTestAppEngine(t)
 	defer mockCtrl.Finish()
-	ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(configKeyAutoArchiveStaleDays).Return(7).AnyTimes()
+	ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(config.WebDevicesAutoArchiveStaleDaysKey).Return(7).AnyTimes()
 
 	repo := mock_database.NewMockDeviceRepo(mockCtrl)
 	now := time.Now()
@@ -510,10 +511,49 @@ func TestMissedPingMonitor_AutoArchiveStaleDevices_DisabledByDefault(t *testing.
 
 	ae, mockCtrl := createTestAppEngine(t)
 	defer mockCtrl.Finish()
-	ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(configKeyAutoArchiveStaleDays).Return(0).AnyTimes()
+	ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(config.WebDevicesAutoArchiveStaleDaysKey).Return(0).AnyTimes()
 
-	// No repo expectations: any repository call would fail the test.
+	// Only the settings are read: any other repository call would fail the test.
+	repo := mock_database.NewMockDeviceRepo(mockCtrl)
+	repo.EXPECT().LoadSettings(gomock.Any()).Return(&models.Settings{}, nil)
 	monitor := NewMissedPingMonitor(ae)
-	monitor.deviceRepo = mock_database.NewMockDeviceRepo(mockCtrl)
+	monitor.deviceRepo = repo
 	monitor.autoArchiveStaleDevices(time.Now())
+}
+
+func TestMissedPingMonitor_AutoArchiveStaleDevices_ConfigOverridesSavedSetting(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name              string
+		configured, saved int
+		archived          bool
+	}{
+		{"saved setting applies when the configuration is 0", 0, 7, true},
+		{"saved setting not reached", 0, 30, false},
+		{"configuration wins over a longer saved setting", 7, 30, true},
+		{"configuration wins over a shorter saved setting", 30, 7, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ae, mockCtrl := createTestAppEngine(t)
+			ae.Config.(*mock_config.MockInterface).EXPECT().GetInt(config.WebDevicesAutoArchiveStaleDaysKey).Return(tc.configured).AnyTimes()
+			settings := &models.Settings{}
+			settings.Metrics.AutoArchiveStaleDays = tc.saved
+			now := time.Now()
+
+			repo := mock_database.NewMockDeviceRepo(mockCtrl)
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(settings, nil)
+			repo.EXPECT().GetDevices(gomock.Any()).Return([]models.Device{{DeviceID: "a"}}, nil)
+			repo.EXPECT().GetDevicesLastSeenTimes(gomock.Any()).Return(map[string]time.Time{"a": now.Add(-8 * 24 * time.Hour)}, nil)
+			if tc.archived {
+				repo.EXPECT().AutoArchiveDevice(gomock.Any(), "a").Return(nil)
+				repo.EXPECT().GetNotifyUrls(gomock.Any()).Return(nil, nil).AnyTimes()
+			}
+
+			monitor := NewMissedPingMonitor(ae)
+			monitor.deviceRepo = repo
+			monitor.autoArchiveStaleDevices(now)
+		})
+	}
 }

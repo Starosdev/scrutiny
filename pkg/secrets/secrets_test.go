@@ -185,3 +185,18 @@ func TestEnsureSecretStaleLockIsBroken(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, secret, 64)
 }
+
+func TestReleaseKeepsTheLockOfTheNextHolder(t *testing.T) {
+	lock := filepath.Join(t.TempDir(), "secret"+lockSuffix)
+	releaseSlow, err := acquireLock(lock)
+	require.NoError(t, err)
+	old := time.Now().Add(-time.Minute)
+	require.NoError(t, os.Chtimes(lock, old, old))
+
+	releaseNext, err := acquireLock(lock)
+	require.NoError(t, err)
+	releaseSlow()
+	require.FileExists(t, lock, "the slow holder must not remove a lock it lost")
+	releaseNext()
+	require.NoFileExists(t, lock)
+}

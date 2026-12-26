@@ -17,6 +17,7 @@ mobile-settings {
 mobile-settings .preferences {
     max-width: 980px;
     h2 { margin: 32px 0 16px; }
+    .links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
     button {
         display: grid; grid-template-columns: minmax(185px, 28%) 1fr auto;
         align-items: center; gap: 12px; padding: 20px 10px; width: 100%;

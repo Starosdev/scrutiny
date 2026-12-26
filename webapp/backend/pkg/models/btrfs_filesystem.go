@@ -71,6 +71,51 @@ type BtrfsFilesystem struct {
 	MultipleProfiles   bool                  `json:"multiple_profiles"`
 	Archived           bool                  `json:"archived"`
 	Muted              bool                  `json:"muted"`
+
+	// AcknowledgedErrors is the state the user acknowledged. Repeat notifications cover only errors above it.
+	AcknowledgedErrors *BtrfsErrorState `json:"acknowledged_errors,omitempty" gorm:"type:text;serializer:json"`
+	// UnacknowledgedErrors is set only in the details response.
+	UnacknowledgedErrors bool `json:"unacknowledged_errors,omitempty" gorm:"-"`
+	// DeviceStatsUnread and ScrubUnread are set by the collector when it could not read those values.
+	DeviceStatsUnread bool `json:"device_stats_unread,omitempty" gorm:"-"`
+	ScrubUnread       bool `json:"scrub_unread,omitempty" gorm:"-"`
+}
+
+// KeepUnread fills the values the collector could not read from previous, the stored filesystem.
+// Storing them as zero would look like a reset and make the known errors notify as new.
+func (f *BtrfsFilesystem) KeepUnread(previous *BtrfsFilesystem) {
+	if previous == nil {
+		return
+	}
+	if f.DeviceStatsUnread {
+		for i := range f.Devices {
+			device := &f.Devices[i]
+			for j := range previous.Devices {
+				last := &previous.Devices[j]
+				if last.DeviceID != device.DeviceID {
+					continue
+				}
+				device.ReadIOErrors = last.ReadIOErrors
+				device.WriteIOErrors = last.WriteIOErrors
+				device.FlushIOErrors = last.FlushIOErrors
+				device.CorruptionErrors = last.CorruptionErrors
+				device.GenerationErrors = last.GenerationErrors
+			}
+		}
+	}
+	if f.ScrubUnread {
+		f.ScrubState = previous.ScrubState
+		f.ScrubStartedAt = previous.ScrubStartedAt
+		f.ScrubFinishedAt = previous.ScrubFinishedAt
+		f.ScrubDuration = previous.ScrubDuration
+		f.ScrubTotalBytes = previous.ScrubTotalBytes
+		f.ScrubScrubbedBytes = previous.ScrubScrubbedBytes
+		f.ScrubErrorSummary = previous.ScrubErrorSummary
+		f.ScrubReadErrors = previous.ScrubReadErrors
+		f.ScrubCsumErrors = previous.ScrubCsumErrors
+		f.ScrubVerifyErrors = previous.ScrubVerifyErrors
+		f.ScrubSuperErrors = previous.ScrubSuperErrors
+	}
 }
 
 func (f *BtrfsFilesystem) IsHealthy() bool {

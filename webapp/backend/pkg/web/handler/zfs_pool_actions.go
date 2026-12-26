@@ -100,6 +100,36 @@ func UnmuteZFSPool(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
+// AcknowledgeZFSPool stops repeat notifications for the errors the pool has now
+func AcknowledgeZFSPool(c *gin.Context) {
+	updateZFSPoolAcknowledged(c, true)
+}
+
+// UnacknowledgeZFSPool lets acknowledged errors notify again
+func UnacknowledgeZFSPool(c *gin.Context) {
+	updateZFSPoolAcknowledged(c, false)
+}
+
+func updateZFSPoolAcknowledged(c *gin.Context, acknowledged bool) {
+	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
+	logger := c.MustGet("LOGGER").(*logrus.Entry)
+
+	guid := c.Param("guid")
+	if err := validation.ValidateGUID(guid); err != nil {
+		logger.Warnf(fmtInvalidGUID, guid)
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+
+	if err := deviceRepo.UpdateZFSPoolAcknowledged(c, guid, acknowledged); err != nil {
+		logger.Errorln("An error occurred while updating acknowledged ZFS pool errors", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
 // UpdateZFSPoolLabel updates the custom label for a ZFS pool
 func UpdateZFSPoolLabel(c *gin.Context) {
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)

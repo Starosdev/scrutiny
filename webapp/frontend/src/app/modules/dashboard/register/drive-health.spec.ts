@@ -35,4 +35,12 @@ describe('Drive register status', () => {
         expect(staleReading(new Date(boundary).toISOString())).toBeFalse();
         expect(staleReading(new Date(boundary - 1).toISOString())).toBeTrue();
     });
+
+    it('prefers the server not-reporting signal over the age of the reading', () => {
+        const read = (days: number) => ({ temp: 30, collector_date: new Date(Date.now() - days * 86400000).toISOString() });
+        expect(driveHealth({ ...row(0), smart: read(1), stale: true }, Threshold.Both).stale).toBe('Not reporting');
+        expect(driveHealth({ ...row(0), smart: read(15), stale: true }, Threshold.Both).stale).toBe('Not reporting');
+        expect(driveHealth({ ...row(0), smart: read(15) }, Threshold.Both).stale).toBe('Over 2 weeks old');
+        expect(driveHealth({ ...row(0), smart: read(1), stale: false }, Threshold.Both).stale).toBe('');
+    });
 });

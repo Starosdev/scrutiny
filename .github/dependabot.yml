@@ -89,3 +89,7 @@ updates:
       - "docker"
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # The frontend stage uses the Node major in webapp/frontend/.nvmrc. Change both together.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

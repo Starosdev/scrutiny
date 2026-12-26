@@ -81,9 +81,12 @@ func (sr *scrutinyRepository) ensureDownsampleTask(ctx context.Context, orgID, t
 
 	sort.Slice(owned, func(i, j int) bool { return owned[i].Id < owned[j].Id })
 	keeper := owned[0]
-	if taskScript != keeper.Flux {
+	if normalizeFlux(taskScript) != normalizeFlux(keeper.Flux) {
 		sr.logger.Infoln("updating " + label + " task script")
 		keeper.Flux = taskScript
+		// The client sends these with the script and InfluxDB lets them win, which would keep the old
+		// task's schedule, such as the yearly one of the documented placeholder.
+		keeper.Every, keeper.Cron, keeper.Offset = nil, nil, nil
 		if _, err := sr.influxTaskApi.UpdateTask(ctx, keeper); err != nil {
 			return err
 		}
@@ -98,6 +101,16 @@ func (sr *scrutinyRepository) ensureDownsampleTask(ctx context.Context, orgID, t
 		}
 	}
 	return nil
+}
+
+// normalizeFlux drops what InfluxDB changes when it reformats a stored script: whitespace outside string
+// literals and trailing commas. Without it every start would rewrite an unchanged task.
+func normalizeFlux(script string) string {
+	parts := strings.Split(script, `"`)
+	for i := 0; i < len(parts); i += 2 { // odd parts are inside quotes
+		parts[i] = strings.ReplaceAll(strings.Join(strings.Fields(parts[i]), ""), ",}", "}")
+	}
+	return strings.Join(parts, `"`)
 }
 
 // ownedDownsampleTasks returns the tasks among found that write to the same destination bucket as
@@ -167,30 +180,51 @@ func (sr *scrutinyRepository) findDownsampleTasks(ctx context.Context, orgID, ta
 	return found, nil
 }
 
+// downsamplePeriods returns how many weeks, months or years back a task starts reading: 3 to cover a
+// missed run, which needs the source bucket to keep neededDays of data, or 2 when its configured
+// retention is shorter. Reading a window that is partly deleted would overwrite its good points.
+func (sr *scrutinyRepository) downsamplePeriods(retentionKey string, neededDays int) int {
+	if sr.appConfig.GetBool(cfgInfluxDBRetentionPolicy) {
+		// 0 keeps the data forever
+		if retention := sr.appConfig.GetInt(retentionKey); retention > 0 && retention < neededDays*24*60*60 {
+			return 2
+		}
+	}
+	return 3
+}
+
 func (sr *scrutinyRepository) DownsampleScript(aggregationType string, name string, cron string) string {
 	var sourceBucket string // the source of the data
 	var destBucket string   // the destination for the aggregated data
 	var rangeStart string
 	var rangeEnd string
 	var aggWindow string
+	// InfluxDB never replays a run that was due while it was stopped: at startup it marks every task
+	// as completed "now". So each task also reads the window of the run before it, which covers one
+	// missed run.
+	//
+	// Every range starts at a window boundary, so reading a window twice rewrites the same points. A
+	// partial window would replace a good mean with one from less data. The monthly and yearly ranges
+	// also end at a boundary, because InfluxDB gives the last point of a partial month or year another
+	// time and the second run would add a copy of it.
 	switch aggregationType {
 	case "weekly":
 		sourceBucket = sr.appConfig.GetString(cfgInfluxDBBucket)
 		destBucket = fmt.Sprintf("%s_weekly", sr.appConfig.GetString(cfgInfluxDBBucket))
-		rangeStart = "-2w"
+		rangeStart = fmt.Sprintf("date.truncate(t: -%dw, unit: 1w)", sr.downsamplePeriods("web.influxdb.retention.daily", 25))
 		rangeEnd = "-1w"
 		aggWindow = "1w"
 	case "monthly":
 		sourceBucket = fmt.Sprintf("%s_weekly", sr.appConfig.GetString(cfgInfluxDBBucket))
 		destBucket = fmt.Sprintf("%s_monthly", sr.appConfig.GetString(cfgInfluxDBBucket))
-		rangeStart = "-2mo"
-		rangeEnd = "-1mo"
+		rangeStart = fmt.Sprintf("date.truncate(t: -%dmo, unit: 1mo)", sr.downsamplePeriods("web.influxdb.retention.weekly", 93))
+		rangeEnd = "date.truncate(t: -1mo, unit: 1mo)"
 		aggWindow = "1mo"
 	case "yearly":
 		sourceBucket = fmt.Sprintf("%s_monthly", sr.appConfig.GetString(cfgInfluxDBBucket))
 		destBucket = fmt.Sprintf("%s_yearly", sr.appConfig.GetString(cfgInfluxDBBucket))
-		rangeStart = "-2y"
-		rangeEnd = "-1y"
+		rangeStart = fmt.Sprintf("date.truncate(t: -%dy, unit: 1y)", sr.downsamplePeriods("web.influxdb.retention.monthly", 1097))
+		rangeEnd = "date.truncate(t: -1y, unit: 1y)"
 		aggWindow = "1y"
 	}
 
@@ -221,6 +255,8 @@ func (sr *scrutinyRepository) DownsampleScript(aggregationType string, name stri
 	*/
 
 	return fmt.Sprintf(`
+import "date"
+
 option task = { 
   name: "%s",
   cron: "%s",

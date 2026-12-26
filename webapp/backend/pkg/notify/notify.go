@@ -49,6 +49,7 @@ const NotifyFailureTypeEmailTest = "EmailTest"
 const NotifyFailureTypeBothFailure = "SmartFailure" //SmartFailure always takes precedence when Scrutiny & Smart failed.
 const NotifyFailureTypeSmartFailure = "SmartFailure"
 const NotifyFailureTypeScrutinyFailure = "ScrutinyFailure"
+const NotifyFailureTypeScrutinyWarning = "ScrutinyWarning"
 const NotifyFailureTypeMissedPing = "MissedPing"
 const NotifyFailureTypeTemperature = "Temperature"
 const NotifyFailureTypeHeartbeat = "Heartbeat"
@@ -157,31 +158,38 @@ func collectFailingAttributes(device *models.Device, smartAttrs *measurements.Sm
 }
 
 // ShouldNotify check if the error Message should be filtered (level mismatch or filtered_attributes)
+// It also returns the attributes to name in the notification. The list can be empty when the
+// device failed its overall health check without a failing attribute.
 // previousDeviceStatus is the stored device status before this submission was reconciled; it
 // decides whether a manufacturer SMART failure is new when repeat notifications are off.
-func ShouldNotify(logger logrus.FieldLogger, device *models.Device, smartAttrs *measurements.Smart, notifyLevel pkg.MetricsNotifyLevel, statusThreshold pkg.MetricsStatusThreshold, statusFilterAttributes pkg.MetricsStatusFilterAttributes, repeatNotifications bool, deviceID string, c *gin.Context, deviceRepo database.DeviceRepo, cfg config.Interface, previousDeviceStatus pkg.DeviceStatus) bool {
+func ShouldNotify(logger logrus.FieldLogger, device *models.Device, smartAttrs *measurements.Smart, notifyLevel pkg.MetricsNotifyLevel, statusThreshold pkg.MetricsStatusThreshold, statusFilterAttributes pkg.MetricsStatusFilterAttributes, repeatNotifications bool, deviceID string, c *gin.Context, deviceRepo database.DeviceRepo, cfg config.Interface, previousDeviceStatus pkg.DeviceStatus) (bool, []NotificationAttribute) {
 	// 1. check if the device is healthy
 	// For warn level, a device with only warning attributes still has DeviceStatusPassed,
 	// so we must continue to the attribute-level check.
 	if device.DeviceStatus == pkg.DeviceStatusPassed && notifyLevel != pkg.MetricsNotifyLevelWarn {
 		logger.Debugf("ShouldNotify: skipping device %s - device status is passed", device.WWN)
-		return false
+		return false, nil
 	}
 
 	// If the device is muted, skip notification regardless of status
 	if device.Muted {
 		logger.Debugf("ShouldNotify: skipping device %s - device is muted", device.WWN)
-		return false
+		return false, nil
 	}
 
 	// setup constants for comparison
 	requiredDeviceStatus, requiredAttrStatus := requiredNotifyStatuses(statusThreshold, notifyLevel)
 
+	currentAttributes := func() []NotificationAttribute {
+		failing := collectFailingAttributes(device, smartAttrs, statusFilterAttributes, cfg)
+		return notificationAttributes(smartAttrs, qualifyingAttributes(failing, smartAttrs, nil, requiredAttrStatus, true, false))
+	}
+
 	// Only a failed overall health check bypasses attribute filtering. The device's
 	// FailedSmart bit can also include manufacturer failures on non-critical attributes.
 	if smartAttrs.OverallHealthFailed && pkg.DeviceStatusHas(requiredDeviceStatus, pkg.DeviceStatusFailedSmart) {
 		if repeatNotifications || !pkg.DeviceStatusHas(previousDeviceStatus, pkg.DeviceStatusFailedSmart) {
-			return true
+			return true, currentAttributes()
 		}
 		logger.Debugf("ShouldNotify: device %s manufacturer SMART failure is unchanged since the previous submission", device.WWN)
 	}
@@ -189,7 +197,10 @@ func ShouldNotify(logger logrus.FieldLogger, device *models.Device, smartAttrs *
 	// This is the only case where individual attributes need not be considered.
 	// Warn level is excluded: there is no DeviceStatusWarn, so we must always check individual attributes.
 	if statusFilterAttributes == pkg.MetricsStatusFilterAttributesAll && repeatNotifications && notifyLevel != pkg.MetricsNotifyLevelWarn {
-		return pkg.DeviceStatusHas(device.DeviceStatus, requiredDeviceStatus)
+		if !pkg.DeviceStatusHas(device.DeviceStatus, requiredDeviceStatus) {
+			return false, nil
+		}
+		return true, currentAttributes()
 	}
 
 	failingAttributes := collectFailingAttributes(device, smartAttrs, statusFilterAttributes, cfg)
@@ -209,58 +220,56 @@ func ShouldNotify(logger logrus.FieldLogger, device *models.Device, smartAttrs *
 	}
 
 	hasPrevious := err == nil && len(lastPoints) >= 1
-	if hasQualifyingFailure(failingAttributes, smartAttrs, lastPoints, requiredAttrStatus, repeatNotifications, hasPrevious) {
-		return true
+	if qualifying := qualifyingAttributes(failingAttributes, smartAttrs, lastPoints, requiredAttrStatus, repeatNotifications, hasPrevious); len(qualifying) > 0 {
+		return true, notificationAttributes(smartAttrs, qualifying)
 	}
 	logger.Debugf("ShouldNotify: no qualifying failures found for device %s", device.WWN)
-	return false
+	return false, nil
 }
 
-// hasQualifyingFailure reports whether any failing attribute meets the required status and,
-// when repeat notifications are disabled, either did not already have the required status or has
+// qualifyingAttributes returns the failing attributes that meet the required status and,
+// when repeat notifications are disabled, either did not already have the required status or have
 // an evaluated value that changed from the previous submission (lastPoints). A missing previous submission (hasPrevious=false) is treated as a change.
-func hasQualifyingFailure(failingAttributes []string, smartAttrs *measurements.Smart, lastPoints []measurements.Smart, requiredAttrStatus pkg.AttributeStatus, repeatNotifications bool, hasPrevious bool) bool {
+func qualifyingAttributes(failingAttributes []string, smartAttrs *measurements.Smart, lastPoints []measurements.Smart, requiredAttrStatus pkg.AttributeStatus, repeatNotifications bool, hasPrevious bool) []string {
+	var qualifying []string
 	for _, attrId := range failingAttributes {
 		if !pkg.AttributeStatusHas(smartAttrs.Attributes[attrId].GetStatus(), requiredAttrStatus) {
 			continue
-		}
-		if repeatNotifications {
-			return true
 		}
 		// Notify only when the failing value changed since the previous submission. An
 		// attribute the previous submission did not carry counts as changed: Attributes is a
 		// map of interfaces, so a missing key yields a nil SmartAttribute and calling a method
 		// on it would panic. That happens whenever a release starts decoding a log page it
 		// previously ignored, which is the normal path on upgrade.
-		if !hasPrevious {
-			return true
-		}
-		previousAttribute, previousAttributeRecorded := lastPoints[0].Attributes[attrId]
-		if !previousAttributeRecorded {
-			return true
-		}
-		currentAttribute := smartAttrs.Attributes[attrId]
-		// Compare the required bits themselves, not "any required bit set", so a warning that
-		// becomes a failure at warn level counts as new, while an extra bit that was already
-		// covered by a required bit does not.
-		required := currentAttribute.GetStatus() & requiredAttrStatus
-		if required&^(previousAttribute.GetStatus()&requiredAttrStatus) != 0 {
-			return true
-		}
-		// A "past" mark never clears, and Value keeps moving under it (attribute 190 is 100 minus
-		// the temperature), so comparing Value re-notified on every submission. Worst changes
-		// only on a new excursion, which is the event worth a second notification.
-		if currentAta, ok := currentAttribute.(*measurements.SmartAtaAttribute); ok && currentAta.FailedOnlyInThePast() {
-			if previousAta, ok := previousAttribute.(*measurements.SmartAtaAttribute); !ok || previousAta.Worst != currentAta.Worst {
-				return true
+		if !repeatNotifications && hasPrevious {
+			previousAttribute, recorded := lastPoints[0].Attributes[attrId]
+			if recorded && !attributeChanged(previousAttribute, smartAttrs.Attributes[attrId], requiredAttrStatus) {
+				continue
 			}
-			continue
 		}
-		if comparableValue(previousAttribute) != comparableValue(currentAttribute) {
-			return true
-		}
+		qualifying = append(qualifying, attrId)
 	}
-	return false
+	return qualifying
+}
+
+// attributeChanged reports whether a failing attribute differs from the previous submission in a
+// way that is worth another notification.
+func attributeChanged(previousAttribute, currentAttribute measurements.SmartAttribute, requiredAttrStatus pkg.AttributeStatus) bool {
+	// Compare the required bits themselves, not "any required bit set", so a warning that
+	// becomes a failure at warn level counts as new, while an extra bit that was already
+	// covered by a required bit does not.
+	required := currentAttribute.GetStatus() & requiredAttrStatus
+	if required&^(previousAttribute.GetStatus()&requiredAttrStatus) != 0 {
+		return true
+	}
+	// A "past" mark never clears, and Value keeps moving under it (attribute 190 is 100 minus
+	// the temperature), so comparing Value re-notified on every submission. Worst changes
+	// only on a new excursion, which is the event worth a second notification.
+	if currentAta, ok := currentAttribute.(*measurements.SmartAtaAttribute); ok && currentAta.FailedOnlyInThePast() {
+		previousAta, ok := previousAttribute.(*measurements.SmartAtaAttribute)
+		return !ok || previousAta.Worst != currentAta.Worst
+	}
+	return comparableValue(previousAttribute) != comparableValue(currentAttribute)
 }
 
 // comparableValue returns the value an attribute's status is evaluated on, so a change in it
@@ -284,9 +293,12 @@ type Payload struct {
 
 	//private, populated during init (marked as Public for JSON serialization)
 	Date        string `json:"date"`         //populated by Send function.
-	FailureType string `json:"failure_type"` //EmailTest, BothFail, SmartFail, ScrutinyFail
+	FailureType string `json:"failure_type"` // EmailTest, SmartFailure, ScrutinyFailure, ScrutinyWarning, ...
 	Subject     string `json:"subject"`
 	Message     string `json:"message"`
+
+	// Attributes lists the SMART attributes that triggered the notification.
+	Attributes []NotificationAttribute `json:"attributes,omitempty"`
 
 	// HTMLMessage is an optional HTML version of Message, used for SMTP emails.
 	HTMLMessage string `json:"-"`
@@ -327,6 +339,9 @@ func (p *Payload) GenerateFailureType(deviceStatus pkg.DeviceStatus) string {
 		return NotifyFailureTypeBothFailure //both failed
 	} else if pkg.DeviceStatusHas(deviceStatus, pkg.DeviceStatusFailedSmart) {
 		return NotifyFailureTypeSmartFailure //only SMART failed
+	} else if deviceStatus == pkg.DeviceStatusPassed {
+		// An attribute warning does not fail the device, so a passed device can only be here for a warning.
+		return NotifyFailureTypeScrutinyWarning
 	} else {
 		return NotifyFailureTypeScrutinyFailure //only Scrutiny failed
 	}
@@ -339,6 +354,9 @@ func (p *Payload) GenerateSubject() string {
 	if len(p.DeviceLabel) > 0 {
 		deviceIdentifier = fmt.Sprintf(fmtLabelWithName, p.DeviceLabel, p.DeviceName)
 	}
+	if p.FailureType == NotifyFailureTypeScrutinyWarning {
+		return fmt.Sprintf("Scrutiny SMART warning detected on %s", formatSubjectDevice(deviceIdentifier, p.HostId))
+	}
 	subject = fmt.Sprintf("Scrutiny SMART error (%s) detected on %s", p.FailureType, formatSubjectDevice(deviceIdentifier, p.HostId))
 	return subject
 }
@@ -350,12 +368,26 @@ func formatSubjectDevice(deviceIdentifier, hostID string) string {
 	return fmt.Sprintf("device: %s (host: %s)", deviceIdentifier, hostID)
 }
 
+func (p *Payload) messageTitle() string {
+	if p.FailureType == NotifyFailureTypeScrutinyWarning {
+		return "Scrutiny SMART warning notification"
+	}
+	return "Scrutiny SMART error notification"
+}
+
+// SetAttributes records the attributes that triggered the notification and adds them to the message.
+func (p *Payload) SetAttributes(attributes []NotificationAttribute) {
+	p.Attributes = attributes
+	p.Message = p.GenerateMessage()
+	p.HTMLMessage = p.GenerateHTMLMessage()
+}
+
 func (p *Payload) GenerateMessage() string {
 	//generate a detailed failure message
 
 	messageParts := []string{}
 
-	messageParts = append(messageParts, fmt.Sprintf("Scrutiny SMART error notification for device: %s", p.DeviceName))
+	messageParts = append(messageParts, fmt.Sprintf("%s for device: %s", p.messageTitle(), p.DeviceName))
 	if len(p.HostId) > 0 {
 		messageParts = append(messageParts, fmt.Sprintf(fmtHostId, p.HostId))
 	}
@@ -368,6 +400,12 @@ func (p *Payload) GenerateMessage() string {
 	)
 	if len(p.DeviceLabel) > 0 {
 		messageParts = append(messageParts, fmt.Sprintf(fmtDeviceLabel, p.DeviceLabel))
+	}
+	if len(p.Attributes) > 0 {
+		messageParts = append(messageParts, "", "Attributes:")
+		for _, attribute := range p.Attributes {
+			messageParts = append(messageParts, "  - "+attribute.String())
+		}
 	}
 	messageParts = append(messageParts,
 		"",
@@ -391,10 +429,17 @@ func (p *Payload) GenerateHTMLMessage() string {
 	if len(p.HostId) > 0 {
 		rows = append(rows, [2]string{"Host Id", p.HostId})
 	}
+	for _, attribute := range p.Attributes {
+		rows = append(rows, [2]string{"Attribute", attribute.String()})
+	}
 	rows = append(rows, [2]string{"Date", p.Date})
 
 	bannerText := ""
 	bannerColor := ""
+	if p.FailureType == NotifyFailureTypeScrutinyWarning {
+		bannerText = "DRIVE WARNING"
+		bannerColor = "#b54708"
+	}
 	if p.Test {
 		bannerText = "TEST NOTIFICATION"
 		bannerColor = "#0d6efd"
@@ -402,7 +447,7 @@ func (p *Payload) GenerateHTMLMessage() string {
 
 	return formatNotificationHTML(
 		p.Subject,
-		"Scrutiny SMART error notification",
+		p.messageTitle(),
 		bannerText,
 		bannerColor,
 		rows,
@@ -1545,7 +1590,7 @@ func NewCollectorError(logger logrus.FieldLogger, appconfig config.Interface, de
 func NewAutoArchiveDigest(logger logrus.FieldLogger, appconfig config.Interface, devices []MissedPingDigestDevice, days int) Notify {
 	subject := fmt.Sprintf("Scrutiny: %d device(s) auto-archived", len(devices))
 	parts := []string{
-		fmt.Sprintf("These device(s) have not reported for more than %d day(s) and were archived. They stay archived until you unarchive them.", days),
+		fmt.Sprintf("These device(s) have not reported for more than %d day(s) and were archived. A device is unarchived when it reports again.", days),
 		"",
 	}
 	for _, d := range devices {
