@@ -4,7 +4,7 @@
 
 
 ########
-FROM --platform=$BUILDPLATFORM golang:1.27-trixie AS backendbuild
+FROM --platform=$BUILDPLATFORM golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS backendbuild
 ARG TARGETOS
 ARG TARGETARCH
 
@@ -17,7 +17,7 @@ RUN GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} make binary-clean binary
     mv scrutiny-collector-zfs-${TARGETOS:-linux}-${TARGETARCH:-amd64} scrutiny-collector-zfs
 
 ########
-FROM debian:trixie-slim AS runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime
 WORKDIR /opt/scrutiny
 ENV PATH="/opt/scrutiny/bin:${PATH}"
 
