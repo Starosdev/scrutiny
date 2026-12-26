@@ -427,7 +427,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return this.register.order.indexOf(this.device?.device_id);
     }
 
-    /** Left and right open the previous and next drive, except where the arrows already do something. */
+    /** Left and right open the previous and next drive, except where the arrows already do something. The key filter skips every modifier. */
     @HostListener('document:keydown.arrowleft', ['$event', '-1'])
     @HostListener('document:keydown.arrowright', ['$event', '1'])
     onArrow(event: KeyboardEvent, step: number): void {

@@ -494,7 +494,10 @@ describe('DetailComponent', () => {
         expect(go.calls.allArgs()).toEqual([[['/device', 'c']], [['/device', 'a']]]);
         go.calls.reset();
 
-        press('ArrowRight', { altKey: true });
+        for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+            press('ArrowRight', { [modifier]: true });
+            press('ArrowLeft', { [modifier]: true });
+        }
         press('ArrowRight', { repeat: true });
         const input = document.body.appendChild(document.createElement('input'));
         press('ArrowRight', {}, input);

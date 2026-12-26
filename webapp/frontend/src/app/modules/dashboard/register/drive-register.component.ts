@@ -190,7 +190,13 @@ export class DriveRegisterComponent {
             title: [this.title(item), item.device.host_id, item.device.device_name].filter(Boolean).join(' / '),
         }));
         this.dialog
-            .open<DriveBulkDialogComponent, unknown, string[]>(DriveBulkDialogComponent, { width: '520px', maxWidth: '95vw', data: { action, drives } })
+            .open<DriveBulkDialogComponent, unknown, string[]>(DriveBulkDialogComponent, {
+                width: '520px',
+                maxWidth: '95vw',
+                // Browser Back during a run would hide which drives already changed.
+                closeOnNavigation: false,
+                data: { action, drives },
+            })
             .afterClosed()
             .subscribe((changed) => {
                 if (!changed?.length) return;

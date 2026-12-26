@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
@@ -24,6 +25,7 @@ export interface DriveBulkData {
 export class DriveBulkDialogComponent {
     readonly data = inject<DriveBulkData>(MAT_DIALOG_DATA);
     private readonly dialogRef = inject<MatDialogRef<DriveBulkDialogComponent, string[]>>(MatDialogRef);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly archive = inject(DashboardDeviceArchiveDialogService);
     private readonly remove = inject(DashboardDeviceDeleteDialogService);
 
@@ -48,14 +50,20 @@ export class DriveBulkDialogComponent {
                         catchError(() => of(false)),
                         map((success) => ({ drive, success }))
                     )
-                )
+                ),
+                // Never go on deleting without a dialog that shows it.
+                takeUntilDestroyed(this.destroyRef)
             )
             .subscribe({
                 next: ({ drive, success }) => {
                     this.finished.update((count) => count + 1);
                     if (!success) this.failed.update((items) => [...items, drive]);
                 },
-                complete: () => (this.failed().length ? this.state.set('failed') : this.close()),
+                complete: () => {
+                    if (this.finished() < drives.length) return;
+                    if (this.failed().length) this.state.set('failed');
+                    else this.close();
+                },
             });
     }
 

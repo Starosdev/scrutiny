@@ -188,6 +188,7 @@ describe('Drive register comparison', () => {
         fixture.detectChanges();
         const data = open.calls.mostRecent().args[1].data as { action: string; drives: { id: string }[] };
         expect(data.action).toBe('delete');
+        expect(open.calls.mostRecent().args[1].closeOnNavigation).toBeFalse();
         expect(data.drives.map(({ id }) => id)).toEqual([...ids, 'f']);
         expect(Array.from(component.managedIds())).toEqual(['b', 'c', 'd', 'e']);
         expect(component.ids()).toEqual([]);

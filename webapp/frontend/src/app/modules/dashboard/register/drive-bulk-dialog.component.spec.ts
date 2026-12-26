@@ -59,6 +59,19 @@ describe('DriveBulkDialogComponent', () => {
         expect(ref.close).toHaveBeenCalledOnceWith(['a', 'b', 'c']);
     });
 
+    it('sends no further requests once the dialog is gone', () => {
+        const fixture = create('delete');
+        const first = new Subject<{ success: boolean }>();
+        remove.deleteDevice.and.returnValue(first);
+        fixture.componentInstance.confirmation.set('DELETE');
+        fixture.componentInstance.run();
+        fixture.destroy();
+        first.next({ success: true });
+        first.complete();
+        expect(remove.deleteDevice).toHaveBeenCalledOnceWith('a');
+        expect(ref.close).not.toHaveBeenCalled();
+    });
+
     it('goes on after a failure, names the drives that failed and reports only the others', () => {
         const fixture = create('unarchive');
         archive.unarchiveDevice.and.returnValues(
