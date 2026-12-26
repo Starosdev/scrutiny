@@ -108,12 +108,12 @@ describe('ZFSPoolDetailComponent', () => {
         config.next({ zfs_pool_modifications_allowed: true });
         fixture.detectChanges();
         button('acknowledge-errors').click();
-        expect(setAcknowledged).toHaveBeenCalledWith('1', true, 'week');
+        expect(setAcknowledged).toHaveBeenCalledWith('1', true);
 
         show({ acknowledged_errors });
         expect(button('acknowledge-errors')).toBeNull();
         button('undo-acknowledgment').click();
-        expect(setAcknowledged).toHaveBeenCalledWith('1', false, 'week');
+        expect(setAcknowledged).toHaveBeenCalledWith('1', false);
 
         show({ acknowledged_errors, unacknowledged_errors: true });
         expect(button('acknowledge-errors')).withContext('new errors after an acknowledgment').not.toBeNull();
@@ -152,12 +152,20 @@ describe('ZFSPoolDetailComponent', () => {
             fixture.detectChanges();
         };
 
-        it('loads the chosen period and keeps it when errors are acknowledged', () => {
+        it('loads the chosen period', () => {
             pick('Year');
             expect(getData).toHaveBeenCalledOnceWith('1', 'year');
+        });
 
+        it('reloads the period shown when an acknowledgment finishes', () => {
+            const saved = new Subject<void>();
+            setAcknowledged.and.returnValue(saved);
             fixture.componentInstance.setAcknowledged(true);
-            expect(setAcknowledged).toHaveBeenCalledWith('1', true, 'year');
+            pick('Year');
+            getData.calls.reset();
+
+            saved.next();
+            expect(getData).toHaveBeenCalledOnceWith('1', 'year');
         });
 
         it('replaces the chart when a period has no data', () => {

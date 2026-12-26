@@ -131,7 +131,8 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     }
 
     setAcknowledged(acknowledged: boolean): void {
-        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged, this.durationKey).subscribe();
+        // reload through changeDuration, so that a period chosen meanwhile wins
+        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged).subscribe(() => this.changeDuration(this.durationKey));
     }
 
     goBack(): void {

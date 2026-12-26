@@ -288,7 +288,8 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
     }
 
     setAcknowledged(acknowledged: boolean): void {
-        this._zfsPoolDetailService.setAcknowledged(this.pool.guid, acknowledged, this.durationKey).subscribe();
+        // reload through changeDuration, so that a period chosen meanwhile wins
+        this._zfsPoolDetailService.setAcknowledged(this.pool.guid, acknowledged).subscribe(() => this.changeDuration(this.durationKey));
     }
 
     goBack(): void {
