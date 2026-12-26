@@ -2,6 +2,40 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.1.0](https://github.com/Starosdev/scrutiny/compare/v2.0.0...v2.1.0) (2026-12-26)
+
+### Features
+
+* **dashboard:** filter the drive list to drives that stopped reporting ([#1295](https://github.com/Starosdev/scrutiny/issues/1295)) ([1c235b7](https://github.com/Starosdev/scrutiny/commit/1c235b7497f9ba38ab517066378b5f4ed3aefc5a)), closes [#1292](https://github.com/Starosdev/scrutiny/issues/1292)
+* **docker:** add health checks to the ZFS, Btrfs, MDADM and performance collector images ([#1285](https://github.com/Starosdev/scrutiny/issues/1285)) ([d094b0c](https://github.com/Starosdev/scrutiny/commit/d094b0cc1a1e835026f3c0925f2538e53132e5c8))
+* **frontend:** add a page to create, list and revoke API tokens ([#1293](https://github.com/Starosdev/scrutiny/issues/1293)) ([213e637](https://github.com/Starosdev/scrutiny/commit/213e6373cc50a8108a0733ab9df98a34fdac64fa))
+* **frontend:** manage several drives at once and move between drives with the arrow keys ([#1299](https://github.com/Starosdev/scrutiny/issues/1299)) ([0f169de](https://github.com/Starosdev/scrutiny/commit/0f169deaa5d1410bf1752e5b4c98116a2a56ddf9)), closes [#533](https://github.com/Starosdev/scrutiny/issues/533) [#533](https://github.com/Starosdev/scrutiny/issues/533) [#915](https://github.com/Starosdev/scrutiny/issues/915) [#533](https://github.com/Starosdev/scrutiny/issues/533)
+* **notify:** acknowledge known Btrfs and ZFS errors ([#1281](https://github.com/Starosdev/scrutiny/issues/1281)) ([b4db572](https://github.com/Starosdev/scrutiny/commit/b4db572d58af8d07105dfea7c40565fcfa148ca4)), closes [#1136](https://github.com/Starosdev/scrutiny/issues/1136)
+* **notify:** name the triggering attributes in SMART alerts ([#1279](https://github.com/Starosdev/scrutiny/issues/1279)) ([47dbed8](https://github.com/Starosdev/scrutiny/commit/47dbed883f91e4e5573f2d023c5b55d85445bd9f)), closes [#1106](https://github.com/Starosdev/scrutiny/issues/1106)
+* **settings:** set auto-archiving of silent drives in the UI ([#1294](https://github.com/Starosdev/scrutiny/issues/1294)) ([525feea](https://github.com/Starosdev/scrutiny/commit/525feea10b97654d5ffa4a440dc6acc48c11bebb))
+* show where collectors look for config and link versions to releases ([#1283](https://github.com/Starosdev/scrutiny/issues/1283)) ([03d8ac9](https://github.com/Starosdev/scrutiny/commit/03d8ac9b6790e98d6cceaf104b389250cbf0c223)), closes [#893](https://github.com/Starosdev/scrutiny/issues/893) [#925](https://github.com/Starosdev/scrutiny/issues/925) [#893](https://github.com/Starosdev/scrutiny/issues/893) [#925](https://github.com/Starosdev/scrutiny/issues/925)
+
+### Bug Fixes
+
+* **collector:** keep pool errors when a read fails ([#1289](https://github.com/Starosdev/scrutiny/issues/1289)) ([ef3793b](https://github.com/Starosdev/scrutiny/commit/ef3793b9ae5f1a0b303d3bce1170a074c5a3842b)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973)
+* **collector:** name the host in scan error notifications ([#1287](https://github.com/Starosdev/scrutiny/issues/1287)) ([7bcabd2](https://github.com/Starosdev/scrutiny/commit/7bcabd2bdeced53ef300c6043bb03a30f8fcb120)), closes [#1284](https://github.com/Starosdev/scrutiny/issues/1284)
+* correct backend and collector follow-ups from the 2.0 review ([#1284](https://github.com/Starosdev/scrutiny/issues/1284)) ([5c148a8](https://github.com/Starosdev/scrutiny/commit/5c148a855a94be9b27b8c004711231fafa20fb7b))
+* **dashboard:** hold the last temperature reading between readings ([#1280](https://github.com/Starosdev/scrutiny/issues/1280)) ([8f848bb](https://github.com/Starosdev/scrutiny/commit/8f848bb23aef05dce50065ff570b331faf1698a6)), closes [#1137](https://github.com/Starosdev/scrutiny/issues/1137) [#1076](https://github.com/Starosdev/scrutiny/issues/1076)
+* **deps:** remove the unused bundled npm and its audit exceptions ([#1278](https://github.com/Starosdev/scrutiny/issues/1278)) ([50e6468](https://github.com/Starosdev/scrutiny/commit/50e6468ea43dbd2a20766012c5d06d661f832c89)), closes [#927](https://github.com/Starosdev/scrutiny/issues/927)
+* **frontend:** restore drive dialog focus and improve storage and mobile labels ([#1286](https://github.com/Starosdev/scrutiny/issues/1286)) ([87a6d22](https://github.com/Starosdev/scrutiny/commit/87a6d22e6a8e1aa5ad45a48cf6226663757bb8fc))
+* **frontend:** show heartbeat save errors and mark silent drives on the drive page ([#1298](https://github.com/Starosdev/scrutiny/issues/1298)) ([10e82dd](https://github.com/Starosdev/scrutiny/commit/10e82dd5d359b118678b3cc13529dd3fe6c461ed)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973)
+* **influxdb:** keep history when a downsample run is missed ([#1290](https://github.com/Starosdev/scrutiny/issues/1290)) ([b0a1801](https://github.com/Starosdev/scrutiny/commit/b0a1801d08d0ae1905a4873a27b959d6636e65e3)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973)
+* **influxdb:** keep the generated schedule on task updates and stop rewriting unchanged tasks ([#1300](https://github.com/Starosdev/scrutiny/issues/1300)) ([abb95c9](https://github.com/Starosdev/scrutiny/commit/abb95c9ff950e4b55d53096a46c444470d0bbfab))
+* log InfluxDB token problems once and mark drives that stopped reporting ([#1292](https://github.com/Starosdev/scrutiny/issues/1292)) ([c80817e](https://github.com/Starosdev/scrutiny/commit/c80817eaa4cfe06f23bbefcbf52e232ae8f4bf1f)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973) [#975](https://github.com/Starosdev/scrutiny/issues/975)
+* **notify:** send Btrfs and ZFS alerts when repeats are off ([#1282](https://github.com/Starosdev/scrutiny/issues/1282)) ([e6e07d3](https://github.com/Starosdev/scrutiny/commit/e6e07d36aba7826d429e7b1a16f84aa4cc336c6e)), closes [#1136](https://github.com/Starosdev/scrutiny/issues/1136)
+* **release:** include beta PRs in prerelease notes and fix the previous tag ([#1288](https://github.com/Starosdev/scrutiny/issues/1288)) ([13ecf90](https://github.com/Starosdev/scrutiny/commit/13ecf900e40466ed6229110006931c9d22bdd362)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973) [#979](https://github.com/Starosdev/scrutiny/issues/979) [#982](https://github.com/Starosdev/scrutiny/issues/982) [#991](https://github.com/Starosdev/scrutiny/issues/991)
+* **server:** keep manual collector runs from overlapping scheduled ones ([#1291](https://github.com/Starosdev/scrutiny/issues/1291)) ([a937e81](https://github.com/Starosdev/scrutiny/commit/a937e8115003952b3becb6bba1124dae375ce0d0)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973) [#975](https://github.com/Starosdev/scrutiny/issues/975)
+
+### Build
+
+* **docker:** cross-compile the ARM programs instead of emulating the compiler ([#1302](https://github.com/Starosdev/scrutiny/issues/1302)) ([c4cf24b](https://github.com/Starosdev/scrutiny/commit/c4cf24be52c9b2ab3c59cd9ffdf402498ca5047a))
+* make Go binaries reproducible and pin Docker base images ([#1296](https://github.com/Starosdev/scrutiny/issues/1296)) ([bb4bada](https://github.com/Starosdev/scrutiny/commit/bb4bada428a38bafa8c89e06732ce741c4121d18)), closes [#973](https://github.com/Starosdev/scrutiny/issues/973) [#972](https://github.com/Starosdev/scrutiny/issues/972)
+
 ## [2.0.0](https://github.com/Starosdev/scrutiny/compare/v1.82.0...v2.0.0) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
