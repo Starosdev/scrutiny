@@ -1302,6 +1302,7 @@ paths:
     get:
       tags: [ZFS]
       summary: Get ZFS pool details and metrics history
+      description: Downsampled points, returned for `month`, `year` and `forever`, contain only capacity fields; `status` is empty and error counts are 0.
       parameters:
         - $ref: "#/components/parameters/Guid"
         - $ref: "#/components/parameters/DurationKey"
@@ -1493,6 +1494,7 @@ paths:
     get:
       tags: [Btrfs]
       summary: Get Btrfs filesystem details and metrics history
+      description: Downsampled points, returned for `month`, `year` and `forever`, contain only capacity fields; `status` is empty and error counts are 0.
       parameters:
         - $ref: "#/components/parameters/Uuid"
         - $ref: "#/components/parameters/DurationKey"

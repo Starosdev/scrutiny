@@ -21,9 +21,9 @@ export class BtrfsFilesystemDetailService {
         return this._data.asObservable();
     }
 
-    getData(uuid: string): Observable<BtrfsFilesystemDetailsResponseWrapper> {
+    getData(uuid: string, durationKey = 'week'): Observable<BtrfsFilesystemDetailsResponseWrapper> {
         return this._httpClient
-            .get(getBasePath() + `/api/btrfs/filesystem/${uuid}/details`)
+            .get(getBasePath() + `/api/btrfs/filesystem/${uuid}/details`, { params: { duration_key: durationKey } })
             .pipe(tap((response: BtrfsFilesystemDetailsResponseWrapper) => this._data.next(response)));
     }
 
@@ -32,9 +32,9 @@ export class BtrfsFilesystemDetailService {
     }
 
     /** Acknowledges the current errors, or clears the acknowledgment, then reloads the details. */
-    setAcknowledged(uuid: string, acknowledged: boolean): Observable<any> {
+    setAcknowledged(uuid: string, acknowledged: boolean, durationKey = 'week'): Observable<any> {
         const action = acknowledged ? 'acknowledge' : 'unacknowledge';
-        return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${action}`, {}).pipe(switchMap(() => this.getData(uuid)));
+        return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${action}`, {}).pipe(switchMap(() => this.getData(uuid, durationKey)));
     }
 
     setLabel(uuid: string, label: string): Observable<any> {

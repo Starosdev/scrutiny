@@ -30,8 +30,8 @@ export class ZFSPoolDetailService {
     // @ Public methods
     // -----------------------------------------------------------------------------------------------------
 
-    getData(guid: string): Observable<ZFSPoolDetailsResponseWrapper> {
-        return this._httpClient.get(getBasePath() + `/api/zfs/pool/${guid}/details`).pipe(
+    getData(guid: string, durationKey = 'week'): Observable<ZFSPoolDetailsResponseWrapper> {
+        return this._httpClient.get(getBasePath() + `/api/zfs/pool/${guid}/details`, { params: { duration_key: durationKey } }).pipe(
             tap((response: ZFSPoolDetailsResponseWrapper) => {
                 this._data.next(response);
             })
@@ -44,9 +44,9 @@ export class ZFSPoolDetailService {
     }
 
     /** Acknowledges the current errors, or clears the acknowledgment, then reloads the details. */
-    setAcknowledged(guid: string, acknowledged: boolean): Observable<any> {
+    setAcknowledged(guid: string, acknowledged: boolean, durationKey = 'week'): Observable<any> {
         const action = acknowledged ? 'acknowledge' : 'unacknowledge';
-        return this._httpClient.post(getBasePath() + `/api/zfs/pool/${guid}/${action}`, {}).pipe(switchMap(() => this.getData(guid)));
+        return this._httpClient.post(getBasePath() + `/api/zfs/pool/${guid}/${action}`, {}).pipe(switchMap(() => this.getData(guid, durationKey)));
     }
 
     setLabel(guid: string, label: string): Observable<any> {

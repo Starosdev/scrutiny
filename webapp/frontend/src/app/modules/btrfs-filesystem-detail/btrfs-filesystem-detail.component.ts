@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { AppConfig } from 'app/core/config/app.config';
@@ -10,6 +10,7 @@ import { BtrfsFilesystemModel, BtrfsDeviceModel, btrfsCapacity, btrfsUsagePercen
 import { BtrfsMetricsHistoryModel } from 'app/core/models/btrfs-filesystem-summary-model';
 import { BtrfsFilesystemDetailService } from 'app/modules/btrfs-filesystem-detail/btrfs-filesystem-detail.service';
 import { MatIconButton, MatButton } from '@angular/material/button';
+import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TreoCardComponent } from '../../../@treo/components/card/card.component';
@@ -22,7 +23,7 @@ import { FileSizePipe } from '../../shared/file-size.pipe';
     styleUrls: ['./btrfs-filesystem-detail.component.scss'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconButton, MatIcon, MatButton, MatTooltip, TreoCardComponent, NgClass, ChartComponent, DatePipe, FileSizePipe],
+    imports: [MatIconButton, MatIcon, MatButton, MatButtonToggleGroup, MatButtonToggle, MatTooltip, TreoCardComponent, NgClass, ChartComponent, DatePipe, FileSizePipe],
 })
 export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     private readonly _btrfsFilesystemDetailService = inject(BtrfsFilesystemDetailService);
@@ -34,6 +35,9 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     metricsHistory: BtrfsMetricsHistoryModel[];
     usageOptions: ApexOptions;
     config: AppConfig;
+    durationKey = 'week';
+    historyFailed = false;
+    private _historyRequest: Subscription;
     private readonly _unsubscribeAll: Subject<void> = new Subject();
 
     ngOnInit(): void {
@@ -59,6 +63,7 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
 
     private _prepareChartData(): void {
         if (!this.metricsHistory || this.metricsHistory.length === 0) {
+            this.usageOptions = null;
             return;
         }
         const usageData = this.metricsHistory.map((m) => ({
@@ -102,6 +107,22 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
         return device.read_io_errors + device.write_io_errors + device.flush_io_errors + device.corruption_errors + device.generation_errors;
     }
 
+    changeDuration(durationKey: string): void {
+        this.durationKey = durationKey;
+        this.historyFailed = false;
+        // a slow answer for the previous range must not replace this one
+        this._historyRequest?.unsubscribe();
+        this._historyRequest = this._btrfsFilesystemDetailService
+            .getData(this.filesystem.uuid, durationKey)
+            .pipe(takeUntil(this._unsubscribeAll))
+            .subscribe({
+                error: () => {
+                    this.historyFailed = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+            });
+    }
+
     toggleMuted(): void {
         const newMutedState = !this.filesystem.muted;
         this._btrfsFilesystemDetailService.setMuted(this.filesystem.uuid, newMutedState).subscribe(() => {
@@ -110,7 +131,7 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     }
 
     setAcknowledged(acknowledged: boolean): void {
-        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged).subscribe();
+        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged, this.durationKey).subscribe();
     }
 
     goBack(): void {

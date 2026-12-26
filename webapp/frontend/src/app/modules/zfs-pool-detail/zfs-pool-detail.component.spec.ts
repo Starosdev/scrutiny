@@ -5,7 +5,7 @@ import { AppConfig } from 'app/core/config/app.config';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { ZFSPoolModel } from 'app/core/models/zfs-pool-model';
 import { ZFSPoolDetailsResponseWrapper } from 'app/core/models/zfs-pool-summary-model';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { ZFSPoolDetailComponent } from './zfs-pool-detail.component';
 import { ZFSPoolDetailService } from './zfs-pool-detail.service';
 
@@ -14,6 +14,7 @@ describe('ZFSPoolDetailComponent', () => {
     let config: BehaviorSubject<AppConfig>;
     let poolData: BehaviorSubject<ZFSPoolDetailsResponseWrapper>;
     let setAcknowledged: jasmine.Spy;
+    let getData: jasmine.Spy;
 
     const pool = {
         guid: '1',
@@ -47,6 +48,7 @@ describe('ZFSPoolDetailComponent', () => {
         config = new BehaviorSubject<AppConfig>({ zfs_pool_modifications_allowed: false });
         poolData = new BehaviorSubject<ZFSPoolDetailsResponseWrapper>({ success: true, data: { pool, metrics_history: [] } });
         setAcknowledged = jasmine.createSpy('setAcknowledged').and.returnValue(of({ success: true }));
+        getData = jasmine.createSpy('getData').and.returnValue(of({ success: true }));
         const iconRegistry = jasmine.createSpyObj<MatIconRegistry>('MatIconRegistry', ['getNamedSvgIcon']);
         iconRegistry.getNamedSvgIcon.and.returnValue(of(document.createElementNS('http://www.w3.org/2000/svg', 'svg')));
 
@@ -60,6 +62,7 @@ describe('ZFSPoolDetailComponent', () => {
                     provide: ZFSPoolDetailService,
                     useValue: {
                         data$: poolData.asObservable(),
+                        getData,
                         setAcknowledged,
                         setMuted: jasmine.createSpy('setMuted').and.returnValue(of({ success: true })),
                     },
@@ -105,12 +108,12 @@ describe('ZFSPoolDetailComponent', () => {
         config.next({ zfs_pool_modifications_allowed: true });
         fixture.detectChanges();
         button('acknowledge-errors').click();
-        expect(setAcknowledged).toHaveBeenCalledWith('1', true);
+        expect(setAcknowledged).toHaveBeenCalledWith('1', true, 'week');
 
         show({ acknowledged_errors });
         expect(button('acknowledge-errors')).toBeNull();
         button('undo-acknowledgment').click();
-        expect(setAcknowledged).toHaveBeenCalledWith('1', false);
+        expect(setAcknowledged).toHaveBeenCalledWith('1', false, 'week');
 
         show({ acknowledged_errors, unacknowledged_errors: true });
         expect(button('acknowledge-errors')).withContext('new errors after an acknowledgment').not.toBeNull();
@@ -139,5 +142,57 @@ describe('ZFSPoolDetailComponent', () => {
         const padding = parseFloat(getComputedStyle(card).paddingLeft);
         expect(chart.offsetWidth).toBe(card.clientWidth - 2 * padding);
         expect(chart.offsetHeight).toBe(chart.parentElement.clientHeight);
+    });
+
+    describe('history period', () => {
+        const text = () => fixture.nativeElement.textContent;
+        const pick = (label: string) => {
+            const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('mat-button-toggle button'));
+            buttons.find((b) => b.textContent.trim() === label).click();
+            fixture.detectChanges();
+        };
+
+        it('loads the chosen period and keeps it when errors are acknowledged', () => {
+            pick('Year');
+            expect(getData).toHaveBeenCalledOnceWith('1', 'year');
+
+            fixture.componentInstance.setAcknowledged(true);
+            expect(setAcknowledged).toHaveBeenCalledWith('1', true, 'year');
+        });
+
+        it('replaces the chart when a period has no data', () => {
+            const sample = { size: 100, allocated: 25, free: 75, capacity_percent: 25, fragmentation: 0, status: 'ONLINE' };
+            poolData.next({ success: true, data: { pool, metrics_history: [{ ...sample, date: '2026-08-01T00:00:00Z' }] } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('apx-chart')).not.toBeNull();
+
+            poolData.next({ success: true, data: { pool, metrics_history: null } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('apx-chart')).toBeNull();
+            expect(text()).toContain('No history for this period.');
+        });
+
+        it('drops the request for the previous period', () => {
+            const slow = new Subject();
+            getData.and.returnValue(slow);
+            pick('Year');
+            expect(slow.observed).toBeTrue();
+
+            getData.and.returnValue(of({ success: true }));
+            pick('Day');
+            expect(slow.observed).toBeFalse();
+        });
+
+        it('offers a retry when the request fails', () => {
+            getData.and.returnValue(throwError(() => new Error('offline')));
+            pick('Month');
+            expect(text()).toContain('History unavailable for this period.');
+
+            getData.and.returnValue(of({ success: true }));
+            fixture.nativeElement.querySelector('[role="alert"] button').click();
+            fixture.detectChanges();
+            expect(getData).toHaveBeenCalledWith('1', 'month');
+            expect(text()).not.toContain('History unavailable');
+        });
     });
 });

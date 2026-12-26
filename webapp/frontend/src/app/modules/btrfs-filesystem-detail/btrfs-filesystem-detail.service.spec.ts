@@ -24,6 +24,19 @@ describe('BtrfsFilesystemDetailService', () => {
         });
     });
 
+    it('requests the chosen history period', () => {
+        const period = () => (httpClientSpy.get.calls.mostRecent().args[1].params as Record<string, string>).duration_key;
+        httpClientSpy.get.and.returnValue(of({}));
+        httpClientSpy.post.and.returnValue(of({ success: true }));
+
+        service.getData('abc').subscribe();
+        expect(period()).toBe('week');
+        service.getData('abc', 'year').subscribe();
+        expect(period()).toBe('year');
+        service.setAcknowledged('abc', true, 'month').subscribe();
+        expect(period()).toBe('month');
+    });
+
     it('reloads the details after acknowledging', () => {
         const response = { success: true, data: { filesystem: { uuid: 'abc' }, metrics_history: [] } } as any;
         httpClientSpy.post.and.returnValue(of({ success: true }));
