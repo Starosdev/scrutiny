@@ -263,6 +263,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     filesystems: FilesystemCapacityModel[] = [];
     filesystemStatus: FilesystemHostStatusModel | null = null;
     filesystemCollectorReporting = false;
+    notReporting = false;
 
     selfTests: DeviceSelfTestModel[] = [];
     selfTestsLoading = false;
@@ -353,6 +354,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             this.filesystems = respWrapper.data.filesystems ?? [];
             this.filesystemStatus = respWrapper.data.filesystem_status ?? null;
             this.filesystemCollectorReporting = respWrapper.data.filesystem_collector_reporting ?? false;
+            this.notReporting = respWrapper.data.stale ?? false;
             this.metadata = respWrapper.metadata ?? {};
 
             // Initialize display mode from device preference (default to 'scrutiny')

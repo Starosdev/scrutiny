@@ -52,7 +52,9 @@
                 <button (click)="reloadDetails()">Retry</button>
             </p>
         }
-        @if (staleReading(smart_results[0]?.date)) {
+        @if (notReporting) {
+            <p class="rg-notice">Not reporting. This drive missed its expected report. Check the collector before relying on this result.</p>
+        } @else if (staleReading(smart_results[0]?.date)) {
             <p class="rg-notice">Last reading is over two weeks old. Check the collector before relying on this result.</p>
         }
         <div class="evidence-grid" [class.full]="section !== 'Evidence'">

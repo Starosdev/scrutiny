@@ -555,10 +555,11 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
             });
     }
 
-    toggleHeartbeat(entry: NotifyUrlEntry): void {
+    toggleHeartbeat(entry: NotifyUrlEntry, toggle: { checked: boolean }): void {
         if (!entry.id) {
             return;
         }
+        this.notifyUrlError = '';
         const newValue = !entry.heartbeatEnabled;
         this._notifyUrlService
             .setHeartbeatEnabled(entry.id, newValue)
@@ -567,7 +568,11 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
                 next: () => {
                     entry.heartbeatEnabled = newValue;
                 },
-                error: () => {
+                error: (err) => {
+                    // The switch already moved, and a reload can fail too, so move it back here.
+                    toggle.checked = entry.heartbeatEnabled;
+                    this.notifyUrlError = this.notifyUrlErrorMessage(err, 'Could not change the heartbeat setting. Try again.');
+                    this._changeDetectorRef.markForCheck();
                     this.loadNotifyUrls();
                 },
             });

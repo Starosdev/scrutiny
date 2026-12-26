@@ -786,7 +786,7 @@
                                         aria-label="Send heartbeats"
                                         [checked]="!entry.skipReason && entry.heartbeatEnabled"
                                         [disabled]="entry.source !== 'ui' || !!entry.skipReason"
-                                        (change)="toggleHeartbeat(entry)"
+                                        (change)="toggleHeartbeat(entry, $event.source)"
                                         color="primary"
                                     >
                                     </mat-slide-toggle>
