@@ -479,6 +479,39 @@ describe('DetailComponent', () => {
         expect(back).toHaveBeenCalledOnceWith('/dashboard');
     });
 
+    it('moves between drives with the arrow keys, but not while they are in use elsewhere', () => {
+        const go = spyOn(TestBed.inject(Router), 'navigate');
+        const dialog = mockDialog as unknown as { openDialogs: unknown[] };
+        dialog.openDialogs = [];
+        Object.assign(component, { classic: false });
+        component.register.order = ['a', 'b', 'c'];
+        component.device.device_id = 'b';
+        const press = (key: string, init: KeyboardEventInit = {}, target: Element = document.body) =>
+            target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+
+        press('ArrowRight');
+        press('ArrowLeft');
+        expect(go.calls.allArgs()).toEqual([[['/device', 'c']], [['/device', 'a']]]);
+        go.calls.reset();
+
+        press('ArrowRight', { altKey: true });
+        press('ArrowRight', { repeat: true });
+        const input = document.body.appendChild(document.createElement('input'));
+        press('ArrowRight', {}, input);
+        input.remove();
+        dialog.openDialogs = [{}];
+        press('ArrowRight');
+        dialog.openDialogs = [];
+        component.device.device_id = 'c';
+        press('ArrowRight');
+        component.device.device_id = 'elsewhere';
+        press('ArrowRight');
+        Object.assign(component, { classic: true });
+        component.device.device_id = 'b';
+        press('ArrowRight');
+        expect(go).not.toHaveBeenCalled();
+    });
+
     it('refreshes partial settings and reports failed reads and resets', () => {
         component.device.device_id = 'disk';
         mockDialog.open.and.returnValue({ componentInstance: { changed: true }, afterClosed: () => of(undefined) } as never);

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { of, switchMap, catchError, map, startWith } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatIcon } from '@angular/material/icon';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
@@ -16,6 +17,7 @@ import { DetailService } from '../../detail/detail.service';
 import { DashboardService } from '../dashboard.service';
 import { DashboardComponent } from '../dashboard.component';
 import { RegisterState, RegisterQuery, defaultQuery } from './register-state.service';
+import { DriveBulkAction, DriveBulkDialogComponent } from './drive-bulk-dialog.component';
 import { driveHealth, healthLabels, counters } from './drive-health';
 import { StorageOverviewComponent } from '../../storage/storage-overview.component';
 
@@ -31,6 +33,7 @@ export class DriveRegisterComponent {
     private readonly service = inject(DashboardService);
     private readonly router = inject(Router);
     private readonly doc = inject(DOCUMENT);
+    private readonly dialog = inject(MatDialog);
     readonly config = toSignal(inject(ScrutinyConfigService).config$);
     readonly overview = inject(ActivatedRoute).snapshot.routeConfig?.path === 'mobile-home';
     readonly query = this.overview ? signal(defaultQuery) : this.state.query;
@@ -52,6 +55,11 @@ export class DriveRegisterComponent {
     readonly filtersOpen = signal(false);
     readonly viewsOpen = signal(false);
     readonly comparing = this.overview ? signal(false) : this.state.comparing;
+    // Separate from the comparison, which holds at most four drives.
+    readonly managing = signal(false);
+    readonly managed = signal<DeviceSummaryModel[]>([]);
+    readonly managedIds = computed(() => new Set(this.managed().map((item) => item.device.device_id)));
+    readonly pageManaged = computed(() => this.rows().length > 0 && this.rows().every((row) => this.managedIds().has(row.item.device.device_id)));
     readonly hostPage = signal(0);
     readonly searchText = signal(this.query().search);
     readonly isList = computed(() => this.view() === 'list' || this.view() === 'compare');
@@ -133,6 +141,7 @@ export class DriveRegisterComponent {
         this.query.update((q) => ({ ...q, page: 1, ...patch }));
         if (patch.archived !== undefined) {
             this.selected.set([]);
+            this.managed.set([]);
             this.hostPage.set(0);
         }
     }
@@ -149,6 +158,46 @@ export class DriveRegisterComponent {
     select(item: DeviceSummaryModel): void {
         const id = item.device.device_id;
         this.selected.update((items) => (items.some((x) => x.device.device_id === id) ? items.filter((x) => x.device.device_id !== id) : [...items, item].slice(0, 4)));
+    }
+
+    toggleComparing(): void {
+        this.comparing.set(!this.comparing());
+        this.managing.set(false);
+        this.managed.set([]);
+    }
+
+    toggleManaging(): void {
+        this.managing.set(!this.managing());
+        this.managed.set([]);
+        this.comparing.set(false);
+    }
+
+    manage(item: DeviceSummaryModel): void {
+        const id = item.device.device_id;
+        this.managed.update((items) => (this.managedIds().has(id) ? items.filter((x) => x.device.device_id !== id) : [...items, item]));
+    }
+
+    managePage(): void {
+        const page = this.rows().map((row) => row.item);
+        const ids = new Set(page.map((item) => item.device.device_id));
+        const others = this.managed().filter((item) => !ids.has(item.device.device_id));
+        this.managed.set(this.pageManaged() ? others : [...others, ...page]);
+    }
+
+    runManaged(action: DriveBulkAction): void {
+        const drives = this.managed().map((item) => ({
+            id: item.device.device_id,
+            title: [this.title(item), item.device.host_id, item.device.device_name].filter(Boolean).join(' / '),
+        }));
+        this.dialog
+            .open<DriveBulkDialogComponent, unknown, string[]>(DriveBulkDialogComponent, { width: '520px', maxWidth: '95vw', data: { action, drives } })
+            .afterClosed()
+            .subscribe((changed) => {
+                if (!changed?.length) return;
+                this.managed.update((items) => items.filter((item) => !changed.includes(item.device.device_id)));
+                this.state.clearComparison();
+                this.reload();
+            });
     }
 
     remember(id: string): void {

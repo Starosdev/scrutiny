@@ -8,7 +8,7 @@ import { Router, RouterLink } from '@angular/router';
 import { readingChange } from './reading-change';
 import { ReadingTraceComponent } from './reading-trace.component';
 import humanizeDuration from 'humanize-duration';
-import { AfterViewInit, ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, HostListener, LOCALE_ID, OnDestroy, OnInit, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe, Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { AppConfig } from 'app/core/config/app.config';
@@ -425,6 +425,16 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
     get position(): number {
         return this.register.order.indexOf(this.device?.device_id);
+    }
+
+    /** Left and right open the previous and next drive, except where the arrows already do something. */
+    @HostListener('document:keydown.arrowleft', ['$event', '-1'])
+    @HostListener('document:keydown.arrowright', ['$event', '1'])
+    onArrow(event: KeyboardEvent, step: number): void {
+        if (this.classic || this.position < 0 || event.repeat || event.defaultPrevented || this.dialog.openDialogs.length) return;
+        if ((event.target as Element).closest?.('input, textarea, select, [contenteditable], mat-button-toggle-group, [tabindex="0"], .cdk-overlay-container')) return;
+        const id = this.register.order[this.position + step];
+        if (id) this.router.navigate(['/device', id]);
     }
 
     get statusSource(): string {

@@ -351,6 +351,8 @@ For example, [the phone view of Bay 04](docs/drive-evidence-mobile.png) shows 12
 
 - **SMART** opens the full attribute table. Select a reading for history. On a phone use **More** in the drive section bar for temperature, benchmarks, filesystems, identity and risk when available.
 - **Compare** shows two to four drives. Readings reflect the time of selection. Clear and reselect drives to refresh those readings. Open a drive to move through the selected drives, then use **Back to comparison** to return. Clearing the selection, changing archive scope or reloading the app starts a new comparison.
+- **Manage** archives, unarchives or deletes several drives at once. Select drives one by one or with **Select page**. The selection carries over to other pages and filters, and the confirmation lists every selected drive. Deleting also removes the history and needs the word `DELETE`. To clean up silent drives, choose **not reporting** first.
+- **Arrow keys** open the previous or next drive while you view a drive.
 - **Replacement risk** uses the same 30-day assessment everywhere. The list and **Cards** show the level from the drive's last report, and show none until a drive reports after an upgrade to this version. Compare and drive detail request a fresh score each time you open them. A low score can coexist with a failed check. Check the failed attribute and the latest backup before deciding what to do.
 - **Temperature** shows history for multiple drives. On phones, open the three-dot menu beside **Filter** to find the drive views.
 - **Cards** keeps grouped drives, card density, host paging, filesystem summaries and collector controls on servers that enable them.
