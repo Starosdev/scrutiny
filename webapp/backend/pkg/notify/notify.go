@@ -918,7 +918,7 @@ func (n *Notify) SendShoutrrrNotification(shoutrrrUrl string) error {
 		senderUrl = appendQueryParam(senderUrl, "usehtml=Yes")
 	}
 
-	// Shoutrrr v0.27.0 uses a 10s minimum send budget. Services can request
+	// Shoutrrr v0.28.0 uses a 10s minimum send budget. Services can request
 	// longer budgets. Matrix logs in during send. Recheck these bounds on
 	// upgrades and keep construction synchronous to avoid abandoned work.
 	sender, err := shoutrrr.CreateSender(senderUrl)
