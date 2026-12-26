@@ -124,4 +124,34 @@ describe('Drive register comparison', () => {
         component.select(disk);
         expect(component.ids()).toEqual([]);
     });
+
+    it('filters drives that stopped reporting and offers the filter only when there are any', () => {
+        const page = (not_reporting?: number) =>
+            of({ summary: { b: drive('b') }, pagination: { total_pages: 1, register: { order: ['b'], hosts: [], failed: 1, passed: 0, unknown: 0, not_reporting } } } as never);
+        const fetch = spyOn(TestBed.inject(DashboardService), 'getSummaryPage').and.returnValue(page());
+        const fixture = TestBed.createComponent(DriveRegisterComponent);
+        const component = fixture.componentInstance;
+        const button = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.counts button')).find((item) => item.innerText.includes('not reporting'));
+        fixture.detectChanges();
+        expect(button()).toBeUndefined();
+
+        fetch.and.returnValue(page(2));
+        component.reload();
+        fixture.detectChanges();
+        expect(button().innerText).toContain('2 not reporting');
+        button().click();
+        fixture.detectChanges();
+        expect(fetch.calls.mostRecent().args[0].register.notReporting).toBeTrue();
+        expect(button().getAttribute('aria-pressed')).toBe('true');
+
+        // The way out must survive monitoring being switched off.
+        fetch.and.returnValue(page());
+        component.reload();
+        fixture.detectChanges();
+        expect(button()).toBeDefined();
+        component.clear();
+        fixture.detectChanges();
+        expect(component.query().notReporting).toBeFalse();
+        expect(button()).toBeUndefined();
+    });
 });

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -29,7 +30,11 @@ func GetDevicesSummary(c *gin.Context) {
 		return
 	}
 
-	annotateStaleness(c, logger, deviceRepo, summary)
+	staleness, err := loadStaleness(c, deviceRepo)
+	if err != nil {
+		logger.Warnln("Could not check for devices that stopped reporting", err)
+	}
+	annotateStaleness(staleness, summary)
 
 	//this must match DeviceSummaryWrapper (webapp/backend/pkg/models/device_summary.go)
 	c.JSON(http.StatusOK, gin.H{
@@ -48,6 +53,19 @@ func getPaginatedDevicesSummary(c *gin.Context, logger *logrus.Entry, deviceRepo
 		return
 	}
 
+	staleness, err := loadStaleness(c, deviceRepo)
+	if err != nil {
+		logger.Warnln("Could not check for devices that stopped reporting", err)
+		// An empty list here would read as "every drive is reporting".
+		if options.NotReporting {
+			c.JSON(http.StatusInternalServerError, gin.H{"success": false})
+			return
+		}
+	}
+	if options.Register {
+		options.Staleness = staleness
+	}
+
 	result, err := deviceRepo.GetSummaryPage(c, options)
 	if err != nil {
 		logger.Errorln("An error occurred while retrieving paginated device summary", err)
@@ -55,7 +73,7 @@ func getPaginatedDevicesSummary(c *gin.Context, logger *logrus.Entry, deviceRepo
 		return
 	}
 
-	annotateStaleness(c, logger, deviceRepo, result.Summary)
+	annotateStaleness(staleness, result.Summary)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -90,37 +108,41 @@ func cachedLastSeenTimes(c *gin.Context, deviceRepo database.DeviceRepo) (map[st
 	return times, nil
 }
 
-// annotateStaleness sets LastSeen and Stale on each summary using the same last-seen data and
-// timeout rules as the missed-ping monitor. A failure here is logged and leaves the fields unset
-// (Stale nil, distinct from false): staleness is advisory and must not break the dashboard.
-// Muted devices are annotated like any other; mute only suppresses notifications.
-func annotateStaleness(c *gin.Context, logger *logrus.Entry, deviceRepo database.DeviceRepo, summaries map[string]*models.DeviceSummary) {
+// loadStaleness reads the same last-seen data and timeout rules as the missed-ping monitor.
+func loadStaleness(c *gin.Context, deviceRepo database.DeviceRepo) (*models.Staleness, error) {
 	settings, err := deviceRepo.LoadSettings(c)
-	if err != nil || settings == nil {
-		logger.Warnln("Could not load settings for stale device detection", err)
-		return
+	if err != nil {
+		return nil, fmt.Errorf("could not load settings: %w", err)
+	}
+	if settings == nil {
+		return nil, errors.New("settings are not available")
 	}
 	lastSeenTimes, err := cachedLastSeenTimes(c, deviceRepo)
 	if err != nil {
-		logger.Warnln("Could not load last seen times for stale device detection", err)
+		return nil, fmt.Errorf("could not load last seen times: %w", err)
+	}
+	return &models.Staleness{
+		LastSeen:       lastSeenTimes,
+		TimeoutMinutes: settings.Metrics.MissedPingTimeoutMinutes,
+		Enabled:        settings.Metrics.NotifyOnMissedPing,
+	}, nil
+}
+
+// annotateStaleness sets LastSeen and Stale on each summary. Without staleness data the fields stay
+// unset (Stale nil, distinct from false): staleness is advisory and must not break the dashboard.
+// Muted devices are annotated like any other; mute only suppresses notifications.
+func annotateStaleness(staleness *models.Staleness, summaries map[string]*models.DeviceSummary) {
+	if staleness == nil {
 		return
 	}
-
-	// Stale is only meaningful once the operator has enabled missed ping monitoring and set a
-	// timeout that matches the collector schedule. The collector runs daily by default, so the
-	// 60 minute default timeout would mark every device stale for most of the day.
-	reportStale := settings.Metrics.NotifyOnMissedPing
 	now := time.Now()
 	for id, summary := range summaries {
-		lastSeen, ok := lastSeenTimes[id]
+		lastSeen, ok := staleness.LastSeen[id]
 		if !ok {
 			continue
 		}
 		summary.LastSeen = &lastSeen
-		if reportStale {
-			stale := summary.Device.IsStale(lastSeen, now, settings.Metrics.MissedPingTimeoutMinutes)
-			summary.Stale = &stale
-		}
+		summary.Stale = staleness.Check(&summary.Device, now)
 	}
 }
 
@@ -151,6 +173,13 @@ func parseSummaryPageOptions(c *gin.Context) (models.DeviceSummaryPageOptions, e
 		}
 		options.Search = c.Query("search")
 		options.ExactHost = c.Query("exact_host")
+		if value, exists := c.GetQuery("not_reporting"); exists {
+			notReporting, parseErr := strconv.ParseBool(value)
+			if parseErr != nil {
+				return options, fmt.Errorf("not_reporting must be true or false")
+			}
+			options.NotReporting = notReporting
+		}
 	}
 
 	page, err := strconv.Atoi(c.Query("page"))

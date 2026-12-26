@@ -19,7 +19,7 @@ export interface SummaryPageRequest {
     sort?: DashboardSort;
     display?: DashboardDisplay;
     hostSearch?: string;
-    register?: { search: string; health: string; host: string };
+    register?: { search: string; health: string; host: string; notReporting: boolean };
 }
 
 @Injectable({
@@ -98,6 +98,7 @@ export class DashboardService {
             params['view'] = 'register';
             if (request.register.search) params['search'] = request.register.search;
             if (request.register.health) params['health'] = request.register.health;
+            if (request.register.notReporting) params['not_reporting'] = 'true';
             if (request.register.host) params['exact_host'] = request.register.host;
         }
         if (request.hostSearch) {

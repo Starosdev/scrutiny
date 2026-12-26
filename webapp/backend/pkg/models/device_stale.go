@@ -26,3 +26,25 @@ func (d *Device) IsStale(lastSeen, now time.Time, globalMinutes int) bool {
 	}
 	return now.Sub(lastSeen) > d.MissedPingTimeout(globalMinutes)
 }
+
+// Staleness holds what is needed to tell whether a device stopped reporting.
+type Staleness struct {
+	LastSeen       map[string]time.Time
+	TimeoutMinutes int
+	// Enabled follows missed ping monitoring. The collector runs daily by default, so without a
+	// timeout chosen for its schedule the 60 minute default would mark every device most of the day.
+	Enabled bool
+}
+
+// Check returns nil when staleness is unknown: no data, monitoring off, or a device that never reported.
+func (s *Staleness) Check(d *Device, now time.Time) *bool {
+	if s == nil || !s.Enabled {
+		return nil
+	}
+	lastSeen, ok := s.LastSeen[d.DeviceID]
+	if !ok {
+		return nil
+	}
+	stale := d.IsStale(lastSeen, now, s.TimeoutMinutes)
+	return &stale
+}

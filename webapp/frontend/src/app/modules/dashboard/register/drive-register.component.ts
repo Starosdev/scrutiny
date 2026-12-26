@@ -94,6 +94,7 @@ export class DriveRegisterComponent {
             return (
                 !!d.archived === q.archived &&
                 (!q.health || health === q.health) &&
+                (!q.notReporting || item.stale) &&
                 (!q.host || d.host_id === q.host) &&
                 [d.host_id, d.label, d.device_name, d.model_name, d.device_id].some((value) => value?.toLowerCase().includes(q.search.toLowerCase()) || !q.search)
             );
@@ -138,7 +139,7 @@ export class DriveRegisterComponent {
 
     clear(): void {
         this.searchText.set('');
-        this.filter({ search: '', health: '', host: '' });
+        this.filter({ search: '', health: '', host: '', notReporting: false });
     }
 
     reload(): void {

@@ -32,6 +32,12 @@
                         {{ totals[status] }} {{ status === 'unknown' ? 'no data' : status }}
                     </button>
                 }
+                @if (totals.not_reporting || q.notReporting) {
+                    <button type="button" class="rg-unknown" [attr.aria-pressed]="q.notReporting" (click)="filter({ notReporting: !q.notReporting })">
+                        <mat-icon svgIcon="schedule" />
+                        {{ totals.not_reporting ?? 0 }} not reporting
+                    </button>
+                }
             </div>
         }
     </div>
@@ -89,7 +95,7 @@
                                 }
                             </select>
                         }
-                        <button class="rg-button" [attr.aria-pressed]="q.archived" (click)="filter({ archived: !q.archived, host: '' })">
+                        <button class="rg-button" [attr.aria-pressed]="q.archived" (click)="filter({ archived: !q.archived, host: '', notReporting: false })">
                             {{ q.archived ? 'Show active' : 'Archived' }}
                         </button>
                     </div>
@@ -188,8 +194,10 @@
                 }
             </div>
         }
-        @if (q.search || q.host || q.health) {
-            <div class="rg-controls rg-notice">{{ q.search }} {{ q.host }} {{ labels[q.health] }} <button class="rg-button" (click)="clear()">Clear filters</button></div>
+        @if (q.search || q.host || q.health || q.notReporting) {
+            <div class="rg-controls rg-notice">
+                {{ q.search }} {{ q.host }} {{ labels[q.health] }} {{ q.notReporting ? 'Not reporting' : '' }} <button class="rg-button" (click)="clear()">Clear filters</button>
+            </div>
         }
         @if (comparing()) {
             <div class="rg-controls rg-notice">
@@ -277,7 +285,7 @@
                     </div>
                 } @empty {
                     <div class="rg-notice" role="status">
-                        @if (q.search || q.host || q.health) {
+                        @if (q.search || q.host || q.health || q.notReporting) {
                             No matching drives.
                         } @else if (overview && totals && totals.failed + totals.unknown > 0) {
                             No exceptions on this page. Check earlier pages.
