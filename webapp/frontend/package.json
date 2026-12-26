@@ -64,9 +64,9 @@
     "@types/jasmine": "^7.0.0",
     "@types/lodash": "~4.17.28",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
-    "angular-eslint": "^22.8.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "angular-eslint": "^22.9.0",
     "apexcharts": "~8.10.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
@@ -83,7 +83,7 @@
     "tailwindcss": "^3.2.3",
     "ts-node": "^10.9.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "overrides": {
     "@babel/core@7": "^7.29.6",
