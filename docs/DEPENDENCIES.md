@@ -461,7 +461,6 @@ New Go direct dependencies added:
 | highlight.js | ^11.6.0 | Current | |
 | humanize-duration | ^3.27.3 | Current | |
 | lodash | ^4.18.1 | Current | |
-| marked | ^17.0.1 | Current | |
 | dayjs | ^1.11.20 | Current | Replaced moment |
 | ng-apexcharts | ^2.4.0 | Current | |
 | perfect-scrollbar | ^1.5.5 | Current | |
@@ -497,7 +496,6 @@ New Go direct dependencies added:
 | karma-coverage | ^2.2.0 | Current | |
 | karma-jasmine | ^5.1.0 | Current | |
 | karma-jasmine-html-reporter | ^2.0.0 | Current | |
-| ngx-markdown | ^21.0.1 | Current | |
 | prettier | ^2.8.8 | Current | |
 | tailwindcss | ^3.2.3 | Outdated | v4.x available |
 | ts-node | ^10.9.1 | Current | |
