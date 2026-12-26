@@ -37,6 +37,7 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     config: AppConfig;
     durationKey = 'week';
     historyFailed = false;
+    acknowledgeFailed = false;
     private _historyRequest: Subscription;
     private readonly _unsubscribeAll: Subject<void> = new Subject();
 
@@ -131,8 +132,15 @@ export class BtrfsFilesystemDetailComponent implements OnInit, OnDestroy {
     }
 
     setAcknowledged(acknowledged: boolean): void {
+        this.acknowledgeFailed = false;
         // reload through changeDuration, so that a period chosen meanwhile wins
-        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged).subscribe(() => this.changeDuration(this.durationKey));
+        this._btrfsFilesystemDetailService.setAcknowledged(this.filesystem.uuid, acknowledged).subscribe({
+            next: () => this.changeDuration(this.durationKey),
+            error: () => {
+                this.acknowledgeFailed = true;
+                this._changeDetectorRef.markForCheck();
+            },
+        });
     }
 
     goBack(): void {

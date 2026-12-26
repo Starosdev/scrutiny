@@ -157,6 +157,26 @@ describe('ZFSPoolDetailComponent', () => {
             expect(getData).toHaveBeenCalledOnceWith('1', 'year');
         });
 
+        it('says when an acknowledgment cannot be saved', () => {
+            config.next({ zfs_pool_modifications_allowed: true });
+            poolData.next({ success: true, data: { pool: { ...pool, unacknowledged_errors: true }, metrics_history: [] } });
+            fixture.detectChanges();
+            const acknowledge = (): void => {
+                fixture.nativeElement.querySelector('[data-testid="acknowledge-errors"]').click();
+                fixture.detectChanges();
+            };
+
+            getData.calls.reset();
+            setAcknowledged.and.returnValue(throwError(() => new Error('offline')));
+            acknowledge();
+            expect(text()).toContain('Could not save the acknowledgment.');
+            expect(getData).not.toHaveBeenCalled();
+
+            setAcknowledged.and.returnValue(of({ success: true }));
+            acknowledge();
+            expect(text()).not.toContain('Could not save the acknowledgment.');
+        });
+
         it('reloads the period shown when an acknowledgment finishes', () => {
             const saved = new Subject<void>();
             setAcknowledged.and.returnValue(saved);
