@@ -11,6 +11,7 @@ import (
 	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	"strings"
 	"testing"
 )
 
@@ -456,6 +457,18 @@ func TestEnsureDownsampleTaskAdoptsAPlaceholderTask(t *testing.T) {
 	require.Equal(t, "task-placeholder", tasks.updated[0].Id)
 	require.Equal(t, ourScript, tasks.updated[0].Flux)
 	require.Empty(t, tasks.deleted)
+}
+
+func TestNormalizeFluxIgnoresFormattingOnly(t *testing.T) {
+	t.Parallel()
+
+	generated := "\noption task = { \n  name: \"a\",\n  cron: \"0 1 * * 0\",\n}\nfrom(bucket: \"my bucket\")\n|> filter(fn: (r) => r[\"m\"] == \"smart\" )\n\t\t"
+	stored := "option task = {name: \"a\", cron: \"0 1 * * 0\"}\n\nfrom(bucket: \"my bucket\")\n    |> filter(fn: (r) => r[\"m\"] == \"smart\")\n"
+
+	require.Equal(t, normalizeFlux(generated), normalizeFlux(stored))
+	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "0 1 * * 0", "01 * * 0", 1)))
+	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "my bucket", "mybucket", 1)))
+	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "smart", "temp", 1)))
 }
 
 // adopting an unconfigured task must not extend to one that writes somewhere else: that belongs

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	influxdb2 "github.com/influxdata/influxdb-client-go/v2"
 	influxapi "github.com/influxdata/influxdb-client-go/v2/api"
+	"github.com/influxdata/influxdb-client-go/v2/domain"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,12 +44,59 @@ func TestDownsampleTaskFluxSurvivesRoundTripThroughInfluxDB(t *testing.T) {
 
 	// what the ownership gate needs: the destBucket assignment comes back intact
 	require.Contains(t, found[0].Flux, marker, "InfluxDB returned a flux script without the destBucket assignment the task ownership gate matches on")
+}
 
-	if found[0].Flux != script {
-		// not a failure: the keeper is updated whenever the stored flux differs, which only
-		// costs one extra update per task per start. Worth reporting, because it means the
-		// update is unavoidable rather than a sign of a stale script.
-		t.Logf("InfluxDB stored a flux script that differs from the one sent; the task update on startup is therefore unconditional")
+// InfluxDB reformats a script when a task is updated, and an update that names a schedule overrides
+// the one in the script. Starting from the documented placeholder, the first start must bring in the
+// generated script with its own schedule, and the next start must leave the task alone.
+func TestDownsampleTaskUpdateSettlesAfterOneStart(t *testing.T) {
+	host := integrationInfluxHost(t)
+	repo := newSharedWWNIntegrationRepository(t, host)
+	ctx := context.Background()
+
+	org, err := repo.influxClient.OrganizationsAPI().FindOrganizationByName(ctx, "scrutiny")
+	require.NoError(t, err)
+
+	for _, tc := range []struct{ aggregation, cron string }{
+		{"weekly", "0 1 * * 0"},
+		{"monthly", "30 1 1 * *"},
+		{"yearly", "0 2 1 1 *"},
+	} {
+		t.Run(tc.aggregation, func(t *testing.T) {
+			taskName := "tsk-settles-" + tc.aggregation
+			created, err := repo.influxTaskApi.CreateTaskByFlux(ctx, `option task = {name: "`+taskName+`", every: 1y}
+yield now()`, *org.Id)
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				_ = repo.influxTaskApi.DeleteTaskWithID(context.Background(), created.Id)
+			})
+
+			script := repo.DownsampleScript(tc.aggregation, taskName, tc.cron)
+			start := func() *domain.Task {
+				require.NoError(t, repo.ensureDownsampleTask(ctx, *org.Id, taskName, script, tc.aggregation))
+				task, err := repo.influxTaskApi.GetTaskByID(ctx, created.Id)
+				require.NoError(t, err)
+				return task
+			}
+
+			first := start()
+			require.Nil(t, first.Every, "the placeholder's schedule replaced the generated one")
+			require.NotNil(t, first.Cron)
+			require.Equal(t, tc.cron, *first.Cron)
+
+			time.Sleep(1100 * time.Millisecond) // UpdatedAt has a resolution of one second
+			require.Equal(t, first.UpdatedAt, start().UpdatedAt, "the second start rewrote an unchanged task")
+
+			// the state versions up to 2.0.0 left behind: the generated script on the placeholder's schedule
+			yearly := "1y"
+			first.Every = &yearly
+			_, err = repo.influxTaskApi.UpdateTask(ctx, first)
+			require.NoError(t, err)
+			repaired := start()
+			require.Nil(t, repaired.Every)
+			require.NotNil(t, repaired.Cron)
+			require.Equal(t, tc.cron, *repaired.Cron)
+		})
 	}
 }
 

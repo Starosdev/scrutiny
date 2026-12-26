@@ -81,9 +81,12 @@ func (sr *scrutinyRepository) ensureDownsampleTask(ctx context.Context, orgID, t
 
 	sort.Slice(owned, func(i, j int) bool { return owned[i].Id < owned[j].Id })
 	keeper := owned[0]
-	if taskScript != keeper.Flux {
+	if normalizeFlux(taskScript) != normalizeFlux(keeper.Flux) {
 		sr.logger.Infoln("updating " + label + " task script")
 		keeper.Flux = taskScript
+		// The client sends these with the script and InfluxDB lets them win, which would keep the old
+		// task's schedule, such as the yearly one of the documented placeholder.
+		keeper.Every, keeper.Cron, keeper.Offset = nil, nil, nil
 		if _, err := sr.influxTaskApi.UpdateTask(ctx, keeper); err != nil {
 			return err
 		}
@@ -98,6 +101,16 @@ func (sr *scrutinyRepository) ensureDownsampleTask(ctx context.Context, orgID, t
 		}
 	}
 	return nil
+}
+
+// normalizeFlux drops what InfluxDB changes when it reformats a stored script: whitespace outside string
+// literals and trailing commas. Without it every start would rewrite an unchanged task.
+func normalizeFlux(script string) string {
+	parts := strings.Split(script, `"`)
+	for i := 0; i < len(parts); i += 2 { // odd parts are inside quotes
+		parts[i] = strings.ReplaceAll(strings.Join(strings.Fields(parts[i]), ""), ",}", "}")
+	}
+	return strings.Join(parts, `"`)
 }
 
 // ownedDownsampleTasks returns the tasks among found that write to the same destination bucket as
