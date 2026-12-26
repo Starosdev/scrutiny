@@ -72,7 +72,8 @@ jobs:
           load: ${{ startsWith(matrix.image, 'collector-') }}
           tags: scrutiny-pr-${{ matrix.image }}
           cache-from: type=gha,scope=prbuild-${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=prbuild-${{ matrix.image }}
+          # min: see docker-build.yaml
+          cache-to: type=gha,mode=min,scope=prbuild-${{ matrix.image }}
       - name: Test collector health check in the image
         if: startsWith(matrix.image, 'collector-')
         run: bash docker/tests/healthcheck-image_test.sh "scrutiny-pr-${{ matrix.image }}"

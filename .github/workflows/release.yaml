@@ -83,7 +83,8 @@ jobs:
           push: false
           tags: scrutiny-release-validation-${{ matrix.image }}
           cache-from: type=gha,scope=release-validation-${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=release-validation-${{ matrix.image }}
+          # min: see docker-build.yaml
+          cache-to: type=gha,mode=min,scope=release-validation-${{ matrix.image }}
 
   release:
     name: Semantic Release
