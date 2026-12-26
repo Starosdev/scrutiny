@@ -103,12 +103,15 @@ func (sr *scrutinyRepository) ensureDownsampleTask(ctx context.Context, orgID, t
 	return nil
 }
 
+// trailingCommas lists where InfluxDB adds a comma when it wraps a long line.
+var trailingCommas = strings.NewReplacer(",}", "}", ",)", ")", ",]", "]")
+
 // normalizeFlux drops what InfluxDB changes when it reformats a stored script: whitespace outside string
 // literals and trailing commas. Without it every start would rewrite an unchanged task.
 func normalizeFlux(script string) string {
 	parts := strings.Split(script, `"`)
 	for i := 0; i < len(parts); i += 2 { // odd parts are inside quotes
-		parts[i] = strings.ReplaceAll(strings.Join(strings.Fields(parts[i]), ""), ",}", "}")
+		parts[i] = trailingCommas.Replace(strings.Join(strings.Fields(parts[i]), ""))
 	}
 	return strings.Join(parts, `"`)
 }
@@ -233,6 +236,9 @@ func (sr *scrutinyRepository) DownsampleScript(aggregationType string, name stri
 	// kept the device_id of whichever row came last, and the temperature mean dropped device_id.
 	// ensureDownsampleTask replaces existing task scripts when this text changes.
 	//
+	// ZFS pools and Btrfs filesystems keep only their capacity fields. A short state, such as a degraded
+	// pool, would mostly be lost between two points and look as if it never happened.
+	//
 	// TODO: using "last" function for aggregation. This should eventually be replaced with a more accurate represenation
 	/*
 	  import "types"
@@ -284,6 +290,22 @@ from(bucket: sourceBucket)
 |> aggregateWindow(fn: mean, every: aggWindow, createEmpty: false)
 |> set(key: "_measurement", value: "temp")
 |> set(key: "_field", value: "temp")
+|> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "zfs_pool")
+|> filter(fn: (r) => r["_field"] =~ /^(size|allocated|free|capacity_percent|fragmentation)$/)
+|> group(columns: ["pool_guid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
+|> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "btrfs_filesystem")
+|> filter(fn: (r) => r["_field"] =~ /^(device_size|device_allocated|device_unallocated|used|free_estimated|statfs_used|statfs_available)$/)
+|> group(columns: ["filesystem_uuid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
 |> to(bucket: destBucket, org: destOrg)
 		`,
 		name,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -405,21 +404,7 @@ func (sr *scrutinyRepository) GetZFSPoolMetricsHistory(ctx context.Context, guid
 		return nil, err
 	}
 
-	// Map duration key to actual duration and bucket
-	bucketName := sr.lookupBucketName(durationKey)
-	duration := sr.lookupDuration(durationKey)
-
-	queryStr := fmt.Sprintf(`
-		from(bucket: "%s")
-		|> range(start: %s, stop: %s)
-		|> filter(fn: (r) => r["_measurement"] == "zfs_pool")
-		|> filter(fn: (r) => r["pool_guid"] == %s)
-		|> aggregateWindow(every: 1h, fn: last, createEmpty: false)
-		|> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
-		|> sort(columns: ["_time"], desc: false)
-	`, bucketName, duration[0], duration[1], strconv.Quote(guid))
-
-	result, err := sr.influxQueryApi.Query(ctx, queryStr)
+	result, err := sr.influxQueryApi.Query(ctx, sr.poolHistoryQuery("zfs_pool", "pool_guid", guid, durationKey))
 	if err != nil {
 		return nil, fmt.Errorf("failed to query ZFS pool metrics: %v", err)
 	}
