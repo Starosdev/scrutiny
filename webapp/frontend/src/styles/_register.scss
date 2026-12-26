@@ -91,7 +91,7 @@ body.register-ui {
             background: transparent; padding: 26px 0; box-shadow: none;
             margin: 6vh auto 0; width: min(430px, 90vw); border-radius: 0;
         }
-        img { width: 164px; }
+        img { width: 164px; height: auto; }
         .login-title, h1 { margin: 30px 0 16px; font-size: 32px; font-weight: 650; text-align: left; color: inherit; }
         .login-logo { justify-content: flex-start; }
         .login-error { background: var(--rg-soft); color: var(--rg-fail); }
