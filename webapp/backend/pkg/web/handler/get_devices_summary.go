@@ -84,7 +84,7 @@ func getPaginatedDevicesSummary(c *gin.Context, logger *logrus.Entry, deviceRepo
 	})
 }
 
-// LastSeenCacheTTL bounds how often /api/summary runs the multi-bucket last-seen query.
+// LastSeenCacheTTL bounds how often the summary and device details run the multi-bucket last-seen query.
 // Set to 0 to disable caching.
 var LastSeenCacheTTL = 30 * time.Second
 

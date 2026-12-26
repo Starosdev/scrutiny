@@ -380,6 +380,23 @@ describe('DetailComponent', () => {
         expect(component.reasons).toEqual([]);
     });
 
+    it('says when the drive stopped reporting, before the two-week reading age', () => {
+        Object.assign(TestBed.inject(InterfaceService), { classic: false });
+        fixture.destroy();
+        fixture = TestBed.createComponent(DetailComponent);
+        fixture.detectChanges();
+        const notices = (stale: boolean | undefined, ageDays: number) => {
+            const date = new Date(Date.now() - ageDays * 86400000).toISOString();
+            dataSubject.next({ data: { device: { device_id: 'disk', device_protocol: 'ATA' }, smart_results: [{ date, attrs: {} }], stale }, metadata: {} });
+            fixture.detectChanges();
+            return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.rg-notice')).map((el) => el.textContent);
+        };
+        expect(notices(true, 1)).toEqual([jasmine.stringContaining('Not reporting.')]);
+        expect(notices(true, 20)).toEqual([jasmine.stringContaining('Not reporting.')]);
+        expect(notices(undefined, 20)).toEqual([jasmine.stringContaining('over two weeks old')]);
+        expect(notices(false, 1)).toEqual([]);
+    });
+
     it('explains retained failures, overrides and daily counter changes', () => {
         Object.assign(TestBed.inject(InterfaceService), { classic: false });
         const detail = TestBed.createComponent(DetailComponent).componentInstance;

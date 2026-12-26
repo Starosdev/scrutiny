@@ -765,7 +765,7 @@ curl -H "Authorization: Bearer $SCRUTINY_TOKEN" \
 
 When multiple collectors miss their expected check-in within the configured timeout, Scrutiny sends a single consolidated notification listing all affected devices, instead of flooding your inbox with one email per device.
 
-While missed ping alerts are enabled, the drive list also marks each of these drives **Not reporting**. When there are any, a **not reporting** button next to the health counts shows only those drives.
+While missed ping alerts are enabled, the drive list and the drive page also mark each of these drives **Not reporting**. When there are any, a **not reporting** button next to the health counts shows only those drives.
 
 ### Testing Notifications
 

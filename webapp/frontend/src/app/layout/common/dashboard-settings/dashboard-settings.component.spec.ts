@@ -350,10 +350,14 @@ describe('DashboardSettingsComponent notification channel fields', () => {
 describe('DashboardSettingsComponent notification URL errors', () => {
     let component: DashboardSettingsComponent;
     let fixture: ComponentFixture<DashboardSettingsComponent>;
-    let notifyService: { addNotifyUrl: jasmine.Spy; testNotifyUrl: jasmine.Spy };
+    let notifyService: { addNotifyUrl: jasmine.Spy; testNotifyUrl: jasmine.Spy; setHeartbeatEnabled: jasmine.Spy };
 
     beforeEach(async () => {
-        notifyService = { addNotifyUrl: jasmine.createSpy('addNotifyUrl'), testNotifyUrl: jasmine.createSpy('testNotifyUrl') };
+        notifyService = {
+            addNotifyUrl: jasmine.createSpy('addNotifyUrl'),
+            testNotifyUrl: jasmine.createSpy('testNotifyUrl'),
+            setHeartbeatEnabled: jasmine.createSpy('setHeartbeatEnabled'),
+        };
         TestBed.configureTestingModule({
             imports: [DashboardSettingsComponent, MatIconTestingModule],
             providers: [
@@ -414,6 +418,23 @@ describe('DashboardSettingsComponent notification URL errors', () => {
         component.testNotifyUrl({ id: 3, url: 'x', source: 'ui' } as any);
         expect(component.notifyUrlError).toBe('Unsafe URL');
         expect(component.testingUrlId).toBeNull();
+    });
+
+    it('shows an error and moves the heartbeat switch back when saving it fails', async () => {
+        notifyService.setHeartbeatEnabled.and.returnValue(throwError(() => ({ status: 0 })));
+        component.notifyUrls = [{ id: 7, source: 'ui', url: 'discord://masked', heartbeatEnabled: true }];
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const heartbeat = () => fixture.nativeElement.querySelector('tr.mat-mdc-row button[role="switch"]') as HTMLButtonElement;
+        expect(heartbeat().getAttribute('aria-checked')).toBe('true');
+        heartbeat().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(notifyService.setHeartbeatEnabled).toHaveBeenCalledOnceWith(7, false);
+        expect(heartbeat().getAttribute('aria-checked')).toBe('true');
+        const alerts = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="alert"]')).map((el) => el.textContent.trim());
+        expect(alerts).toContain('Could not change the heartbeat setting. Try again.');
     });
 
     it('falls back to the errors array, then a generic message', () => {
