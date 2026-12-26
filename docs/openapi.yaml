@@ -2608,6 +2608,11 @@ components:
               type: integer
             missed_ping_cooldown_minutes:
               type: integer
+            auto_archive_stale_days:
+              type: integer
+              minimum: 0
+              maximum: 3650
+              description: Archive a drive that has not reported for this many days. 0 turns it off. `web.devices.auto_archive_stale_days` takes precedence when it is above 0.
             heartbeat_enabled:
               type: boolean
             heartbeat_interval_hours:
@@ -2664,6 +2669,9 @@ components:
           type: boolean
         uptime_kuma_config:
           $ref: "#/components/schemas/UptimeKumaConfig"
+        auto_archive_stale_days_config:
+          type: integer
+          description: Value of `web.devices.auto_archive_stale_days`, which takes precedence over the saved setting. 0 when the configuration does not set it.
     SaveSettingsResponse:
       type: object
       properties:
@@ -2679,6 +2687,9 @@ components:
           type: boolean
         uptime_kuma_config:
           $ref: "#/components/schemas/UptimeKumaConfig"
+        auto_archive_stale_days_config:
+          type: integer
+          description: Value of `web.devices.auto_archive_stale_days`, which takes precedence over the saved setting. 0 when the configuration does not set it.
     AttributeOverride:
       type: object
       properties:

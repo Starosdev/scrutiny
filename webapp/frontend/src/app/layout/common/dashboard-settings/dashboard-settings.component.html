@@ -278,6 +278,24 @@
                 </div>
             }
 
+            <!-- Auto-archive silent drives -->
+            <div class="flex flex-col mt-5 gt-md:flex-row">
+                <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
+                    <mat-label>Archive Silent Drives After (days)</mat-label>
+                    @if (autoArchiveStaleDaysConfig > 0) {
+                        <input matInput type="number" [value]="autoArchiveStaleDaysConfig" disabled />
+                    } @else {
+                        <input matInput type="number" [(ngModel)]="autoArchiveStaleDays" min="0" max="3650" step="1" required />
+                    }
+                    <mat-hint>{{
+                        autoArchiveStaleDaysConfig > 0 ? 'Set by the Scrutiny configuration' : 'Hides drives that stop reporting until they report again; 0 disables'
+                    }}</mat-hint>
+                </mat-form-field>
+            </div>
+            @if (autoArchiveStaleDaysInvalid) {
+                <p role="alert" class="mt-5">Enter a whole number between 0 and 3650.</p>
+            }
+
             <!-- Temperature Notifications -->
             <div class="flex flex-col mt-5 gt-md:flex-row">
                 <mat-form-field class="flex-auto gt-xs:pr-3 gt-md:pr-3">
@@ -961,6 +979,8 @@
                                 </mat-slide-toggle>
                             </div>
 
+                            <div class="mt-4 text-red-600 text-sm" role="alert">{{ addUrlError }}</div>
+
                             <div class="flex gap-2 mt-4">
                                 <button mat-raised-button color="primary" (click)="addNotifyUrl()" [disabled]="!buildNotifyUrl()">Save</button>
                                 <button mat-button (click)="showAddUrlForm = false; resetAddForm()">Cancel</button>
@@ -971,7 +991,7 @@
             </mat-expansion-panel>
         }
         @if (!section || section === 'Navigation') {
-            <mat-expansion-panel [expanded]="!!section">
+            <mat-expansion-panel [expanded]="!!section" class="mt-5">
                 <mat-expansion-panel-header>
                     <mat-panel-title>Navigation</mat-panel-title>
                     <mat-panel-description>Show or hide navigation links</mat-panel-description>

@@ -36,6 +36,10 @@ func SaveSettings(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("filesystem_usage_threshold_percent must be 0..%d", models.MaxFilesystemUsageThresholdPercent)})
 		return
 	}
+	if settings.Metrics.AutoArchiveStaleDays < 0 || settings.Metrics.AutoArchiveStaleDays > models.MaxAutoArchiveStaleDays {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("auto_archive_stale_days must be 0..%d", models.MaxAutoArchiveStaleDays)})
+		return
+	}
 	settings.ApplyDefaults()
 	if !validSummaryPageSize(settings.DashboardPageSize) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "dashboard_page_size must be one of 25, 50, 100, or 250"})
@@ -60,6 +64,7 @@ func SaveSettings(c *gin.Context) {
 		"collector_trigger_enabled":      collectorTriggerEnabled(),
 		"zfs_pool_modifications_allowed": zfsPoolModificationsAllowed(c),
 		"uptime_kuma_config":             uptimeKumaConfig(c),
+		"auto_archive_stale_days_config": autoArchiveStaleDaysConfig(c),
 	})
 }
 

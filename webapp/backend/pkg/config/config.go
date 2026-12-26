@@ -22,6 +22,9 @@ const webListenMaxBodyBytesKey = "web.listen.max_body_bytes"
 // WebZFSAllowPoolModificationsKey controls whether user-facing ZFS pool mutation endpoints are enabled.
 const WebZFSAllowPoolModificationsKey = "web.zfs.allow_pool_modifications"
 
+// WebDevicesAutoArchiveStaleDaysKey overrides the saved metrics.auto_archive_stale_days when it is above 0.
+const WebDevicesAutoArchiveStaleDaysKey = "web.devices.auto_archive_stale_days"
+
 // WebUptimeKumaEnabledKey overrides the saved Uptime Kuma setting. It has no default, so IsSet reports whether the user set it.
 const WebUptimeKumaEnabledKey = "web.uptime_kuma.enabled"
 
@@ -62,7 +65,7 @@ func (c *configuration) Init() error {
 	// Largest accepted request body, in bytes. The biggest realistic collector payload (a FARM-merged
 	// smartctl report) is a few hundred KiB; 16 MiB leaves two orders of magnitude of headroom.
 	c.SetDefault(webListenMaxBodyBytesKey, DefaultMaxBodyBytes)
-	c.SetDefault("web.devices.auto_archive_stale_days", 0) // 0 = never auto-archive silent devices
+	c.SetDefault(WebDevicesAutoArchiveStaleDaysKey, 0) // 0 = use the saved setting, which is off by default
 	// Directory for generated PDF reports. Not settable through the API.
 	c.SetDefault("web.reports.path", "/opt/scrutiny/reports")
 	c.SetDefault("web.src.frontend.path", "/opt/scrutiny/web")
