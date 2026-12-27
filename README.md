@@ -366,9 +366,13 @@ Archiving, unarchiving, or deleting a device reloads the current page. Scrutiny 
 
 See [SMART Host Management](docs/HOST_MANAGEMENT.md) for host archive and purge behavior.
 
+To collect SMART data once, without waiting for the schedule, run:
+
 ```bash
-docker exec scrutiny /opt/scrutiny/bin/scrutiny-collector-metrics run
+docker exec scrutiny /opt/scrutiny/bin/scrutiny-collector-metrics run --cron-schedule=""
 ```
+
+Keep `--cron-schedule=""`. Without it, the command does not exit when a schedule is configured. It stays in the container as a second scheduler. See [Manual collection with a configured schedule](docs/TROUBLESHOOTING_DEVICE_COLLECTOR.md#manual-collection-with-a-configured-schedule).
 
 # Configuration
 By default Scrutiny looks for its YAML configuration files in `/opt/scrutiny/config`
