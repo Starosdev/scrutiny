@@ -1267,6 +1267,17 @@ func migrateAutoArchiveSetting(tx *gorm.DB) error {
 	return tx.Where("setting_key_name = ?", entry.SettingKeyName).FirstOrCreate(&entry).Error
 }
 
+// migrateSelfTestMaxAgeSetting seeds the self-test age limit so SaveSettings has a row to update.
+func migrateSelfTestMaxAgeSetting(tx *gorm.DB) error {
+	entry := models.SettingEntry{
+		SettingKeyName:        "metrics.self_test_max_age_days",
+		SettingKeyDescription: "Warn when the last completed short or long self-test is older than this many days of power-on time (0 = disabled)",
+		SettingDataType:       "numeric",
+		SettingValueNumeric:   0,
+	}
+	return tx.Where("setting_key_name = ?", entry.SettingKeyName).FirstOrCreate(&entry).Error
+}
+
 // migrateMissingSettings seeds the settings that shipped without a row.
 // SaveSettings only updates existing rows, so changes to them were lost on restart.
 func migrateMissingSettings(tx *gorm.DB) error {
@@ -1794,6 +1805,7 @@ func (sr *scrutinyRepository) schemaMigrations(ctx context.Context) []*gormigrat
 		{ID: "m20261225000000", Migrate: m20261225000000.Migrate},                // add acknowledged_errors to zfs_pools and btrfs_filesystems (#1136)
 		{ID: "m20261226000000", Migrate: migrateAutoArchiveSetting},              // seed the auto-archive setting (#973)
 		{ID: "m20261227000000", Migrate: m20261227000000.Migrate},                // add device_error_logs table (#919)
+		{ID: "m20261228000000", Migrate: migrateSelfTestMaxAgeSetting},           // seed the self-test age limit (#1322)
 	}
 }
 

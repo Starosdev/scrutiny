@@ -30,6 +30,7 @@ import { DeviceModel } from 'app/core/models/device-model';
 import { AppConfig, AttributeOverride } from 'app/core/config/app.config';
 import { DeviceErrorLogModel } from 'app/core/models/device-error-log-model';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
+import { selfTestAgeHours } from './self-test-age';
 import { SharedModule } from 'app/shared/shared.module';
 import { DetailSettingsModule } from 'app/layout/common/detail-settings/detail-settings.module';
 import { AttributeOverrideService } from 'app/core/config/attribute-override.service';
@@ -318,6 +319,82 @@ describe('DetailComponent', () => {
                 expect(text).toContain('Unknown (may be wrapped)');
                 expect(text).toContain('0 hours');
                 expect(text).not.toContain('2464 hours');
+            });
+        }
+    });
+
+    describe('self-test age (#1322)', () => {
+        const row = {
+            id: 1,
+            type_value: 2,
+            type_string: 'Extended offline',
+            status_value: 0,
+            status_string: 'Completed without error',
+            status_passed: true,
+            lifetime_hours: 1000,
+            effective_lifetime_hours: 1000,
+        } as DeviceSelfTestModel;
+
+        it('counts power-on time since the newest completed short or long test', () => {
+            expect(selfTestAgeHours([row], 1720, false)).toBe(720);
+            expect(selfTestAgeHours([{ ...row, effective_lifetime_hours: 1700, status_value: 121, status_passed: false }, row], 1720, false)).toBe(20);
+            for (const skipped of [
+                { status_value: 25 }, // aborted by host
+                { status_value: 41 }, // interrupted by a reset
+                { status_value: 249 }, // in progress
+                { type_value: 3 }, // conveyance
+            ]) {
+                expect(selfTestAgeHours([{ ...row, effective_lifetime_hours: 1700, ...skipped }, row], 1720, false)).toBe(720);
+            }
+        });
+
+        it('reads SCSI types and results', () => {
+            expect(selfTestAgeHours([{ ...row, type_value: 6, status_value: 7 }], 1720, true)).toBe(720);
+            for (const result of [1, 2, 3, 15]) {
+                expect(selfTestAgeHours([{ ...row, status_value: result }], 1720, true)).toBeNull();
+            }
+        });
+
+        it('makes no claim when the age is unknown', () => {
+            expect(selfTestAgeHours([], 1720, false)).toBeNull();
+            for (const hours of [null, undefined, 0, 1721]) {
+                expect(selfTestAgeHours([{ ...row, effective_lifetime_hours: hours }, row], 1720, false)).toBeNull();
+            }
+            for (const powerOnHours of [null, undefined, 0]) {
+                expect(selfTestAgeHours([row], powerOnHours, false)).toBeNull();
+            }
+            expect(selfTestAgeHours([{ ...row, effective_lifetime_hours: 65535 }], 90000, true)).toBeNull();
+            expect(selfTestAgeHours([{ ...row, effective_lifetime_hours: 65535 }], 90000, false)).toBe(24465);
+        });
+
+        for (const classic of [true, false]) {
+            it(`warns only above a limit that is set, with classic=${classic}`, () => {
+                Object.assign(TestBed.inject(InterfaceService), { classic });
+                fixture = TestBed.createComponent(DetailComponent);
+                component = fixture.componentInstance;
+                component.ngOnInit();
+                const show = (limit: number | undefined, test: DeviceSelfTestModel) => {
+                    mockDetailService.getSelfTestData.and.returnValue(of({ success: true, data: { self_tests: [test], health: null } }));
+                    component.config.metrics.self_test_max_age_days = limit;
+                    dataSubject.next({
+                        data: {
+                            device: { device_id: 'device-1', device_protocol: 'ATA', device_status: 0 },
+                            smart_results: [{ date: new Date().toISOString(), temp: 30, power_on_hours: 1720, power_cycle_count: 1, attrs: {} }],
+                        },
+                        metadata: {},
+                    });
+                    fixture.changeDetectorRef.markForCheck();
+                    fixture.detectChanges();
+                    return fixture.nativeElement.textContent;
+                };
+                expect(show(29, row)).toContain('Self-test overdue');
+                expect(show(29, row)).toContain('30 days');
+                for (const limit of [undefined, 0, 30]) {
+                    expect(show(limit, row)).not.toContain('Self-test overdue');
+                }
+                const unknown = show(1, { ...row, effective_lifetime_hours: null });
+                expect(unknown).not.toContain('Self-test overdue');
+                expect(unknown).toContain(classic ? 'is unknown' : 'Unknown');
             });
         }
     });

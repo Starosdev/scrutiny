@@ -826,6 +826,27 @@ func TestFilesystemUsageThresholdPersistsAcrossConfigReload(t *testing.T) {
 	require.Equal(t, 80, saved.SettingValueNumeric)
 }
 
+func TestSelfTestMaxAgePersistsAcrossConfigReload(t *testing.T) {
+	repo := createMigrationTestRepository(t)
+	require.NoError(t, repo.migrateSQLite(context.Background(), false))
+	var err error
+	repo.appConfig, err = config.Create()
+	require.NoError(t, err)
+	settings, err := repo.LoadSettings(context.Background())
+	require.NoError(t, err)
+	require.Zero(t, settings.Metrics.SelfTestMaxAgeDays)
+
+	settings.Metrics.SelfTestMaxAgeDays = 45
+	require.NoError(t, repo.SaveSettings(context.Background(), *settings))
+	// Re-running the migration keeps the saved value.
+	require.NoError(t, migrateSelfTestMaxAgeSetting(repo.gormClient))
+	repo.appConfig, err = config.Create()
+	require.NoError(t, err)
+	settings, err = repo.LoadSettings(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 45, settings.Metrics.SelfTestMaxAgeDays)
+}
+
 func TestTemperatureStorageMigrationPreservesValues(t *testing.T) {
 	for _, value := range []bool{false, true} {
 		t.Run(fmt.Sprint(value), func(t *testing.T) {

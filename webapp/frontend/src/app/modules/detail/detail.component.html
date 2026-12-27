@@ -57,6 +57,13 @@
         } @else if (staleReading(smart_results[0]?.date)) {
             <p class="rg-notice">Last reading is over two weeks old. Check the collector before relying on this result.</p>
         }
+        @if (selfTestOverdue) {
+            <p class="rg-notice">
+                Self-test overdue. The last completed short or long test was
+                {{ selfTestAge | deviceHours: config.powered_on_hours_unit : { round: true, largest: 1, units: ['d', 'h'] } }}
+                of power-on time ago. Check that scheduled tests still run.
+            </p>
+        }
         <div class="evidence-grid" [class.full]="section !== 'Evidence'">
             <div class="readings">
                 @if (section === 'Evidence') {
@@ -229,6 +236,18 @@
                                 <dt>Last self-test</dt>
                                 <dd>{{ testsError ? 'Unavailable' : selfTestsLoading ? 'Loading' : selfTests.length ? selfTestStatusLabel(selfTests[0]) : 'No result' }}</dd>
                             </div>
+                            @if (selfTests.length) {
+                                <div>
+                                    <dt>Powered on since last completed test</dt>
+                                    <dd [class.rg-unknown]="selfTestOverdue">
+                                        {{
+                                            selfTestAge === null
+                                                ? 'Unknown'
+                                                : (selfTestAge | deviceHours: config.powered_on_hours_unit : { round: true, largest: 1, units: ['d', 'h'] })
+                                        }}
+                                    </dd>
+                                </div>
+                            }
                         }
                         @if (hasErrorLogSupport()) {
                             <div>
@@ -696,6 +715,20 @@
                             <div class="text-sm text-secondary">{{ selfTests.length }} entries</div>
                         }
                     </div>
+                    @if (!selfTestsLoading && selfTests.length > 0) {
+                        <div class="text-sm mb-4">
+                            @if (selfTestAge === null) {
+                                Time since the last completed short or long test is unknown.
+                            } @else {
+                                Last completed short or long test:
+                                {{ selfTestAge | deviceHours: config.powered_on_hours_unit : { round: true, largest: 1, units: ['d', 'h'] } }}
+                                of power-on time ago.
+                                @if (classic && selfTestOverdue) {
+                                    <strong>Self-test overdue. Check that scheduled tests still run.</strong>
+                                }
+                            }
+                        </div>
+                    }
 
                     @if (selfTestsLoading) {
                         <div class="text-secondary text-sm">Loading self-test history...</div>
