@@ -274,7 +274,7 @@ Open http://localhost:8080 and verify:
 **Trigger a manual collection run** (don't wait for cron):
 
 ```bash
-docker exec <container_id> scrutiny-collector-metrics run
+docker exec <container_id> scrutiny-collector-metrics run --cron-schedule=""
 ```
 
 ### Hub/Spoke Images

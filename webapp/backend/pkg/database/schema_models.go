@@ -26,6 +26,7 @@ func schemaModels() []interface{} {
 		&models.BtrfsDevice{},
 		&models.DeviceEnduranceOverride{},
 		&models.DeviceSelfTest{},
+		&models.DeviceErrorLog{},
 		&models.NotificationOutbox{},
 		&m20260924000000.SchedulerLease{},
 	}

@@ -115,6 +115,9 @@ func (sr *scrutinyRepository) mergeLegacyDevice(tx *gorm.DB, canonical, legacy, 
 		Updates(map[string]interface{}{"device_id": incoming.DeviceID, "device_identity": incoming.DeviceID}).Error; err != nil {
 		return fmt.Errorf("could not move self-test history to the reconciled device: %w", err)
 	}
+	if err := moveDeviceErrorLog(tx, legacy.DeviceID, incoming.DeviceID); err != nil {
+		return err
+	}
 
 	if canonical != nil {
 		if legacy.CreatedAt.Before(canonical.CreatedAt) {
@@ -485,7 +488,12 @@ func (sr *scrutinyRepository) DeleteDevice(ctx context.Context, deviceID string)
 		return err
 	}
 
-	return sr.gormClient.WithContext(ctx).Where(queryDeviceID, deviceID).Delete(&models.Device{}).Error
+	return sr.gormClient.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where(queryDeviceID, deviceID).Delete(&models.DeviceErrorLog{}).Error; err != nil {
+			return fmt.Errorf("could not delete the error log: %w", err)
+		}
+		return tx.Where(queryDeviceID, deviceID).Delete(&models.Device{}).Error
+	})
 }
 
 func (sr *scrutinyRepository) attachDeviceEnduranceOverrides(ctx context.Context, devices []models.Device) error {

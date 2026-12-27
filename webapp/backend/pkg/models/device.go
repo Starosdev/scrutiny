@@ -66,6 +66,12 @@ func (dv *Device) IsNvme() bool {
 	return dv.DeviceProtocol == pkg.DeviceProtocolNvme
 }
 
+// IsEmmc reports whether the device is an eMMC chip. Those report wear only: no temperature,
+// power-on hours or power cycles.
+func (dv *Device) IsEmmc() bool {
+	return dv.DeviceProtocol == pkg.DeviceProtocolEmmc
+}
+
 //
 ////This method requires a device with an array of SmartResults.
 ////It will remove all SmartResults other than the first (the latest one)

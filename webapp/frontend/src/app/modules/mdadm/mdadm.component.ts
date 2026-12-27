@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { MDADMService } from 'app/modules/mdadm/mdadm.service';
 import { MDADMArrayModel } from 'app/core/models/mdadm-array-model';
@@ -30,6 +30,8 @@ export class MDADMComponent implements OnInit, OnDestroy {
     arrays: MDADMArrayModel[] = [];
     hostGroups: { [hostId: string]: string[] } = {};
     config: AppConfig;
+    // the array whose last change could not be saved
+    failedUuid: string | null = null;
     private readonly _unsubscribeAll: Subject<void>;
 
     constructor() {
@@ -80,18 +82,12 @@ export class MDADMComponent implements OnInit, OnDestroy {
     // the card now shows what the next load will show, rather than leaving a
     // card behind that disappears on refresh.
     archiveArray(array: MDADMArrayModel): void {
-        this._mdadmService
-            .archiveArray(array.uuid)
-            .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe(() => this._removeArrayFromView(array.uuid));
+        this._save(array, this._mdadmService.archiveArray(array.uuid), () => this._removeArrayFromView(array.uuid));
     }
 
     toggleMuted(array: MDADMArrayModel): void {
         const request = array.muted ? this._mdadmService.unmuteArray(array.uuid) : this._mdadmService.muteArray(array.uuid);
-        request.pipe(takeUntil(this._unsubscribeAll)).subscribe(() => {
-            array.muted = !array.muted;
-            this._changeDetectorRef.markForCheck();
-        });
+        this._save(array, request, () => (array.muted = !array.muted));
     }
 
     // Deleting drops the array's metrics history with its metadata. An array
@@ -100,10 +96,21 @@ export class MDADMComponent implements OnInit, OnDestroy {
         if (!confirm(`Are you sure you want to delete array "${array.label || array.name}"? Its metrics history is deleted with it.`)) {
             return;
         }
-        this._mdadmService
-            .deleteArray(array.uuid)
-            .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe(() => this._removeArrayFromView(array.uuid));
+        this._save(array, this._mdadmService.deleteArray(array.uuid), () => this._removeArrayFromView(array.uuid));
+    }
+
+    private _save(array: MDADMArrayModel, request: Observable<unknown>, saved: () => void): void {
+        this.failedUuid = null;
+        request.pipe(takeUntil(this._unsubscribeAll)).subscribe({
+            next: () => {
+                saved();
+                this._changeDetectorRef.markForCheck();
+            },
+            error: () => {
+                this.failedUuid = array.uuid;
+                this._changeDetectorRef.markForCheck();
+            },
+        });
     }
 
     private _removeArrayFromView(uuid: string): void {
@@ -114,6 +121,5 @@ export class MDADMComponent implements OnInit, OnDestroy {
                 delete this.hostGroups[hostId];
             }
         }
-        this._changeDetectorRef.markForCheck();
     }
 }

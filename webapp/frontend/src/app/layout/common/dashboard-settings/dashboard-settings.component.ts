@@ -204,9 +204,17 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
         return value == null || !Number.isInteger(value) || value < 0 || value > 3650;
     }
 
+    // Overdue self-test warning, days of power-on time; 0 disables it
+    selfTestMaxAgeDays: number | null = 0;
+
+    get selfTestMaxAgeDaysInvalid(): boolean {
+        const value = this.selfTestMaxAgeDays;
+        return value == null || !Number.isInteger(value) || value < 0 || value > 3650;
+    }
+
     get notificationSettingsInvalid(): boolean {
         if (this.section && this.section !== 'Health and alerts') return false;
-        return this.temperatureSettingsInvalid || this.filesystemUsageThresholdInvalid || this.autoArchiveStaleDaysInvalid;
+        return this.temperatureSettingsInvalid || this.filesystemUsageThresholdInvalid || this.autoArchiveStaleDaysInvalid || this.selfTestMaxAgeDaysInvalid;
     }
 
     // Missed ping settings
@@ -259,7 +267,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
     overrideDevices: DeviceModel[] = [];
     overrideError: string | null = null;
     displayedColumns: string[] = ['protocol', 'attribute_id', 'device', 'action', 'source', 'actions'];
-    protocols: OverrideProtocol[] = ['ATA', 'NVMe', 'SCSI'];
+    protocols: OverrideProtocol[] = ['ATA', 'NVMe', 'SCSI', 'eMMC'];
     actions: { value: OverrideAction; label: string }[] = [
         { value: 'ignore', label: 'Ignore' },
         { value: 'force_status', label: 'Force Status' },
@@ -370,6 +378,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
             // Uptime Kuma settings
             this.uptimeKumaConfig = config.uptime_kuma_config;
             this.autoArchiveStaleDays = config.metrics.auto_archive_stale_days ?? 0;
+            this.selfTestMaxAgeDays = config.metrics.self_test_max_age_days ?? 0;
             this.autoArchiveStaleDaysConfig = config.auto_archive_stale_days_config ?? 0;
             this.uptimeKumaEnabled = config.metrics.uptime_kuma_enabled ?? false;
             this.uptimeKumaPushURL = config.metrics.uptime_kuma_push_url ?? '';
@@ -745,6 +754,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
                 notify_on_missed_ping: this.notifyOnMissedPing,
                 missed_ping_timeout_minutes: this.missedPingTimeoutMinutes,
                 auto_archive_stale_days: this.autoArchiveStaleDaysInvalid ? 0 : this.autoArchiveStaleDays,
+                self_test_max_age_days: this.selfTestMaxAgeDaysInvalid ? 0 : this.selfTestMaxAgeDays,
                 missed_ping_check_interval_mins: this.missedPingCheckIntervalMins,
                 missed_ping_cooldown_minutes: this.missedPingCooldownMinutes,
                 notification_rate_limit: this.notificationRateLimit,

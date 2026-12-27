@@ -23,7 +23,7 @@ import (
 //   - trend_window: time window for rate-of-change analysis ("7d", "30d", "90d").
 //     Defaults to "30d".
 //
-// Response: models.ReplacementRiskResponse
+// Response: models.ReplacementRiskResponse, with null data for an eMMC chip.
 func GetDeviceReplacementRisk(c *gin.Context) {
 	logger := c.MustGet("LOGGER").(*logrus.Entry)
 	deviceRepo := c.MustGet("DEVICE_REPOSITORY").(database.DeviceRepo)
@@ -31,6 +31,12 @@ func GetDeviceReplacementRisk(c *gin.Context) {
 
 	device, err := ResolveDevice(c, logger, deviceRepo)
 	if err != nil {
+		return
+	}
+
+	// There are no risk weights for eMMC. A score of 0 would read as healthy, so send none.
+	if device.IsEmmc() {
+		c.JSON(http.StatusOK, gin.H{"success": true, "data": nil})
 		return
 	}
 

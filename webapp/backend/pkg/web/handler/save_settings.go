@@ -40,6 +40,10 @@ func SaveSettings(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("auto_archive_stale_days must be 0..%d", models.MaxAutoArchiveStaleDays)})
 		return
 	}
+	if settings.Metrics.SelfTestMaxAgeDays < 0 || settings.Metrics.SelfTestMaxAgeDays > models.MaxSelfTestAgeDays {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("self_test_max_age_days must be 0..%d", models.MaxSelfTestAgeDays)})
+		return
+	}
 	settings.ApplyDefaults()
 	if !validSummaryPageSize(settings.DashboardPageSize) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "dashboard_page_size must be one of 25, 50, 100, or 250"})

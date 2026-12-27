@@ -261,6 +261,21 @@ func (mr *MockDeviceRepoMockRecorder) GetAllOverridesForDisplay(ctx any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllOverridesForDisplay", reflect.TypeOf((*MockDeviceRepo)(nil).GetAllOverridesForDisplay), ctx)
 }
 
+// GetAllBtrfsFilesystems mocks base method.
+func (m *MockDeviceRepo) GetAllBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAllBtrfsFilesystems", ctx)
+	ret0, _ := ret[0].([]models.BtrfsFilesystem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAllBtrfsFilesystems indicates an expected call of GetAllBtrfsFilesystems.
+func (mr *MockDeviceRepoMockRecorder) GetAllBtrfsFilesystems(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllBtrfsFilesystems", reflect.TypeOf((*MockDeviceRepo)(nil).GetAllBtrfsFilesystems), ctx)
+}
+
 // GetAllZFSPoolsSummary mocks base method.
 func (m *MockDeviceRepo) GetAllZFSPoolsSummary(ctx context.Context) (map[string]*models.ZFSPool, error) {
 	m.ctrl.T.Helper()
@@ -424,6 +439,21 @@ func (m *MockDeviceRepo) GetDeviceDetails(ctx context.Context, deviceID string) 
 func (mr *MockDeviceRepoMockRecorder) GetDeviceDetails(ctx, deviceID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeviceDetails", reflect.TypeOf((*MockDeviceRepo)(nil).GetDeviceDetails), ctx, deviceID)
+}
+
+// GetDeviceErrorLog mocks base method.
+func (m *MockDeviceRepo) GetDeviceErrorLog(ctx context.Context, deviceID string) (*models.DeviceErrorLog, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeviceErrorLog", ctx, deviceID)
+	ret0, _ := ret[0].(*models.DeviceErrorLog)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeviceErrorLog indicates an expected call of GetDeviceErrorLog.
+func (mr *MockDeviceRepoMockRecorder) GetDeviceErrorLog(ctx, deviceID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeviceErrorLog", reflect.TypeOf((*MockDeviceRepo)(nil).GetDeviceErrorLog), ctx, deviceID)
 }
 
 // GetDeviceSelfTests mocks base method.

@@ -25,6 +25,7 @@ func newHostManagementTestRepository(t *testing.T) *scrutinyRepository {
 	// Purging a host removes its filesystem capacity rows alongside its
 	// devices, so those tables are part of this fixture's schema.
 	require.NoError(t, db.AutoMigrate(
+		&models.DeviceErrorLog{},
 		&models.Device{},
 		&models.FilesystemCapacity{},
 		&models.FilesystemHostStatus{},
@@ -179,6 +180,7 @@ func TestPurgeHostsDeletesFilesystemRowsWithTheHost(t *testing.T) {
 		{DeviceID: "atlas-sda", HostId: "atlas", DeviceName: "sda"},
 		{DeviceID: "hermes-sda", HostId: "hermes", DeviceName: "sda"},
 	}).Error)
+	require.NoError(t, repo.gormClient.Create(&[]models.DeviceErrorLog{{DeviceID: "atlas-sda"}, {DeviceID: "hermes-sda"}}).Error)
 	require.NoError(t, repo.SaveFilesystemSummary(ctx, models.FilesystemSummaryUpload{
 		Filesystems: []models.FilesystemCapacity{
 			{HostID: "atlas", MountPoint: "/data", SourceDevice: "/dev/sda1", TotalBytes: 100, BackingDevices: []string{"sda"}},
@@ -205,7 +207,14 @@ func TestPurgeHostsDeletesFilesystemRowsWithTheHost(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, byHostDevice, "atlas")
 
+	purgedLog, err := repo.GetDeviceErrorLog(ctx, "atlas-sda")
+	require.NoError(t, err)
+	require.Nil(t, purgedLog)
+
 	// The host that was not selected keeps everything.
+	keptLog, err := repo.GetDeviceErrorLog(ctx, "hermes-sda")
+	require.NoError(t, err)
+	require.NotNil(t, keptLog)
 	require.Len(t, filesystems["hermes"], 1)
 	require.Len(t, byHostDevice["hermes"]["sda"], 1)
 }

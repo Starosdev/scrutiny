@@ -45,6 +45,10 @@ func (sr *scrutinyRepository) MergeDevices(ctx context.Context, sourceDeviceID s
 			}
 		}
 
+		if err := moveDeviceErrorLog(tx, sourceDevice.DeviceID, destinationDevice.DeviceID); err != nil {
+			return err
+		}
+
 		if err := tx.Where(queryDeviceID, sourceDevice.DeviceID).Delete(&sourceDevice).Error; err != nil {
 			return fmt.Errorf("could not delete source device: %w", err)
 		}

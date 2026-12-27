@@ -293,6 +293,25 @@ func TestPopulateAttributeStatus_SkipsGenericObservedThresholdsForVendorSpecific
 	require.Zero(t, sa.FailureRate)
 }
 
+func TestPopulateAttributeStatus_CommandTimeoutIsScoredOnHardDrivesOnly(t *testing.T) {
+	newAttribute := func(whenFailed string) *SmartAtaAttribute {
+		return &SmartAtaAttribute{
+			AttributeId: 188, Name: "Command_Timeout", Value: 100, Worst: 100,
+			RawValue: 160, TransformedValue: 160, WhenFailed: whenFailed,
+		}
+	}
+
+	ssd := newAttribute("").PopulateAttributeStatus(nil, true)
+	require.Equal(t, pkg.AttributeStatusPassed, ssd.Status)
+	require.Zero(t, ssd.FailureRate)
+
+	hdd := newAttribute("").PopulateAttributeStatus(nil, false)
+	require.True(t, pkg.AttributeStatusHas(hdd.Status, pkg.AttributeStatusFailedScrutiny))
+
+	failingSsd := newAttribute("now").PopulateAttributeStatus(nil, true)
+	require.True(t, pkg.AttributeStatusHas(failingSsd.Status, pkg.AttributeStatusFailedSmart))
+}
+
 func TestPopulateAttributeStatus_WhenFailed(t *testing.T) {
 	tests := []struct {
 		name       string

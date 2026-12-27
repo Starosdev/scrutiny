@@ -3,6 +3,7 @@ package pkg
 const DeviceProtocolAta = "ATA"
 const DeviceProtocolScsi = "SCSI"
 const DeviceProtocolNvme = "NVMe"
+const DeviceProtocolEmmc = "eMMC"
 
 // AttributeStatus bitwise flag, 1,2,4,8,16,32,etc
 //

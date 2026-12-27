@@ -252,7 +252,7 @@ web:
   # When enabled, Scrutiny publishes MQTT Discovery messages so that drives
   # automatically appear as devices in Home Assistant with sensors for
   # temperature, health status, power-on hours, power cycle count, and a
-  # problem binary sensor.
+  # problem binary sensor. ZFS pools and Btrfs filesystems appear as devices too.
   #
   # Requirements:
   #   - An MQTT broker (e.g., Mosquitto) reachable from Scrutiny
@@ -267,6 +267,7 @@ web:
   #   web.mqtt.topic_prefix  -> SCRUTINY_WEB_MQTT_TOPIC_PREFIX
   #   web.mqtt.qos           -> SCRUTINY_WEB_MQTT_QOS
   #   web.mqtt.retain        -> SCRUTINY_WEB_MQTT_RETAIN
+  #   web.mqtt.pools         -> SCRUTINY_WEB_MQTT_POOLS
   #
   #mqtt:
   #  # Enable MQTT Home Assistant integration (default: false)
@@ -290,6 +291,9 @@ web:
   #
   #  # Whether to publish messages with the retained flag
   #  retain: true
+  #
+  #  # Whether to publish ZFS pools and Btrfs filesystems as well as drives
+  #  pools: true
 
 # Valid log levels (case-insensitive, highest to lowest severity):
 #   PANIC, FATAL, ERROR, WARN, INFO (default), DEBUG, TRACE
@@ -323,7 +327,7 @@ failures:
 # or set custom warning/failure thresholds.
 #
 # Each override requires:
-#   - protocol: ATA, NVMe, or SCSI
+#   - protocol: ATA, NVMe, SCSI, or eMMC
 #   - attribute_id: The attribute ID as a string (e.g., "5", "media_errors", "devstat_7_8")
 #
 # Optional fields:

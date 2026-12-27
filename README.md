@@ -233,6 +233,7 @@ See [Authentication](docs/AUTH.md) to choose your own token or use a password.
 - `/run/udev` is necessary to provide the Scrutiny collector with access to your device metadata
 - `--cap-add SYS_RAWIO` is necessary to allow `smartctl` permission to query your device SMART data
     - NOTE: If you have **NVMe** drives, you must add `--cap-add SYS_ADMIN` as well.
+    - **eMMC** chips need only `SYS_RAWIO`. See [eMMC chips](docs/TROUBLESHOOTING_DEVICE_COLLECTOR.md#emmc-chips).
 - `--device` entries are required to ensure that your hard disk devices are accessible within the container.
 - `ghcr.io/starosdev/scrutiny:latest-omnibus` is an omnibus image, containing both the webapp server (frontend & api) as well as the S.M.A.R.T metric collector. (see below)
 
@@ -365,9 +366,13 @@ Archiving, unarchiving, or deleting a device reloads the current page. Scrutiny 
 
 See [SMART Host Management](docs/HOST_MANAGEMENT.md) for host archive and purge behavior.
 
+To collect SMART data once, without waiting for the schedule, run:
+
 ```bash
-docker exec scrutiny /opt/scrutiny/bin/scrutiny-collector-metrics run
+docker exec scrutiny /opt/scrutiny/bin/scrutiny-collector-metrics run --cron-schedule=""
 ```
+
+Keep `--cron-schedule=""`. Without it, the command does not exit when a schedule is configured. It stays in the container as a second scheduler. See [Manual collection with a configured schedule](docs/TROUBLESHOOTING_DEVICE_COLLECTOR.md#manual-collection-with-a-configured-schedule).
 
 # Configuration
 By default Scrutiny looks for its YAML configuration files in `/opt/scrutiny/config`
@@ -416,9 +421,9 @@ Remove `bearer_token` if authentication is off (the default) and you did not set
 
 ## Home Assistant Integration (MQTT Discovery)
 
-Scrutiny can natively integrate with Home Assistant via MQTT Discovery. When enabled, each drive automatically appears as a device in Home Assistant with sensors for temperature, health status, power-on hours, power cycle count, and a problem binary sensor.
+Scrutiny can natively integrate with Home Assistant via MQTT Discovery. When enabled, each drive automatically appears as a device in Home Assistant with sensors for temperature, health status, power-on hours, power cycle count, and a problem binary sensor. Each ZFS pool and Btrfs filesystem also appears as its own device.
 
-This is a push-based integration -- state updates are published to MQTT whenever new S.M.A.R.T data is collected, so there's no polling delay. It uses the standard [HA MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) protocol, so no custom components or HACS add-ons are needed.
+This is a push-based integration -- state updates are published to MQTT whenever a collector uploads new data, so there's no polling delay. It uses the standard [HA MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) protocol, so no custom components or HACS add-ons are needed.
 
 ### Requirements
 
@@ -438,6 +443,7 @@ web:
     password: ""
     client_id: "scrutiny"
     topic_prefix: "homeassistant"
+    pools: true # set to false to publish drives only
 ```
 
 Or via environment variables in Docker:
@@ -450,6 +456,7 @@ environment:
   SCRUTINY_WEB_MQTT_PASSWORD: ''
   SCRUTINY_WEB_MQTT_CLIENT_ID: 'scrutiny'
   SCRUTINY_WEB_MQTT_TOPIC_PREFIX: 'homeassistant'
+  SCRUTINY_WEB_MQTT_POOLS: 'true'
 ```
 
 ### Entities Per Drive
@@ -464,24 +471,49 @@ Each drive is registered as an HA device with the following entities:
 | Power Cycle Count | `sensor` | -- | Number of power on/off cycles |
 | Drive Problem | `binary_sensor` | `problem` | ON when the drive has any failure status |
 
+### Entities Per ZFS Pool and Btrfs Filesystem
+
+Each pool and filesystem is registered as an HA device, identified by the pool GUID or filesystem UUID:
+
+| Entity | Type | Device Class | Description |
+|--------|------|-------------|-------------|
+| Status | `sensor` | -- | ONLINE, DEGRADED, and so on |
+| Used | `sensor` | -- | Used space in percent |
+| Free Space | `sensor` | `data_size` | Free space in GB |
+| Total Size | `sensor` | `data_size` | Total space in GB |
+| Errors | `sensor` | -- | Read, write and checksum errors for ZFS; all device error counters for Btrfs |
+| Scrub Errors | `sensor` | -- | Errors found by the last scrub |
+| Last Scrub | `sensor` | `timestamp` | When the last scrub ended. Unknown while a scrub runs or when the pool was never scrubbed |
+| Missing Devices | `sensor` | -- | Number of missing devices (Btrfs only) |
+| Problem | `binary_sensor` | `problem` | ON when the status is not ONLINE, a device is missing, or any error count is above 0 |
+
+Acknowledging errors in Scrutiny stops repeat notifications but does not turn Problem off. To turn it off, clear the counters on the host (`zpool clear`, `btrfs device stats -z`), and for scrub errors finish a scrub without errors. Home Assistant updates when the collector runs again.
+
+A pool that disappears from a host keeps its last reported state in Home Assistant until you archive or delete it in Scrutiny.
+
+Set `web.mqtt.pools` to `false` to publish drives only. Pools and filesystems that were published before are removed from Home Assistant at the next start.
+
 ### Device Naming
 
-The HA device name follows this priority:
+The HA device name of a drive follows this priority:
 1. **Custom label** (if set via the Scrutiny UI) -- e.g., "Parity Drive"
 2. **Model + device name** -- e.g., "ST4000DM000 (sda)"
 3. **Model name only** -- e.g., "ST4000DM000"
 4. **Device name only** -- e.g., "sda"
 5. **WWN fallback** -- e.g., "Drive 0x5000cca264eb01d7"
 
-Changing a device label in Scrutiny immediately updates the device name in Home Assistant.
+Pools and filesystems are named after the host and the pool, for example "nas tank". A label replaces the pool name. A Btrfs filesystem without a label uses its mount point.
+
+Changing a label in Scrutiny immediately updates the device name in Home Assistant.
 
 ### Behavior
 
-- **Startup**: On startup, Scrutiny publishes discovery configs and current state for all active (non-archived) devices
+- **Startup**: On startup, Scrutiny publishes discovery configs and current state for all active (non-archived) devices, pools and filesystems
 - **SMART upload**: Each time a collector uploads new S.M.A.R.T data, the device state is published to MQTT
+- **Pool upload**: Each time a ZFS or Btrfs collector uploads metrics, the pool or filesystem is published to MQTT
 - **Device registration**: New devices are published to HA when first detected by a collector
-- **Archiving**: Archiving a device removes it from HA; unarchiving restores it
-- **Deletion**: Deleting a device removes it from HA
+- **Archiving**: Archiving a device, pool or filesystem removes it from HA; unarchiving restores it
+- **Deletion**: Deleting a device, pool or filesystem removes it from HA
 - **Availability**: Scrutiny publishes an LWT (Last Will and Testament) message so HA marks all entities as unavailable if the Scrutiny server goes offline
 
 ### Troubleshooting
@@ -601,12 +633,26 @@ Scrutiny now retains ATA and SCSI/SAS SMART self-test log entries that are alrea
 - Data is read from normal SMART uploads; no separate self-test collector is required
 - Both ATA (`AtaSmartSelfTestLog`) and SCSI/SAS (`scsi_self_test_N` log entries) devices show this section
 - Scrutiny keeps the most recent 21 entries per physical device identity using collection time and controller log position, including when ATA lifetime hours wrap
-- Raw controller hours remain available. SCSI/SAS entries report smartctl's absolute, non-wrapping `accumulated_power_on_hours`, so their power-on age is always known. ATA entries use a 16-bit lifetime-hours counter that can wrap; for those, an absolute power-on age is shown only when the current Power-On Hours and log order identify one rollover epoch, otherwise the UI shows "Unknown (may be wrapped)"
+- Raw controller hours remain available. SCSI/SAS entries report smartctl's absolute, non-wrapping `accumulated_power_on_hours`, so their power-on age is known until the counter reaches its 65,535-hour limit. ATA entries use a 16-bit lifetime-hours counter that can wrap; for those, an absolute power-on age is shown only when the current Power-On Hours and log order identify one rollover epoch, otherwise the UI shows "Unknown (may be wrapped)"
+- The page also shows how long the drive has been powered on since its last completed short or long test. Aborted, interrupted and running tests do not count
+- To get a warning on the drive page when that is too long, set **Self-Test Overdue After (days)** under **Settings > Health and alerts** (`metrics.self_test_max_age_days`, 1 to 3650; 0, the default, turns it off). A day is 24 hours of power-on time. It sends no notification
+- Scrutiny shows **Unknown** and does not warn when it cannot tell the age, for example when the ATA counter may have wrapped, when the drive logs no hours, or when a SCSI/SAS drive's counter has reached its 65,535-hour limit. A drive with no recorded test gets no warning either
 - Existing history remains intact during upgrade. ATA ages stay unknown until a new collection provides enough context; already pruned or overwritten records cannot be recovered
 - Rolling back to a web release that uses the old raw-lifetime uniqueness key requires restoring a pre-upgrade database backup
 - The API route `GET /api/device/{id}/selftest` returns the same history used by the device detail page
 - This feature records and displays history only; it does not trigger or schedule drive self-tests from the web UI
 - See [PR #848](https://github.com/Starosdev/scrutiny/pull/848) for background on SCSI/SAS self-test history and endurance handling
+
+## SMART Error Log
+
+The drive detail page of ATA and NVMe drives shows the errors the drive recorded itself, such as an unreadable sector with its address and the drive's power-on age at that moment. Scrutiny reads them from normal SMART uploads, so only the server needs this version.
+
+- The page shows the drive's total count and its newest entries: up to 8 on ATA and 16 on NVMe with the default collector command
+- A rise of the count is marked for a week after the upload that first showed it
+- The log is informational. It does not change the drive status or send notifications, because drives also log harmless errors. Many NVMe drives count every command they do not support
+- NVMe drives do not record when an error happened. Some clear the entries when they lose power but keep the total
+- SCSI/SAS drives report error counters in the attribute table instead
+- The API route is `GET /api/device/{id}/error-log`
 
 ## SMART Attribute Overrides
 
@@ -626,7 +672,7 @@ These quick actions create device-specific overrides. To remove an override, cli
 1. Open **Settings**. On a phone, select **More > Settings**.
 2. Select **SMART overrides**. In Classic, open Dashboard Settings and expand **SMART Attribute Overrides**.
 3. Fill in the override form:
-   - **Protocol**: ATA, NVMe, or SCSI
+   - **Protocol**: ATA, NVMe, SCSI, or eMMC
    - **Attribute ID**: The attribute identifier (e.g., `199` for UltraDMA CRC Error Count, `media_errors` for NVMe)
    - **Action**: Ignore, Force Status, Acknowledge Current Value, or Custom Threshold
    - **Device**: required for Acknowledge, since it pins the pass to one device's current value
@@ -647,6 +693,10 @@ Add overrides to `scrutiny.yaml` under `smart.attribute_overrides`. See [example
 | Custom Threshold | Replaces default thresholds with user-defined warn_above/fail_above values |
 
 Overrides apply at the next SMART data collection. Device status is recalculated immediately when overrides are added or removed via the UI.
+
+#### Command Timeout (attribute 188) on SSDs
+
+Scrutiny does not apply its own failure limits to attribute 188 on SATA SSDs. Some SSDs also count harmless link resets there, for example at each warm reboot. A bad cable or controller can raise the count too. To get a warning when it rises on an SSD, add a **Custom Threshold** for that drive with protocol `ATA`, attribute ID `188`, and **Warn Above** set a little higher than the current raw value.
 
 ## Consumer Drive Profiles
 
@@ -889,6 +939,7 @@ Dots and dashes in key names become underscores.
 | `web.mqtt.topic_prefix` | `SCRUTINY_WEB_MQTT_TOPIC_PREFIX` | `homeassistant` |
 | `web.mqtt.qos` | `SCRUTINY_WEB_MQTT_QOS` | `1` |
 | `web.mqtt.retain` | `SCRUTINY_WEB_MQTT_RETAIN` | `true` |
+| `web.mqtt.pools` | `SCRUTINY_WEB_MQTT_POOLS` | `true` |
 | `log.level` | `SCRUTINY_LOG_LEVEL` | `INFO` |
 | `log.file` | `SCRUTINY_LOG_FILE` | `` |
 | `notify.urls` | `SCRUTINY_NOTIFY_URLS` | `` |

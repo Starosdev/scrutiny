@@ -57,6 +57,13 @@
         } @else if (staleReading(smart_results[0]?.date)) {
             <p class="rg-notice">Last reading is over two weeks old. Check the collector before relying on this result.</p>
         }
+        @if (selfTestOverdue) {
+            <p class="rg-notice">
+                Self-test overdue. The last completed short or long test was
+                {{ selfTestAge | deviceHours: config.powered_on_hours_unit : { round: true, largest: 1, units: ['d', 'h'] } }}
+                of power-on time ago. Check that scheduled tests still run.
+            </p>
+        }
         <div class="evidence-grid" [class.full]="section !== 'Evidence'">
             <div class="readings">
                 @if (section === 'Evidence') {
@@ -82,9 +89,10 @@
                         <p class="advice"><strong>Check your backup now.</strong> Confirm the drive identity and array redundancy before replacement.</p>
                     }
                 }
-                @if (riskError || testsError || benchmarkError) {
+                @if (riskError || testsError || errorLogError || benchmarkError) {
                     <p role="alert" class="rg-notice">
-                        Unavailable reports · {{ riskError ? 'Risk ' : '' }}{{ testsError ? 'Self-tests ' : '' }}{{ benchmarkError ? 'Benchmarks' : '' }}
+                        Unavailable reports · {{ riskError ? 'Risk ' : '' }}{{ testsError ? 'Self-tests ' : '' }}{{ errorLogError ? 'Error log ' : ''
+                        }}{{ benchmarkError ? 'Benchmarks' : '' }}
                         <button (click)="retryReports()">Retry</button>
                     </p>
                 }
@@ -142,9 +150,9 @@
                                                 <small>{{ getAttributeStatusName(row.attr.status) }}</small>
                                             }
                                         </th>
-                                        <td><span aria-hidden="true">Prior</span>{{ row.before ?? 'N/A' }}</td>
-                                        <td><span aria-hidden="true">Latest</span>{{ row.latest ?? '–' }}</td>
-                                        <td><span aria-hidden="true">Change</span>{{ row.change > 0 ? '+' : '' }}{{ row.change ?? '–' }}</td>
+                                        <td><span aria-hidden="true">Prior</span>{{ readingText(row.attr, row.before) ?? 'N/A' }}</td>
+                                        <td><span aria-hidden="true">Latest</span>{{ readingText(row.attr, row.latest) ?? '–' }}</td>
+                                        <td><span aria-hidden="true">Change</span>{{ changeText(row) }}</td>
                                     </tr>
                                 }
                             </tbody>
@@ -217,16 +225,45 @@
                         </div>
                         <div>
                             <dt>Temperature</dt>
-                            <dd>{{ smart_results[0]?.temp | temperature: config.temperature_unit : true }}</dd>
+                            <dd>{{ isEmmc() ? 'Not reported' : (smart_results[0]?.temp | temperature: config.temperature_unit : true) }}</dd>
                         </div>
                         <div>
                             <dt>Power-on hours</dt>
-                            <dd>{{ smart_results[0]?.power_on_hours ?? 'Unavailable' }}</dd>
+                            <dd>{{ isEmmc() ? 'Not reported' : (smart_results[0]?.power_on_hours ?? 'Unavailable') }}</dd>
                         </div>
                         @if (hasSelfTestSupport()) {
                             <div>
                                 <dt>Last self-test</dt>
                                 <dd>{{ testsError ? 'Unavailable' : selfTestsLoading ? 'Loading' : selfTests.length ? selfTestStatusLabel(selfTests[0]) : 'No result' }}</dd>
+                            </div>
+                            @if (selfTests.length) {
+                                <div>
+                                    <dt>Powered on since last completed test</dt>
+                                    <dd [class.rg-unknown]="selfTestOverdue">
+                                        {{
+                                            selfTestAge === null
+                                                ? 'Unknown'
+                                                : (selfTestAge | deviceHours: config.powered_on_hours_unit : { round: true, largest: 1, units: ['d', 'h'] })
+                                        }}
+                                    </dd>
+                                </div>
+                            }
+                        }
+                        @if (hasErrorLogSupport()) {
+                            <div>
+                                <dt>Logged errors</dt>
+                                <dd>
+                                    @if (errorLog) {
+                                        {{ errorLog.count | number }}
+                                        @if (errorLogRoseRecently) {
+                                            <strong class="rg-unknown"
+                                                >(+{{ errorLog.last_increase_by | number }} on {{ errorLog.last_increase_at * 1000 | date: 'MMM d' }})</strong
+                                            >
+                                        }
+                                    } @else {
+                                        {{ errorLogError ? 'Unavailable' : errorLogLoading ? 'Loading' : 'Not reported' }}
+                                    }
+                                </dd>
                             </div>
                         }
                     </dl>
@@ -391,7 +428,7 @@
                             <div class="text-secondary text-md">Serial Number</div>
                         </div>
                         <div class="my-2 col-span-1">
-                            <div>{{ device?.wwn }}</div>
+                            <div class="break-all">{{ device?.wwn }}</div>
                             <div class="text-secondary text-md">LU WWN Device Id</div>
                         </div>
                         <div class="my-2 col-span-1">
@@ -414,10 +451,12 @@
                                 <div class="text-secondary text-md">Protocol</div>
                             </div>
                         }
-                        <div class="my-2 col-span-1">
-                            <div>{{ smart_results[0]?.power_cycle_count }}</div>
-                            <div class="text-secondary text-md">Power Cycle Count</div>
-                        </div>
+                        @if (!isEmmc()) {
+                            <div class="my-2 col-span-1">
+                                <div>{{ smart_results[0]?.power_cycle_count }}</div>
+                                <div class="text-secondary text-md">Power Cycle Count</div>
+                            </div>
+                        }
                         @if (smart_results[0]?.power_on_hours) {
                             <div class="my-2 col-span-1">
                                 <div
@@ -433,10 +472,12 @@
                                 <div class="text-secondary text-md">Powered On</div>
                             </div>
                         }
-                        <div class="my-2 col-span-1">
-                            <div>{{ $safeNavigationMigration(smart_results[0]?.temp) | temperature: config.temperature_unit : true }}</div>
-                            <div class="text-secondary text-md">Temperature</div>
-                        </div>
+                        @if (!isEmmc()) {
+                            <div class="my-2 col-span-1">
+                                <div>{{ $safeNavigationMigration(smart_results[0]?.temp) | temperature: config.temperature_unit : true }}</div>
+                                <div class="text-secondary text-md">Temperature</div>
+                            </div>
+                        }
                         @if (getSSDPercentageUsed() !== null) {
                             <div class="my-2 col-span-1">
                                 <div>{{ getSSDPercentageUsed() }}%</div>
@@ -674,6 +715,20 @@
                             <div class="text-sm text-secondary">{{ selfTests.length }} entries</div>
                         }
                     </div>
+                    @if (!selfTestsLoading && selfTests.length > 0) {
+                        <div class="text-sm mb-4">
+                            @if (selfTestAge === null) {
+                                Time since the last completed short or long test is unknown.
+                            } @else {
+                                Last completed short or long test:
+                                {{ selfTestAge | deviceHours: config.powered_on_hours_unit : { round: true, largest: 1, units: ['d', 'h'] } }}
+                                of power-on time ago.
+                                @if (classic && selfTestOverdue) {
+                                    <strong>Self-test overdue. Check that scheduled tests still run.</strong>
+                                }
+                            }
+                        </div>
+                    }
 
                     @if (selfTestsLoading) {
                         <div class="text-secondary text-sm">Loading self-test history...</div>
@@ -752,6 +807,102 @@
                             }
                         </div>
                     }
+                </treo-card>
+            </div>
+        }
+
+        <!-- SMART Error Log -->
+        @if ((classic || (section === 'Error log' && !errorLogError)) && hasErrorLogSupport()) {
+            <div class="flex flex-auto w-full p-4">
+                <treo-card class="flex flex-auto p-4 flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <div class="font-bold text-md text-secondary uppercase tracking-wider">SMART Error Log</div>
+                            <div class="text-sm text-secondary">
+                                Errors the drive recorded itself
+                                @if (errorLog) {
+                                    · Read {{ errorLog.observed_at * 1000 | date: 'short' }}
+                                }
+                            </div>
+                        </div>
+                        @if (errorLog?.count > 0) {
+                            <div class="text-sm text-secondary text-right">
+                                <div>{{ errorLog.count | number }} logged in total</div>
+                                @if (errorLog.last_increase_at) {
+                                    <div [class.text-yellow-600]="errorLogRoseRecently" [class.font-bold]="errorLogRoseRecently">
+                                        +{{ errorLog.last_increase_by | number }} on {{ errorLog.last_increase_at * 1000 | date: 'mediumDate' }}
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    @if (errorLogLoading) {
+                        <div class="text-secondary text-sm">Loading error log...</div>
+                    } @else if (errorLogError) {
+                        <div class="text-secondary text-sm" role="alert">Error log unavailable.</div>
+                    } @else if (!errorLog) {
+                        <div class="text-secondary text-sm">This drive did not report an error log.</div>
+                    } @else if (errorLog.count === 0) {
+                        <div class="text-secondary text-sm">No errors logged.</div>
+                    } @else {
+                        @if (isNvme()) {
+                            <p class="text-secondary text-sm mb-4">
+                                NVMe drives also count commands they do not support, so a high total alone does not mean the drive is failing.
+                            </p>
+                        }
+                        @if (errorLog.entries.length === 0) {
+                            <div class="text-secondary text-sm">The drive counted these errors but holds no details about them.</div>
+                        } @else if (!isMobile) {
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead>
+                                        <tr class="text-secondary text-xs uppercase tracking-wider border-b">
+                                            <th class="text-left pb-2 pr-4 font-medium">Number</th>
+                                            <th class="text-left pb-2 pr-4 font-medium">Error</th>
+                                            @if (isAta()) {
+                                                <th class="text-right pb-2 font-medium">Power-On Age</th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (entry of errorLog.entries; track $index) {
+                                            <tr class="border-b border-opacity-50">
+                                                <td class="py-2 pr-4">{{ entry.number }}</td>
+                                                <td class="py-2 pr-4">{{ entry.description }}</td>
+                                                @if (isAta()) {
+                                                    <td class="py-2 text-right" [matTooltip]="selfTestAgeTooltip(entry)">
+                                                        <ng-container *ngTemplateOutlet="errorAge; context: { $implicit: entry }" />
+                                                    </td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        } @else {
+                            <div class="flex flex-col gap-2">
+                                @for (entry of errorLog.entries; track $index) {
+                                    <div class="py-2 border-b border-opacity-50">
+                                        <div class="text-sm font-medium break-words">{{ entry.description }}</div>
+                                        <div class="text-xs text-secondary">
+                                            Error {{ entry.number }}
+                                            @if (isAta()) {
+                                                · Power-on age: <ng-container *ngTemplateOutlet="errorAge; context: { $implicit: entry }" />
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                    <ng-template #errorAge let-entry>
+                        @if (entry.effective_lifetime_hours !== null && entry.effective_lifetime_hours !== undefined) {
+                            {{ entry.effective_lifetime_hours | deviceHours: config.powered_on_hours_unit : { round: true, largest: 2, units: ['y', 'd', 'h'] } }}
+                        } @else {
+                            Unknown (may be wrapped)
+                        }
+                    </ng-template>
                 </treo-card>
             </div>
         }

@@ -142,6 +142,7 @@ func registerAPIRoutes(api *gin.RouterGroup, metricsEnabled bool, allowZFSPoolMo
 	g.collector.POST("/device/:id/smart", handler.UploadDeviceMetrics) // used by Collector to upload data
 	g.collector.POST("/device/:id/selftest", handler.UploadDeviceSelfTests)
 	g.read.GET("/device/:id/selftest", handler.GetDeviceSelfTests)                         // used by UI to view self-test history
+	g.read.GET("/device/:id/error-log", handler.GetDeviceErrorLog)                         // used by UI to view the drive's error log
 	g.read.GET("/device/:id/details", handler.GetDeviceDetails)                            // used by Details
 	g.admin.POST("/device/:id/archive", handler.ArchiveDevice)                             // used by UI to archive device
 	g.admin.POST("/device/:id/unarchive", handler.UnarchiveDevice)                         // used by UI to unarchive device

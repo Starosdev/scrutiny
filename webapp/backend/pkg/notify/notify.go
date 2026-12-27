@@ -95,13 +95,15 @@ func requiredNotifyStatuses(statusThreshold pkg.MetricsStatusThreshold, notifyLe
 	return devStatus, attrStatus
 }
 
-// deviceProtocol returns the protocol string (scsi/nvme/ata) for a device.
+// deviceProtocol returns the protocol string (scsi/nvme/emmc/ata) for a device.
 func deviceProtocol(device *models.Device) string {
 	switch {
 	case device.IsScsi():
 		return pkg.DeviceProtocolScsi
 	case device.IsNvme():
 		return pkg.DeviceProtocolNvme
+	case device.IsEmmc():
+		return pkg.DeviceProtocolEmmc
 	default:
 		return pkg.DeviceProtocolAta
 	}
@@ -116,6 +118,8 @@ func isCriticalAttribute(device *models.Device, attrId string) bool {
 		return metadata.Critical
 	case device.IsNvme():
 		return thresholds.NmveMetadata[attrId].Critical
+	case device.IsEmmc():
+		return thresholds.EmmcMetadata[attrId].Critical
 	default:
 		// ATA: handle both numeric IDs and string-based devstat IDs
 		if strings.HasPrefix(attrId, "devstat_") {

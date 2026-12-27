@@ -2,9 +2,11 @@ import { DashboardDeviceArchiveDialogComponent } from 'app/layout/common/dashboa
 import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
 import { DashboardDeviceDeleteDialogComponent } from 'app/layout/common/dashboard-device-delete-dialog/dashboard-device-delete-dialog.component';
 import { staleReading } from '../dashboard/register/drive-health';
+import { selfTestAgeHours } from './self-test-age';
 import { InterfaceService } from 'app/core/interface.service';
 import { RegisterState } from '../dashboard/register/register-state.service';
 import { Router, RouterLink } from '@angular/router';
+import { emmcReading } from './emmc-reading';
 import { readingChange } from './reading-change';
 import { ReadingTraceComponent } from './reading-trace.component';
 import humanizeDuration from 'humanize-duration';
@@ -12,6 +14,7 @@ import { AfterViewInit, ChangeDetectorRef, Component, HostListener, LOCALE_ID, O
 import { DatePipe, Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { AppConfig } from 'app/core/config/app.config';
+import { DeviceErrorLogModel } from 'app/core/models/device-error-log-model';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
 import { DetailService } from './detail.service';
 import { DetailSettingsComponent } from 'app/layout/common/detail-settings/detail-settings.component';
@@ -181,11 +184,13 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly changes = inject(ChangeDetectorRef);
     riskError = false;
     testsError = false;
+    errorLogError = false;
     benchmarkError = false;
 
     retryReports(): void {
         if (this.riskError) this._loadReplacementRisk(this.device.device_id);
         if (this.testsError) this._loadSelfTests(this.device.device_id);
+        if (this.errorLogError) this._loadErrorLog(this.device.device_id);
         if (this.benchmarkError) this._loadPerformanceData(this.device.device_id, this.perfDurationKey);
     }
     readonly register = inject(RegisterState);
@@ -269,6 +274,9 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     selfTestsLoading = false;
     selfTestsLoaded = false;
 
+    errorLog: DeviceErrorLogModel | null = null;
+    errorLogLoading = false;
+
     // Performance benchmarks
     performanceHistory: PerformanceModel[] = [];
     performanceBaseline: PerformanceBaselineModel | null = null;
@@ -333,6 +341,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             this.detailsLoaded.next();
             this.changes.markForCheck();
             this.testsError = false;
+            this.errorLogError = false;
             this.reloadFailed = false;
             if (this.device?.device_id !== respWrapper.data.device.device_id) {
                 this.deviceChanged.next();
@@ -340,6 +349,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                 this.section = 'Evidence';
                 this.expandedAttribute = null;
                 this.selfTests = [];
+                this.errorLog = null;
                 this.replacementRisk = null;
                 this.performanceHistory = [];
                 this.performanceEverLoaded = false;
@@ -381,6 +391,8 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                 this.selfTestsLoaded = true;
                 this.selfTestsLoading = false;
             }
+
+            if (this.hasErrorLogSupport()) this._loadErrorLog(this.device.device_id);
         });
     }
 
@@ -443,7 +455,12 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return ['', 'SMART failed', 'Scrutiny failed', 'SMART and Scrutiny both failed'][mask];
     }
 
-    readonly secondarySections = ['Temperature', 'Benchmarks', 'Filesystems', 'Identity', 'Risk'];
+    get secondarySections(): string[] {
+        const sections = ['Benchmarks', 'Filesystems', 'Identity', 'Risk'];
+        if (!this.isEmmc()) sections.unshift('Temperature');
+        if (this.hasErrorLogSupport()) sections.unshift('Error log');
+        return sections;
+    }
     get hasFailureReason(): boolean {
         return this.evidence.some((row) => !!row.attr.status_reason && this.getAttributeStatusName(row.attr.status) === 'failed');
     }
@@ -473,7 +490,8 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         };
         const keys = Object.keys(attrs).sort((a, b) => rank(a) - rank(b));
         this.evidence = keys.filter((key, index) => index < 3 || rank(key) < 2).map((key) => readingChange(this.smart_results, key, this.isAta()));
-        this.longReadings = this.evidence.some(({ before, latest, change }) => [before, latest, change].some((value) => value != null && String(value).length > 7));
+        this.longReadings =
+            this.isEmmc() || this.evidence.some(({ before, latest, change }) => [before, latest, change].some((value) => value != null && String(value).length > 7));
         const groups = new Map<string, string[]>();
         for (const { attr } of this.evidence) {
             const reason = attr.status_reason?.trim();
@@ -579,8 +597,19 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return attribute.raw_value ?? attribute.value;
     }
 
+    readingText(attribute: SmartAttributeModel, value: number | null): string | number | null {
+        return this.isEmmc() ? emmcReading(attribute.attribute_id, value) : value;
+    }
+
+    changeText({ change }: ReturnType<typeof readingChange>): string {
+        if (change == null) return '–';
+        if (this.isEmmc()) return change ? 'Changed' : 'None';
+        return (change > 0 ? '+' : '') + change;
+    }
+
     // Keep smartctl's formatted text out of the numeric history and transformation paths.
     getDisplayValue(attribute: SmartAttributeModel): string | number {
+        if (this.isEmmc()) return this.readingText(attribute, attribute.value);
         return this.isAta() && this.displayMode === 'raw' ? this.getRawDisplayValue(attribute) : this.getAttributeValue(attribute);
     }
 
@@ -668,7 +697,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                 return '';
             }
         } else {
-            return attributeData.thresh === -1 ? '' : attributeData.thresh;
+            return attributeData.thresh === -1 ? '' : this.readingText(attributeData, attributeData.thresh);
         }
     }
 
@@ -782,6 +811,27 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return this.isAta() || this.isScsi();
     }
 
+    /** Power-on hours since the last completed short or long self-test, or null when unknown. */
+    get selfTestAge(): number | null {
+        return selfTestAgeHours(this.selfTests, this.smart_results?.[0]?.power_on_hours, this.isScsi());
+    }
+
+    get selfTestOverdue(): boolean {
+        const limitDays = this.config?.metrics?.self_test_max_age_days ?? 0;
+        return limitDays > 0 && this.selfTestAge !== null && this.selfTestAge > limitDays * 24;
+    }
+
+    /** SCSI drives keep error counters, which are in the attribute table, but no error log. */
+    hasErrorLogSupport(): boolean {
+        return this.isAta() || this.isNvme();
+    }
+
+    /** True for a week after the count rose, so a rise outlives the next upload. */
+    get errorLogRoseRecently(): boolean {
+        const rise = this.errorLog?.last_increase_at;
+        return !!rise && Date.now() / 1000 - rise < 7 * 24 * 60 * 60;
+    }
+
     filesystemUsageClass = filesystemUsageClass;
     getReleaseUrl = getReleaseUrl;
 
@@ -827,6 +877,11 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     filesystemSharedWith(filesystem: FilesystemCapacityModel): string[] {
         return (filesystem.backing_devices ?? []).filter((deviceName) => deviceName !== this.device?.device_name);
+    }
+
+    // An eMMC chip reports wear only: no temperature, power-on hours or power cycles.
+    isEmmc(): boolean {
+        return this.device?.device_protocol === 'eMMC';
     }
 
     isNvme(): boolean {
@@ -907,7 +962,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Selects which SMART attribute table columns to show based on device protocol and display mode.
     private _setSmartAttributeTableColumns(): void {
-        if (this.isScsi()) {
+        if (this.isScsi() || this.isEmmc()) {
             this.smartAttributeTableColumns = ['status', 'name', 'value', 'thresh', 'history', 'actions'];
         } else if (this.isNvme()) {
             this.smartAttributeTableColumns = ['status', 'name', 'value', 'thresh', 'ideal', 'history', 'actions'];
@@ -1223,7 +1278,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         };
     }
 
-    selfTestAgeTooltip(selfTest: DeviceSelfTestModel): string {
+    selfTestAgeTooltip(selfTest: Pick<DeviceSelfTestModel, 'lifetime_hours' | 'effective_lifetime_hours'>): string {
         const raw = `Controller lifetime: ${selfTest.lifetime_hours} hours.`;
         if (selfTest.effective_lifetime_hours == null) {
             return `${raw} Absolute power-on age is unknown because the lifetime counter may have wrapped or power-on context is unavailable.`;
@@ -1288,6 +1343,27 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                     this.selfTests = [];
                     this.selfTestsLoading = false;
                     this.selfTestsLoaded = true;
+                },
+            });
+    }
+
+    private _loadErrorLog(deviceId: string): void {
+        this.errorLogError = false;
+        this.errorLogLoading = true;
+        this._detailService
+            .getErrorLog(deviceId)
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
+            .subscribe({
+                next: (resp) => {
+                    this.changes.markForCheck();
+                    this.errorLog = resp?.data?.error_log ?? null;
+                    this.errorLogLoading = false;
+                },
+                error: () => {
+                    this.changes.markForCheck();
+                    this.errorLogError = true;
+                    this.errorLog = null;
+                    this.errorLogLoading = false;
                 },
             });
     }

@@ -311,3 +311,7 @@ The ZFS monitoring feature exposes the following API endpoints:
 | POST | `/api/zfs/pool/:guid/unacknowledge` | Clear the acknowledgment |
 | POST | `/api/zfs/pool/:guid/label` | Set a custom label for a pool |
 | DELETE | `/api/zfs/pool/:guid` | Delete a pool and its data |
+
+## Home Assistant
+
+When the MQTT integration is on, each pool appears as its own Home Assistant device. See [Home Assistant Integration](../README.md#entities-per-zfs-pool-and-btrfs-filesystem) for the entities and for how to turn this off.
