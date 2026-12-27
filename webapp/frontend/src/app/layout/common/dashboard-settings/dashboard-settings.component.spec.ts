@@ -170,6 +170,17 @@ describe('DashboardSettingsComponent', () => {
         expect(configService.config.metrics.auto_archive_stale_days).toBe(30);
     });
 
+    it('saves a whole self-test age limit from 0 to 3650', () => {
+        for (const invalid of [null, -1, 3651, 1.5]) {
+            component.selfTestMaxAgeDays = invalid;
+            expect(component.notificationSettingsInvalid).toBeTrue();
+        }
+        component.selfTestMaxAgeDays = 45;
+        expect(component.notificationSettingsInvalid).toBeFalse();
+        component.saveSettings();
+        expect(configService.config.metrics.self_test_max_age_days).toBe(45);
+    });
+
     it('shows a configured auto-archive time read-only and keeps the saved one', async () => {
         configService.config$.next({ ...appConfig, metrics: { ...appConfig.metrics, auto_archive_stale_days: 5 }, auto_archive_stale_days_config: 30 });
         fixture.changeDetectorRef.markForCheck();

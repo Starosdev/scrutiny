@@ -62,5 +62,11 @@ describe('DetailService', () => {
             });
             expect(httpClientSpy.get.calls.count()).withContext('one call').toBe(1);
         });
+
+        it('requests the error log of the device', () => {
+            httpClientSpy.get.and.returnValue(of({ success: true, data: { error_log: null } }));
+            service.getErrorLog('test').subscribe();
+            expect(httpClientSpy.get.calls.mostRecent().args[0]).toMatch(/\/api\/device\/test\/error-log$/);
+        });
     });
 });

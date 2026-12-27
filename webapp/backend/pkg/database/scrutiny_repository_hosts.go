@@ -141,6 +141,11 @@ func (sr *scrutinyRepository) PurgeHosts(ctx context.Context, hostIDs []string) 
 			continue
 		}
 		if err := sr.gormClient.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			// Before the devices: once they are gone, nothing links an error log to the host.
+			devices := tx.Model(&models.Device{}).Select("device_id").Where("host_id = ?", hostID)
+			if err := tx.Where("device_id IN (?)", devices).Delete(&models.DeviceErrorLog{}).Error; err != nil {
+				return err
+			}
 			if err := tx.Where("host_id = ?", hostID).Delete(&models.Device{}).Error; err != nil {
 				return err
 			}

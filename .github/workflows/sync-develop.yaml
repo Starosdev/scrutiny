@@ -15,6 +15,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write # start the beta image workflows
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -23,6 +24,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Merge master into beta (PR fallback on conflict)
+        id: sync
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET: beta
@@ -38,15 +40,18 @@ jobs:
             echo "::warning::Branch $TARGET does not exist on origin; recreating it from master."
             git checkout -B "$TARGET" origin/master
             git push origin "$TARGET"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
             echo "Recreated $TARGET from master; already in sync."
             exit 0
           fi
           if git merge origin/master --no-edit; then
             git push origin "$TARGET"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
             echo "Auto-merged master into $TARGET."
           elif bash "$RUNNER_TEMP/resolve-release-sync-conflicts.sh"; then
             # Only CHANGELOG.md and version.go conflicted, as on every master release.
             git push origin "$TARGET"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
             echo "Auto-merged master into $TARGET after resolving the release-commit conflicts."
           else
             git merge --abort
@@ -66,3 +71,13 @@ jobs:
                 --body "$body"
             fi
           fi
+
+      # GitHub starts no push workflows for a push made with GITHUB_TOKEN, so the
+      # beta images would stay on the previous release. workflow_dispatch is exempt.
+      - name: Build the beta images
+        if: steps.sync.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run deploy-beta.yml --ref beta
+          gh workflow run docker-build.yaml --ref beta -f tag_suffix=beta

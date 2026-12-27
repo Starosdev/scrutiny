@@ -413,6 +413,9 @@ func mergeAnalogJDeviceRows(ctx context.Context, tx *gorm.DB, legacy, canonical 
 	if err := moveAnalogJSelfTests(ctx, tx, legacy.DeviceID, canonical.DeviceID); err != nil {
 		return err
 	}
+	if err := moveDeviceErrorLog(tx.WithContext(ctx), legacy.DeviceID, canonical.DeviceID); err != nil {
+		return err
+	}
 	if err := tx.WithContext(ctx).Unscoped().Where(queryDeviceID, legacy.DeviceID).Delete(&models.Device{}).Error; err != nil {
 		return fmt.Errorf("could not remove duplicate AnalogJ device %s: %w", legacy.DeviceID, err)
 	}

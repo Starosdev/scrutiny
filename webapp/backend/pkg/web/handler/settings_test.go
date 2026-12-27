@@ -103,6 +103,23 @@ func TestSaveSettingsAutoArchiveValidation(t *testing.T) {
 	}
 }
 
+func TestSaveSettingsSelfTestMaxAgeValidation(t *testing.T) {
+	for days, status := range map[int]int{0: http.StatusOK, 3650: http.StatusOK, -1: http.StatusBadRequest, 3651: http.StatusBadRequest} {
+		t.Run(fmt.Sprint(days), func(t *testing.T) {
+			repo := mock_database.NewMockDeviceRepo(gomock.NewController(t))
+			repo.EXPECT().LoadSettings(gomock.Any()).Return(defaultSettings(), nil)
+			if status == http.StatusOK {
+				repo.EXPECT().SaveSettings(gomock.Any(), gomock.Any()).Return(nil)
+			}
+			response := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(fmt.Sprintf(`{"metrics":{"self_test_max_age_days":%d}}`, days)))
+			request.Header.Set("Content-Type", "application/json")
+			setupSettingsRouter(t, repo, false).ServeHTTP(response, request)
+			require.Equal(t, status, response.Code, response.Body.String())
+		})
+	}
+}
+
 func TestSettingsResponsesReportConfiguredAutoArchive(t *testing.T) {
 	for configured, expected := range map[string]string{"": "0", "-5": "0", "30": "30"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost} {

@@ -73,7 +73,7 @@ export enum MetricsStatusThreshold {
 }
 
 // Protocol types for SMART attribute overrides
-export type OverrideProtocol = 'ATA' | 'NVMe' | 'SCSI';
+export type OverrideProtocol = 'ATA' | 'NVMe' | 'SCSI' | 'eMMC';
 
 // Action types for attribute overrides
 export type OverrideAction = 'ignore' | 'force_status' | 'acknowledge' | '';
@@ -163,6 +163,8 @@ export interface AppConfig {
         notify_on_missed_ping?: boolean;
         missed_ping_timeout_minutes?: number;
         auto_archive_stale_days?: number;
+        // Overdue self-test warning, days of power-on time; 0 disables it
+        self_test_max_age_days?: number;
         missed_ping_check_interval_mins?: number;
         // Notification cooldown / rate limiting
         missed_ping_cooldown_minutes?: number;
@@ -262,6 +264,7 @@ export const appConfig: AppConfig = {
         notify_on_missed_ping: false,
         missed_ping_timeout_minutes: 60,
         auto_archive_stale_days: 0,
+        self_test_max_age_days: 0,
         missed_ping_check_interval_mins: 5,
         missed_ping_cooldown_minutes: 0,
         notification_rate_limit: 0,

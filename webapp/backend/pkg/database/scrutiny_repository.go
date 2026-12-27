@@ -777,7 +777,7 @@ func (sr *scrutinyRepository) applySummaryRecord(summaries map[string]*models.De
 		PowerOnHours:  powerOnHours,
 		CollectorDate: collectorDate,
 	}
-	if hasTemp {
+	if hasTemp && !summaries[devID].Device.IsEmmc() {
 		smartSummary.Temp = &temp
 	}
 	smartSummary.PercentageUsed = extractPercentageUsed(values)

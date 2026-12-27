@@ -12,7 +12,7 @@ import (
 
 // updateReplacementRisk scores the freshly-saved SMART attributes, stores the score for the
 // dashboard, and sends a notification when the settings ask for one. An upload without
-// attributes keeps the stored score.
+// attributes keeps the stored score. eMMC has no risk weights, so it gets no score.
 func updateReplacementRisk(
 	c *gin.Context,
 	logger logrus.FieldLogger,
@@ -22,7 +22,7 @@ func updateReplacementRisk(
 	latestAttrs map[string]measurements.SmartAttribute,
 	settings *models.Settings,
 ) {
-	if len(latestAttrs) == 0 {
+	if len(latestAttrs) == 0 || device.IsEmmc() {
 		return
 	}
 	risk := assessReplacementRisk(c, logger, appConfig, deviceRepo, device, latestAttrs, models.TrendWindow30Days)

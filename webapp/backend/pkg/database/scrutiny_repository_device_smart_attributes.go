@@ -57,7 +57,11 @@ func (sr *scrutinyRepository) SaveSmartAttributes(ctx context.Context, deviceID 
 
 	tags, fields := deviceSmartData.Flatten()
 
-	if err := sr.syncDeviceSelfTests(ctx, &device, collectorSmartData, selfTestPowerOnHours(&deviceSmartData, previousSmart)); err != nil {
+	powerOnHours := selfTestPowerOnHours(&deviceSmartData, previousSmart)
+	if err := sr.syncDeviceSelfTests(ctx, &device, collectorSmartData, powerOnHours); err != nil {
+		return measurements.Smart{}, err
+	}
+	if err := sr.syncDeviceErrorLog(ctx, &device, collectorSmartData, powerOnHours); err != nil {
 		return measurements.Smart{}, err
 	}
 

@@ -43,6 +43,13 @@ func (l *AtaSmartSelfTestLog) Entries() []AtaSmartSelfTestLogEntry {
 	return l.Extended.Table
 }
 
+// EmmcHealth holds the health values of an eMMC chip exactly as the chip reports them.
+type EmmcHealth struct {
+	LifeTimeA  int64 `json:"life_time_a"`
+	LifeTimeB  int64 `json:"life_time_b"`
+	PreEOLInfo int64 `json:"pre_eol_info"`
+}
+
 type SmartInfo struct {
 	JSONFormatVersion []int `json:"json_format_version"`
 	Smartctl          struct {
@@ -180,37 +187,7 @@ type SmartInfo struct {
 		Revision int                           `json:"revision"`
 		Table    []AtaSmartAttributesTableItem `json:"table"`
 	} `json:"ata_smart_attributes"`
-	AtaSmartErrorLog struct {
-		Summary struct {
-			Revision    int `json:"revision"`
-			Count       int `json:"count"`
-			LoggedCount int `json:"logged_count"`
-			Table       []struct {
-				ErrorNumber         int `json:"error_number"`
-				LifetimeHours       int `json:"lifetime_hours"`
-				CompletionRegisters struct {
-					Error  int    `json:"error"`
-					Status int    `json:"status"`
-					Count  int    `json:"count"`
-					Lba    uint64 `json:"lba"`
-					Device int    `json:"device"`
-				} `json:"completion_registers"`
-				ErrorDescription string `json:"error_description"`
-				PreviousCommands []struct {
-					Registers struct {
-						Command       int    `json:"command"`
-						Features      int    `json:"features"`
-						Count         int    `json:"count"`
-						Lba           uint64 `json:"lba"`
-						Device        int    `json:"device"`
-						DeviceControl int    `json:"device_control"`
-					} `json:"registers"`
-					PowerupMilliseconds int    `json:"powerup_milliseconds"`
-					CommandName         string `json:"command_name"`
-				} `json:"previous_commands"`
-			} `json:"table"`
-		} `json:"summary"`
-	} `json:"ata_smart_error_log"`
+	AtaSmartErrorLog             AtaSmartErrorLog    `json:"ata_smart_error_log"`
 	AtaSmartSelfTestLog          AtaSmartSelfTestLog `json:"ata_smart_self_test_log"`
 	AtaSmartSelectiveSelfTestLog struct {
 		Revision int `json:"revision"`
@@ -280,6 +257,14 @@ type SmartInfo struct {
 		FormattedLbaSize int `json:"formatted_lba_size"`
 	} `json:"nvme_namespaces"`
 	NvmeSmartHealthInformationLog NvmeSmartHealthInformationLog `json:"nvme_smart_health_information_log"`
+	NvmeErrorInformationLog       NvmeErrorInformationLog       `json:"nvme_error_information_log"`
+
+	// NvmeHealthReported is true when the upload holds the health log at all, which separates a
+	// drive that counted no errors from one whose health log could not be read.
+	NvmeHealthReported bool `json:"-"`
+
+	// EmmcHealth is added by the Scrutiny collector. smartctl does not support eMMC.
+	EmmcHealth *EmmcHealth `json:"emmc_health,omitempty"`
 
 	// SCSI Protocol Specific Fields
 	Vendor              string              `json:"vendor"`
@@ -498,6 +483,7 @@ func (s *SmartInfo) UnmarshalJSON(data []byte) error {
 	}
 
 	s.ScsiSasPhys = parseScsiSasPhys(raw)
+	_, s.NvmeHealthReported = raw["nvme_smart_health_information_log"]
 
 	return nil
 }

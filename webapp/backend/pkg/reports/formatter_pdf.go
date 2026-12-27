@@ -2,6 +2,7 @@ package reports
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -151,9 +152,9 @@ func writeDeviceTable(pdf *fpdf.Fpdf, report *ReportData) {
 		pdf.CellFormat(colWidths[1], 6, d.StatusString(), "1", 0, "C", false, 0, "")
 		pdf.SetTextColor(33, 37, 41)
 		pdf.CellFormat(colWidths[2], 6, formatTemp(d.TempCurrent), "1", 0, "C", false, 0, "")
-		pdf.CellFormat(colWidths[3], 6, fmt.Sprintf("%d", d.TempMin), "1", 0, "C", false, 0, "")
-		pdf.CellFormat(colWidths[4], 6, fmt.Sprintf("%d", d.TempMax), "1", 0, "C", false, 0, "")
-		pdf.CellFormat(colWidths[5], 6, fmt.Sprintf("%d", d.PowerOnHours), "1", 0, "C", false, 0, "")
+		pdf.CellFormat(colWidths[3], 6, d.tempText(d.TempMin), "1", 0, "C", false, 0, "")
+		pdf.CellFormat(colWidths[4], 6, d.tempText(d.TempMax), "1", 0, "C", false, 0, "")
+		pdf.CellFormat(colWidths[5], 6, d.powerOnHoursText(), "1", 0, "C", false, 0, "")
 		pdf.CellFormat(colWidths[6], 6, fmt.Sprintf("%d", len(d.ActiveFailures)+len(d.NewAlerts)), "1", 0, "C", false, 0, "")
 		pdf.Ln(-1)
 	}
@@ -205,8 +206,8 @@ func writeDeviceDetail(pdf *fpdf.Fpdf, device *DeviceReport) {
 
 	pdf.SetFont("Helvetica", "", 9)
 	pdf.CellFormat(0, 5, fmt.Sprintf("Model: %s | Serial: %s | Protocol: %s", device.Model, device.Serial, device.Protocol), "", 1, "L", false, 0, "")
-	pdf.CellFormat(0, 5, fmt.Sprintf("Status: %s | Power-On Hours: %d | Temperature: %sC (min: %d, max: %d, avg: %.0f)",
-		device.StatusString(), device.PowerOnHours, formatTemp(device.TempCurrent), device.TempMin, device.TempMax, device.TempAvg), "", 1, "L", false, 0, "")
+	pdf.CellFormat(0, 5, fmt.Sprintf("Status: %s | Power-On Hours: %s | Temperature: %sC (min: %s, max: %s, avg: %s)",
+		device.StatusString(), device.powerOnHoursText(), formatTemp(device.TempCurrent), device.tempText(device.TempMin), device.tempText(device.TempMax), device.tempText(int64(math.Round(device.TempAvg)))), "", 1, "L", false, 0, "")
 
 	if device.HostID != "" {
 		pdf.CellFormat(0, 5, fmt.Sprintf("Host: %s", device.HostID), "", 1, "L", false, 0, "")

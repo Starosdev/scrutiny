@@ -56,6 +56,8 @@ func GetDeviceDetails(c *gin.Context) {
 		deviceMetadata = mergedMetadata
 	} else if device.IsNvme() {
 		deviceMetadata = thresholds.NmveMetadata
+	} else if device.IsEmmc() {
+		deviceMetadata = thresholds.EmmcMetadata
 	} else if device.IsScsi() {
 		// The per-PHY SAS counters and the per-sensor lifetime temperatures carry numbers the
 		// drive reported, so their metadata has to be resolved from the device's own attributes.

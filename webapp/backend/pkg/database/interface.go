@@ -77,6 +77,8 @@ type DeviceRepo interface {
 	GetSmartAttributeHistory(ctx context.Context, deviceID string, durationKey string, selectEntries int, selectEntriesOffset int, attributes []string) ([]measurements.Smart, error)
 	GetDeviceSelfTests(ctx context.Context, deviceID string) ([]models.DeviceSelfTest, error)
 	GetLatestDeviceSelfTest(ctx context.Context, deviceID string) (*models.DeviceSelfTest, error)
+	// GetDeviceErrorLog returns the error log the drive last reported, or nil when it never reported one.
+	GetDeviceErrorLog(ctx context.Context, deviceID string) (*models.DeviceErrorLog, error)
 	// GetPreviousSmartSubmission returns the previous raw SMART submission (without daily aggregation)
 	// for use in repeat notification detection. Returns the submission before the most recent one.
 	GetPreviousSmartSubmission(ctx context.Context, deviceID string) ([]measurements.Smart, error)
@@ -96,6 +98,7 @@ type DeviceRepo interface {
 
 	RegisterBtrfsFilesystem(ctx context.Context, filesystem *models.BtrfsFilesystem) error
 	GetBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error)
+	GetAllBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error)
 	GetBtrfsFilesystemDetails(ctx context.Context, uuid string) (models.BtrfsFilesystem, error)
 	UpdateBtrfsFilesystemArchived(ctx context.Context, uuid string, archived bool) error
 	UpdateBtrfsFilesystemMuted(ctx context.Context, uuid string, muted bool) error
