@@ -2,6 +2,20 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.2.0](https://github.com/Starosdev/scrutiny/compare/v2.1.0...v2.2.0) (2026-12-27)
+
+### Features
+
+* keep long-term usage history for ZFS pools and Btrfs filesystems ([#1311](https://github.com/Starosdev/scrutiny/issues/1311)) ([9c1f44e](https://github.com/Starosdev/scrutiny/commit/9c1f44e71e53bdbe1b8d2de08c83914571fbd88a))
+
+### Bug Fixes
+
+* keep the login logo in proportion and tuck away the token help ([#1313](https://github.com/Starosdev/scrutiny/issues/1313)) ([2811189](https://github.com/Starosdev/scrutiny/commit/281118975bc295f383321c6af3f08cd992af10eb))
+
+### Refactoring
+
+* **frontend:** remove unused markdown packages ([#1309](https://github.com/Starosdev/scrutiny/issues/1309)) ([7c7491b](https://github.com/Starosdev/scrutiny/commit/7c7491b516d30d8d1cc8cfc3b1cf8629c4ef43a0))
+
 ## [2.1.0](https://github.com/Starosdev/scrutiny/compare/v2.0.0...v2.1.0) (2026-12-26)
 
 ### Features
