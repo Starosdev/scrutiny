@@ -93,7 +93,7 @@ func BuildDiscoveryMessages(device *models.Device, topicPrefix string) []Discove
 			ValueTemplate: "{{ value_json.power_cycle_count }}",
 			Icon:          "mdi:restart",
 		}),
-		buildBinarySensorDiscovery(topicPrefix, safe, "problem", devInfo, st),
+		buildBinarySensorDiscovery(topicPrefix, safe, "problem", "Drive Problem", devInfo, st),
 	}
 
 	if device.IsEmmc() {
@@ -187,11 +187,11 @@ func buildSensorDiscovery(topicPrefix, safeDeviceID, entityID string, devInfo ma
 	}
 }
 
-func buildBinarySensorDiscovery(topicPrefix, safeDeviceID, entityID string, devInfo map[string]interface{}, st string) DiscoveryMessage {
+func buildBinarySensorDiscovery(topicPrefix, safeDeviceID, entityID, name string, devInfo map[string]interface{}, st string) DiscoveryMessage {
 	id := fmt.Sprintf(entityIDFormat, safeDeviceID, entityID)
 
 	payload := map[string]interface{}{
-		"name":               "Drive Problem",
+		"name":               name,
 		"unique_id":          id,
 		"default_entity_id":  fmt.Sprintf("binary_sensor.%s", id),
 		"state_topic":        st,

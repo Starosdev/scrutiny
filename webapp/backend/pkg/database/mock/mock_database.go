@@ -261,6 +261,21 @@ func (mr *MockDeviceRepoMockRecorder) GetAllOverridesForDisplay(ctx any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllOverridesForDisplay", reflect.TypeOf((*MockDeviceRepo)(nil).GetAllOverridesForDisplay), ctx)
 }
 
+// GetAllBtrfsFilesystems mocks base method.
+func (m *MockDeviceRepo) GetAllBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAllBtrfsFilesystems", ctx)
+	ret0, _ := ret[0].([]models.BtrfsFilesystem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAllBtrfsFilesystems indicates an expected call of GetAllBtrfsFilesystems.
+func (mr *MockDeviceRepoMockRecorder) GetAllBtrfsFilesystems(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllBtrfsFilesystems", reflect.TypeOf((*MockDeviceRepo)(nil).GetAllBtrfsFilesystems), ctx)
+}
+
 // GetAllZFSPoolsSummary mocks base method.
 func (m *MockDeviceRepo) GetAllZFSPoolsSummary(ctx context.Context) (map[string]*models.ZFSPool, error) {
 	m.ctrl.T.Helper()

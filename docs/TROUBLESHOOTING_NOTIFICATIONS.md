@@ -177,7 +177,7 @@ This test route exercises the same notification pipeline used by Scrutiny events
 
 Scrutiny supports native Home Assistant integration via MQTT Discovery. When enabled, drives automatically appear as
 devices in Home Assistant with sensors for temperature, health status, power-on hours, power cycle count, and a
-problem binary sensor.
+problem binary sensor. ZFS pools and Btrfs filesystems appear as devices too.
 
 For setup instructions, see the [Home Assistant Integration](../README.md#home-assistant-integration-mqtt-discovery) section in the README.
 
@@ -201,6 +201,11 @@ For setup instructions, see the [Home Assistant Integration](../README.md#home-a
    # Check state messages
    mosquitto_sub -h YOUR_BROKER -t 'scrutiny/#' -v
    ```
+
+### Pools or filesystems not appearing in Home Assistant
+
+- Check that `web.mqtt.pools` is not set to `false`.
+- Check that the pool or filesystem is visible and not archived in Scrutiny. Home Assistant shows only what a ZFS or Btrfs collector has reported.
 
 ### Stale or incorrect data in Home Assistant
 

@@ -421,9 +421,9 @@ Remove `bearer_token` if authentication is off (the default) and you did not set
 
 ## Home Assistant Integration (MQTT Discovery)
 
-Scrutiny can natively integrate with Home Assistant via MQTT Discovery. When enabled, each drive automatically appears as a device in Home Assistant with sensors for temperature, health status, power-on hours, power cycle count, and a problem binary sensor.
+Scrutiny can natively integrate with Home Assistant via MQTT Discovery. When enabled, each drive automatically appears as a device in Home Assistant with sensors for temperature, health status, power-on hours, power cycle count, and a problem binary sensor. Each ZFS pool and Btrfs filesystem also appears as its own device.
 
-This is a push-based integration -- state updates are published to MQTT whenever new S.M.A.R.T data is collected, so there's no polling delay. It uses the standard [HA MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) protocol, so no custom components or HACS add-ons are needed.
+This is a push-based integration -- state updates are published to MQTT whenever a collector uploads new data, so there's no polling delay. It uses the standard [HA MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) protocol, so no custom components or HACS add-ons are needed.
 
 ### Requirements
 
@@ -443,6 +443,7 @@ web:
     password: ""
     client_id: "scrutiny"
     topic_prefix: "homeassistant"
+    pools: true # set to false to publish drives only
 ```
 
 Or via environment variables in Docker:
@@ -455,6 +456,7 @@ environment:
   SCRUTINY_WEB_MQTT_PASSWORD: ''
   SCRUTINY_WEB_MQTT_CLIENT_ID: 'scrutiny'
   SCRUTINY_WEB_MQTT_TOPIC_PREFIX: 'homeassistant'
+  SCRUTINY_WEB_MQTT_POOLS: 'true'
 ```
 
 ### Entities Per Drive
@@ -469,24 +471,49 @@ Each drive is registered as an HA device with the following entities:
 | Power Cycle Count | `sensor` | -- | Number of power on/off cycles |
 | Drive Problem | `binary_sensor` | `problem` | ON when the drive has any failure status |
 
+### Entities Per ZFS Pool and Btrfs Filesystem
+
+Each pool and filesystem is registered as an HA device, identified by the pool GUID or filesystem UUID:
+
+| Entity | Type | Device Class | Description |
+|--------|------|-------------|-------------|
+| Status | `sensor` | -- | ONLINE, DEGRADED, and so on |
+| Used | `sensor` | -- | Used space in percent |
+| Free Space | `sensor` | `data_size` | Free space in GB |
+| Total Size | `sensor` | `data_size` | Total space in GB |
+| Errors | `sensor` | -- | Read, write and checksum errors for ZFS; all device error counters for Btrfs |
+| Scrub Errors | `sensor` | -- | Errors found by the last scrub |
+| Last Scrub | `sensor` | `timestamp` | When the last scrub ended. Unknown while a scrub runs or when the pool was never scrubbed |
+| Missing Devices | `sensor` | -- | Number of missing devices (Btrfs only) |
+| Problem | `binary_sensor` | `problem` | ON when the status is not ONLINE, a device is missing, or any error count is above 0 |
+
+Acknowledging errors in Scrutiny stops repeat notifications but does not turn Problem off. To turn it off, clear the counters on the host (`zpool clear`, `btrfs device stats -z`), and for scrub errors finish a scrub without errors. Home Assistant updates when the collector runs again.
+
+A pool that disappears from a host keeps its last reported state in Home Assistant until you archive or delete it in Scrutiny.
+
+Set `web.mqtt.pools` to `false` to publish drives only. Pools and filesystems that were published before are removed from Home Assistant at the next start.
+
 ### Device Naming
 
-The HA device name follows this priority:
+The HA device name of a drive follows this priority:
 1. **Custom label** (if set via the Scrutiny UI) -- e.g., "Parity Drive"
 2. **Model + device name** -- e.g., "ST4000DM000 (sda)"
 3. **Model name only** -- e.g., "ST4000DM000"
 4. **Device name only** -- e.g., "sda"
 5. **WWN fallback** -- e.g., "Drive 0x5000cca264eb01d7"
 
-Changing a device label in Scrutiny immediately updates the device name in Home Assistant.
+Pools and filesystems are named after the host and the pool, for example "nas tank". A label replaces the pool name. A Btrfs filesystem without a label uses its mount point.
+
+Changing a label in Scrutiny immediately updates the device name in Home Assistant.
 
 ### Behavior
 
-- **Startup**: On startup, Scrutiny publishes discovery configs and current state for all active (non-archived) devices
+- **Startup**: On startup, Scrutiny publishes discovery configs and current state for all active (non-archived) devices, pools and filesystems
 - **SMART upload**: Each time a collector uploads new S.M.A.R.T data, the device state is published to MQTT
+- **Pool upload**: Each time a ZFS or Btrfs collector uploads metrics, the pool or filesystem is published to MQTT
 - **Device registration**: New devices are published to HA when first detected by a collector
-- **Archiving**: Archiving a device removes it from HA; unarchiving restores it
-- **Deletion**: Deleting a device removes it from HA
+- **Archiving**: Archiving a device, pool or filesystem removes it from HA; unarchiving restores it
+- **Deletion**: Deleting a device, pool or filesystem removes it from HA
 - **Availability**: Scrutiny publishes an LWT (Last Will and Testament) message so HA marks all entities as unavailable if the Scrutiny server goes offline
 
 ### Troubleshooting
@@ -909,6 +936,7 @@ Dots and dashes in key names become underscores.
 | `web.mqtt.topic_prefix` | `SCRUTINY_WEB_MQTT_TOPIC_PREFIX` | `homeassistant` |
 | `web.mqtt.qos` | `SCRUTINY_WEB_MQTT_QOS` | `1` |
 | `web.mqtt.retain` | `SCRUTINY_WEB_MQTT_RETAIN` | `true` |
+| `web.mqtt.pools` | `SCRUTINY_WEB_MQTT_POOLS` | `true` |
 | `log.level` | `SCRUTINY_LOG_LEVEL` | `INFO` |
 | `log.file` | `SCRUTINY_LOG_FILE` | `` |
 | `notify.urls` | `SCRUTINY_NOTIFY_URLS` | `` |

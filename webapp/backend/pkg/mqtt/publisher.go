@@ -22,7 +22,9 @@ type Publisher struct {
 	config      config.Interface
 	topicPrefix string
 	retain      bool
+	pools       bool
 	syncMu      sync.Mutex
+	poolMu      sync.Mutex
 	mu          sync.RWMutex
 }
 
@@ -44,6 +46,7 @@ func NewPublisher(cfg config.Interface, logger *logrus.Entry) *Publisher {
 		config:      cfg,
 		topicPrefix: clientCfg.TopicPrefix,
 		retain:      clientCfg.Retain,
+		pools:       cfg.GetBool("web.mqtt.pools"),
 	}
 }
 
@@ -138,7 +141,8 @@ func (p *Publisher) RemoveDevice(device *models.Device) {
 // SyncAllDevices re-syncs all MQTT discovery entities with Home Assistant.
 // It cleans up legacy WWN-based topics, removes archived devices, and re-publishes
 // discovery + state for all active devices. Returns counts of devices published
-// and legacy topics cleaned.
+// and legacy topics cleaned. ZFS pools and Btrfs filesystems are synced the same way, or
+// removed when web.mqtt.pools is off.
 func (p *Publisher) SyncAllDevices(deviceRepo database.DeviceRepo, ctx context.Context) (int, int, error) {
 	// Serialize manual and reconnect syncs without dropping a reconnect request.
 	p.syncMu.Lock()
@@ -189,7 +193,7 @@ func (p *Publisher) SyncAllDevices(deviceRepo database.DeviceRepo, ctx context.C
 		published++
 	}
 
-	return published, cleaned, nil
+	return published, cleaned, p.syncPools(ctx, deviceRepo)
 }
 
 // LoadInitialData publishes discovery and state for all active devices from the database.

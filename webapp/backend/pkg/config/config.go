@@ -139,6 +139,7 @@ func (c *configuration) Init() error {
 	c.SetDefault("web.mqtt.topic_prefix", "homeassistant")
 	c.SetDefault("web.mqtt.qos", 1)
 	c.SetDefault("web.mqtt.retain", true)
+	c.SetDefault("web.mqtt.pools", true)
 
 	// Authentication settings
 	// Auth is disabled by default. When enabled, all API endpoints (except /api/health and /api/auth/*)
