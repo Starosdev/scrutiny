@@ -214,9 +214,10 @@ func (c *configuration) MergeConfigMap(cfg map[string]interface{}) error {
 	return c.Viper.MergeConfigMap(cfg)
 }
 
+// WriteConfig takes the write lock so that two calls cannot write the file at the same time.
 func (c *configuration) WriteConfig() error {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return c.Viper.WriteConfig()
 }
 

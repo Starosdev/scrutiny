@@ -46,10 +46,10 @@ func sysfsBlockName(sysRoot, deviceName string, major, minor uint32) string {
 	// A name the host does not have, such as disk/by-id/..., cannot find a wrong drive. Its WWN
 	// already falls back to the serial number, and finding the real one now would register the
 	// drive a second time.
-	if _, err := os.Stat(filepath.Join(sysRoot, "class/block", deviceName)); err != nil {
+	if _, err := os.Stat(filepath.Join(sysRoot, "class", "block", deviceName)); err != nil {
 		return deviceName
 	}
-	target, err := os.Readlink(filepath.Join(sysRoot, "dev/block", fmt.Sprintf("%d:%d", major, minor)))
+	target, err := os.Readlink(filepath.Join(sysRoot, "dev", "block", fmt.Sprintf("%d:%d", major, minor)))
 	if err != nil {
 		return deviceName
 	}
@@ -62,7 +62,7 @@ func (d *Detect) wwnFallback(detectedDevice *models.Device) {
 	if err == nil {
 		kernelName := kernelBlockName(detectedDevice.DeviceName)
 		for _, disk := range block.Disks {
-			if disk.Name == kernelName && strings.ToLower(disk.WWN) != "unknown" {
+			if disk.Name == kernelName && !strings.EqualFold(disk.WWN, "unknown") {
 				d.Logger.Debugf("Found matching block device. WWN: %s", disk.WWN)
 				detectedDevice.WWN = disk.WWN
 				break

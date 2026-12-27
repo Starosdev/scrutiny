@@ -664,6 +664,10 @@ Add overrides to `scrutiny.yaml` under `smart.attribute_overrides`. See [example
 
 Overrides apply at the next SMART data collection. Device status is recalculated immediately when overrides are added or removed via the UI.
 
+#### Command Timeout (attribute 188) on SSDs
+
+Scrutiny does not apply its own failure limits to attribute 188 on SATA SSDs. Some SSDs also count harmless link resets there, for example at each warm reboot. A bad cable or controller can raise the count too. To get a warning when it rises on an SSD, add a **Custom Threshold** for that drive with protocol `ATA`, attribute ID `188`, and **Warn Above** set a little higher than the current raw value.
+
 ## Consumer Drive Profiles
 
 Scrutiny can apply vetted ATA consumer drive model or family overrides when evaluating SMART status and computing replacement risk. These profiles are intended to improve interpretation for common SATA HDD and SSD lines using validated thresholds informed by Backblaze failure data.
