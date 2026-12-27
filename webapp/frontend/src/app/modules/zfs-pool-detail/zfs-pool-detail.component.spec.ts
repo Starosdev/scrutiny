@@ -14,6 +14,7 @@ describe('ZFSPoolDetailComponent', () => {
     let config: BehaviorSubject<AppConfig>;
     let poolData: BehaviorSubject<ZFSPoolDetailsResponseWrapper>;
     let setAcknowledged: jasmine.Spy;
+    let setMuted: jasmine.Spy;
     let getData: jasmine.Spy;
 
     const pool = {
@@ -48,6 +49,7 @@ describe('ZFSPoolDetailComponent', () => {
         config = new BehaviorSubject<AppConfig>({ zfs_pool_modifications_allowed: false });
         poolData = new BehaviorSubject<ZFSPoolDetailsResponseWrapper>({ success: true, data: { pool, metrics_history: [] } });
         setAcknowledged = jasmine.createSpy('setAcknowledged').and.returnValue(of({ success: true }));
+        setMuted = jasmine.createSpy('setMuted').and.returnValue(of({ success: true }));
         getData = jasmine.createSpy('getData').and.returnValue(of({ success: true }));
         const iconRegistry = jasmine.createSpyObj<MatIconRegistry>('MatIconRegistry', ['getNamedSvgIcon']);
         iconRegistry.getNamedSvgIcon.and.returnValue(of(document.createElementNS('http://www.w3.org/2000/svg', 'svg')));
@@ -64,7 +66,7 @@ describe('ZFSPoolDetailComponent', () => {
                         data$: poolData.asObservable(),
                         getData,
                         setAcknowledged,
-                        setMuted: jasmine.createSpy('setMuted').and.returnValue(of({ success: true })),
+                        setMuted,
                     },
                 },
             ],
@@ -83,6 +85,34 @@ describe('ZFSPoolDetailComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('[data-testid="zfs-pool-mute-toggle"]')).not.toBeNull();
+    });
+
+    it('says when a mute cannot be saved, and updates the button when it is', () => {
+        config.next({ zfs_pool_modifications_allowed: true });
+        poolData.next({ success: true, data: { pool: { ...pool }, metrics_history: [] } });
+        fixture.detectChanges();
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="zfs-pool-mute-toggle"]');
+        const alert = () => fixture.nativeElement.querySelector('[role="alert"]')?.textContent;
+        // the answer arrives after the click has been drawn, as it does over the network
+        const click = (): Subject<unknown> => {
+            const answer = new Subject<unknown>();
+            setMuted.and.returnValue(answer);
+            button.click();
+            fixture.detectChanges();
+            return answer;
+        };
+
+        click().error(new Error('offline'));
+        fixture.detectChanges();
+        expect(alert()).toContain('Could not save the change');
+        expect(button.textContent.trim()).toBe('Mute');
+
+        const retry = click();
+        expect(alert()).toBeUndefined();
+        retry.next({ success: true });
+        fixture.detectChanges();
+        expect(setMuted).toHaveBeenCalledWith('1', true);
+        expect(button.textContent.trim()).toBe('Unmute');
     });
 
     it('shows missing inventory instead of historical online status', () => {

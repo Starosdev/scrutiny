@@ -52,7 +52,7 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
     config: AppConfig;
     durationKey = 'week';
     historyFailed = false;
-    acknowledgeFailed = false;
+    saveFailed = false;
     private _historyRequest: Subscription;
 
     private readonly _unsubscribeAll: Subject<void>;
@@ -283,18 +283,26 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
 
     toggleMuted(): void {
         const newMutedState = !this.pool.muted;
-        this._zfsPoolDetailService.setMuted(this.pool.guid, newMutedState).subscribe(() => {
-            this.pool.muted = newMutedState;
+        this.saveFailed = false;
+        this._zfsPoolDetailService.setMuted(this.pool.guid, newMutedState).subscribe({
+            next: () => {
+                this.pool.muted = newMutedState;
+                this._changeDetectorRef.markForCheck();
+            },
+            error: () => {
+                this.saveFailed = true;
+                this._changeDetectorRef.markForCheck();
+            },
         });
     }
 
     setAcknowledged(acknowledged: boolean): void {
-        this.acknowledgeFailed = false;
+        this.saveFailed = false;
         // reload through changeDuration, so that a period chosen meanwhile wins
         this._zfsPoolDetailService.setAcknowledged(this.pool.guid, acknowledged).subscribe({
             next: () => this.changeDuration(this.durationKey),
             error: () => {
-                this.acknowledgeFailed = true;
+                this.saveFailed = true;
                 this._changeDetectorRef.markForCheck();
             },
         });
