@@ -18,6 +18,7 @@ var validProtocols = map[string]bool{
 	"ATA":  true,
 	"NVMe": true,
 	"SCSI": true,
+	"eMMC": true,
 }
 
 // validActions defines the allowed action values
@@ -65,7 +66,7 @@ func validateAttributeOverride(o *models.AttributeOverride) string {
 		return "AttributeId is required"
 	}
 	if !validProtocols[o.Protocol] {
-		return "Invalid protocol. Must be ATA, NVMe, or SCSI"
+		return "Invalid protocol. Must be ATA, NVMe, SCSI, or eMMC"
 	}
 	if !validActions[o.Action] {
 		return "Invalid action. Must be empty, 'ignore', or 'force_status'"

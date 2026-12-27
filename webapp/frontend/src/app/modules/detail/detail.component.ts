@@ -5,6 +5,7 @@ import { staleReading } from '../dashboard/register/drive-health';
 import { InterfaceService } from 'app/core/interface.service';
 import { RegisterState } from '../dashboard/register/register-state.service';
 import { Router, RouterLink } from '@angular/router';
+import { emmcReading } from './emmc-reading';
 import { readingChange } from './reading-change';
 import { ReadingTraceComponent } from './reading-trace.component';
 import humanizeDuration from 'humanize-duration';
@@ -443,7 +444,10 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return ['', 'SMART failed', 'Scrutiny failed', 'SMART and Scrutiny both failed'][mask];
     }
 
-    readonly secondarySections = ['Temperature', 'Benchmarks', 'Filesystems', 'Identity', 'Risk'];
+    get secondarySections(): string[] {
+        const sections = ['Temperature', 'Benchmarks', 'Filesystems', 'Identity', 'Risk'];
+        return this.isEmmc() ? sections.slice(1) : sections;
+    }
     get hasFailureReason(): boolean {
         return this.evidence.some((row) => !!row.attr.status_reason && this.getAttributeStatusName(row.attr.status) === 'failed');
     }
@@ -473,7 +477,8 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         };
         const keys = Object.keys(attrs).sort((a, b) => rank(a) - rank(b));
         this.evidence = keys.filter((key, index) => index < 3 || rank(key) < 2).map((key) => readingChange(this.smart_results, key, this.isAta()));
-        this.longReadings = this.evidence.some(({ before, latest, change }) => [before, latest, change].some((value) => value != null && String(value).length > 7));
+        this.longReadings =
+            this.isEmmc() || this.evidence.some(({ before, latest, change }) => [before, latest, change].some((value) => value != null && String(value).length > 7));
         const groups = new Map<string, string[]>();
         for (const { attr } of this.evidence) {
             const reason = attr.status_reason?.trim();
@@ -579,8 +584,19 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return attribute.raw_value ?? attribute.value;
     }
 
+    readingText(attribute: SmartAttributeModel, value: number | null): string | number | null {
+        return this.isEmmc() ? emmcReading(attribute.attribute_id, value) : value;
+    }
+
+    changeText({ change }: ReturnType<typeof readingChange>): string {
+        if (change == null) return '–';
+        if (this.isEmmc()) return change ? 'Changed' : 'None';
+        return (change > 0 ? '+' : '') + change;
+    }
+
     // Keep smartctl's formatted text out of the numeric history and transformation paths.
     getDisplayValue(attribute: SmartAttributeModel): string | number {
+        if (this.isEmmc()) return this.readingText(attribute, attribute.value);
         return this.isAta() && this.displayMode === 'raw' ? this.getRawDisplayValue(attribute) : this.getAttributeValue(attribute);
     }
 
@@ -668,7 +684,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                 return '';
             }
         } else {
-            return attributeData.thresh === -1 ? '' : attributeData.thresh;
+            return attributeData.thresh === -1 ? '' : this.readingText(attributeData, attributeData.thresh);
         }
     }
 
@@ -829,6 +845,11 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         return (filesystem.backing_devices ?? []).filter((deviceName) => deviceName !== this.device?.device_name);
     }
 
+    // An eMMC chip reports wear only: no temperature, power-on hours or power cycles.
+    isEmmc(): boolean {
+        return this.device?.device_protocol === 'eMMC';
+    }
+
     isNvme(): boolean {
         return this.device?.device_protocol === 'NVMe';
     }
@@ -907,7 +928,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Selects which SMART attribute table columns to show based on device protocol and display mode.
     private _setSmartAttributeTableColumns(): void {
-        if (this.isScsi()) {
+        if (this.isScsi() || this.isEmmc()) {
             this.smartAttributeTableColumns = ['status', 'name', 'value', 'thresh', 'history', 'actions'];
         } else if (this.isNvme()) {
             this.smartAttributeTableColumns = ['status', 'name', 'value', 'thresh', 'ideal', 'history', 'actions'];

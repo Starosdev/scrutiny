@@ -14,6 +14,7 @@ import (
 
 	"github.com/analogj/scrutiny/collector/pkg/common/shell"
 	"github.com/analogj/scrutiny/collector/pkg/config"
+	"github.com/analogj/scrutiny/collector/pkg/emmc"
 	"github.com/analogj/scrutiny/collector/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/smartctl"
@@ -28,6 +29,9 @@ type Detect struct {
 
 	// Skipped lists devices the last Start() left out because smartctl --info failed.
 	Skipped []SkippedDevice
+
+	// EmmcHost locates eMMC chips; the zero value is the running system.
+	EmmcHost emmc.Host
 
 	// blockWWNFallback replaces the platform wwnFallback in tests; nil uses wwnFallback.
 	blockWWNFallback func(*models.Device)
@@ -474,6 +478,11 @@ func (d *Detect) applyDeviceOverrides(groupedDevices map[string][]models.Device)
 					delete(typedDeviceFiles, typedDeviceFile)
 				}
 			}
+			continue
+		}
+
+		// smartctl cannot read eMMC, so EmmcDevices applies the entries for it.
+		if d.isEmmc(overrideDeviceFile) {
 			continue
 		}
 

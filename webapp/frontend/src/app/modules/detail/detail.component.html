@@ -142,9 +142,9 @@
                                                 <small>{{ getAttributeStatusName(row.attr.status) }}</small>
                                             }
                                         </th>
-                                        <td><span aria-hidden="true">Prior</span>{{ row.before ?? 'N/A' }}</td>
-                                        <td><span aria-hidden="true">Latest</span>{{ row.latest ?? '–' }}</td>
-                                        <td><span aria-hidden="true">Change</span>{{ row.change > 0 ? '+' : '' }}{{ row.change ?? '–' }}</td>
+                                        <td><span aria-hidden="true">Prior</span>{{ readingText(row.attr, row.before) ?? 'N/A' }}</td>
+                                        <td><span aria-hidden="true">Latest</span>{{ readingText(row.attr, row.latest) ?? '–' }}</td>
+                                        <td><span aria-hidden="true">Change</span>{{ changeText(row) }}</td>
                                     </tr>
                                 }
                             </tbody>
@@ -217,11 +217,11 @@
                         </div>
                         <div>
                             <dt>Temperature</dt>
-                            <dd>{{ smart_results[0]?.temp | temperature: config.temperature_unit : true }}</dd>
+                            <dd>{{ isEmmc() ? 'Not reported' : (smart_results[0]?.temp | temperature: config.temperature_unit : true) }}</dd>
                         </div>
                         <div>
                             <dt>Power-on hours</dt>
-                            <dd>{{ smart_results[0]?.power_on_hours ?? 'Unavailable' }}</dd>
+                            <dd>{{ isEmmc() ? 'Not reported' : (smart_results[0]?.power_on_hours ?? 'Unavailable') }}</dd>
                         </div>
                         @if (hasSelfTestSupport()) {
                             <div>
@@ -391,7 +391,7 @@
                             <div class="text-secondary text-md">Serial Number</div>
                         </div>
                         <div class="my-2 col-span-1">
-                            <div>{{ device?.wwn }}</div>
+                            <div class="break-all">{{ device?.wwn }}</div>
                             <div class="text-secondary text-md">LU WWN Device Id</div>
                         </div>
                         <div class="my-2 col-span-1">
@@ -414,10 +414,12 @@
                                 <div class="text-secondary text-md">Protocol</div>
                             </div>
                         }
-                        <div class="my-2 col-span-1">
-                            <div>{{ smart_results[0]?.power_cycle_count }}</div>
-                            <div class="text-secondary text-md">Power Cycle Count</div>
-                        </div>
+                        @if (!isEmmc()) {
+                            <div class="my-2 col-span-1">
+                                <div>{{ smart_results[0]?.power_cycle_count }}</div>
+                                <div class="text-secondary text-md">Power Cycle Count</div>
+                            </div>
+                        }
                         @if (smart_results[0]?.power_on_hours) {
                             <div class="my-2 col-span-1">
                                 <div
@@ -433,10 +435,12 @@
                                 <div class="text-secondary text-md">Powered On</div>
                             </div>
                         }
-                        <div class="my-2 col-span-1">
-                            <div>{{ $safeNavigationMigration(smart_results[0]?.temp) | temperature: config.temperature_unit : true }}</div>
-                            <div class="text-secondary text-md">Temperature</div>
-                        </div>
+                        @if (!isEmmc()) {
+                            <div class="my-2 col-span-1">
+                                <div>{{ $safeNavigationMigration(smart_results[0]?.temp) | temperature: config.temperature_unit : true }}</div>
+                                <div class="text-secondary text-md">Temperature</div>
+                            </div>
+                        }
                         @if (getSSDPercentageUsed() !== null) {
                             <div class="my-2 col-span-1">
                                 <div>{{ getSSDPercentageUsed() }}%</div>

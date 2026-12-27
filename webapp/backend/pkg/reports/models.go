@@ -1,8 +1,11 @@
 package reports
 
 import (
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/analogj/scrutiny/webapp/backend/pkg"
 )
 
 // ReportData is the central data structure for a scheduled report
@@ -83,6 +86,22 @@ func (d *DeviceReport) DisplayName() string {
 		return d.Label + " (" + d.Name + ")"
 	}
 	return d.Name
+}
+
+// powerOnHoursText is a placeholder for eMMC, which has no power-on counter.
+func (d *DeviceReport) powerOnHoursText() string {
+	if d.Protocol == pkg.DeviceProtocolEmmc {
+		return tempPlaceholder
+	}
+	return strconv.FormatInt(d.PowerOnHours, 10)
+}
+
+// tempText renders a minimum, maximum or average, or a placeholder when there was no reading.
+func (d *DeviceReport) tempText(value int64) string {
+	if d.TempCurrent == nil && d.TempMin == 0 && d.TempMax == 0 {
+		return tempPlaceholder
+	}
+	return strconv.FormatInt(value, 10)
 }
 
 func (d *DeviceReport) StatusString() string {

@@ -96,6 +96,10 @@ func BuildDiscoveryMessages(device *models.Device, topicPrefix string) []Discove
 		buildBinarySensorDiscovery(topicPrefix, safe, "problem", devInfo, st),
 	}
 
+	if device.IsEmmc() {
+		// eMMC reports no temperature, power-on hours or power cycles, only a status and problem state.
+		return []DiscoveryMessage{messages[1], messages[4]}
+	}
 	return messages
 }
 

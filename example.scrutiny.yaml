@@ -323,7 +323,7 @@ failures:
 # or set custom warning/failure thresholds.
 #
 # Each override requires:
-#   - protocol: ATA, NVMe, or SCSI
+#   - protocol: ATA, NVMe, SCSI, or eMMC
 #   - attribute_id: The attribute ID as a string (e.g., "5", "media_errors", "devstat_7_8")
 #
 # Optional fields:

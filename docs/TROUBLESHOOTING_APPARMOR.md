@@ -118,7 +118,7 @@ permits network access and selected capabilities; Docker must separately grant
 any capability or device access a process needs. Keep host mounts narrow.
 
 The profile denies mounting filesystems and file writes through `/dev/sd*`,
-`/dev/hd*`, `/dev/nvme*`, `/dev/sg*` and `/dev/bsg/**`. These path rules are not a
+`/dev/hd*`, `/dev/nvme*`, `/dev/mmcblk*`, `/dev/sg*` and `/dev/bsg/**`. These path rules are not a
 guarantee against all destructive device operations: they do not make raw I/O
 capabilities or every ioctl read-only, and other device names need separate
 review. Do not use them as a safety boundary for raw-device write benchmarks.

@@ -233,6 +233,7 @@ See [Authentication](docs/AUTH.md) to choose your own token or use a password.
 - `/run/udev` is necessary to provide the Scrutiny collector with access to your device metadata
 - `--cap-add SYS_RAWIO` is necessary to allow `smartctl` permission to query your device SMART data
     - NOTE: If you have **NVMe** drives, you must add `--cap-add SYS_ADMIN` as well.
+    - **eMMC** chips need only `SYS_RAWIO`. See [eMMC chips](docs/TROUBLESHOOTING_DEVICE_COLLECTOR.md#emmc-chips).
 - `--device` entries are required to ensure that your hard disk devices are accessible within the container.
 - `ghcr.io/starosdev/scrutiny:latest-omnibus` is an omnibus image, containing both the webapp server (frontend & api) as well as the S.M.A.R.T metric collector. (see below)
 
@@ -626,7 +627,7 @@ These quick actions create device-specific overrides. To remove an override, cli
 1. Open **Settings**. On a phone, select **More > Settings**.
 2. Select **SMART overrides**. In Classic, open Dashboard Settings and expand **SMART Attribute Overrides**.
 3. Fill in the override form:
-   - **Protocol**: ATA, NVMe, or SCSI
+   - **Protocol**: ATA, NVMe, SCSI, or eMMC
    - **Attribute ID**: The attribute identifier (e.g., `199` for UltraDMA CRC Error Count, `media_errors` for NVMe)
    - **Action**: Ignore, Force Status, Acknowledge Current Value, or Custom Threshold
    - **Device**: required for Acknowledge, since it pins the pass to one device's current value
