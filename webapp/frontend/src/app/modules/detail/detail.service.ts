@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { getBasePath } from 'app/app.routing';
 import { DeviceDetailsResponseWrapper } from 'app/core/models/device-details-response-wrapper';
+import { DeviceErrorLogResponseWrapper } from 'app/core/models/device-error-log-model';
 import { DeviceSelfTestsResponseWrapper } from 'app/core/models/device-selftests-response-wrapper';
 import { PerformanceResponseWrapper } from 'app/core/models/measurements/performance-model';
 import { ReplacementRiskResponseWrapper } from 'app/core/models/replacement-risk-model';
@@ -99,5 +100,9 @@ export class DetailService {
 
     getSelfTestData(deviceId: string): Observable<DeviceSelfTestsResponseWrapper> {
         return this._httpClient.get<DeviceSelfTestsResponseWrapper>(getBasePath() + `/api/device/${deviceId}/selftest`);
+    }
+
+    getErrorLog(deviceId: string): Observable<DeviceErrorLogResponseWrapper> {
+        return this._httpClient.get<DeviceErrorLogResponseWrapper>(getBasePath() + `/api/device/${deviceId}/error-log`);
     }
 }

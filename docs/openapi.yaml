@@ -578,6 +578,24 @@ paths:
       responses:
         "200":
           description: Reserved endpoint
+  /api/device/{id}/error-log:
+    get:
+      tags: [Devices]
+      summary: Get the error log of an ATA or NVMe device
+      description: Returns the error log the drive reported in its latest SMART upload. The log is informational and does not affect the device status.
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+      responses:
+        "200":
+          description: Error log, or null when the drive never reported one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceErrorLogResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
   /api/device/{id}/details:
     get:
       tags: [Devices]
@@ -2444,6 +2462,79 @@ components:
         has_failures:
           type: boolean
       required: [status, has_result, latest_observed_at, has_failures]
+    DeviceErrorLogResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            error_log:
+              nullable: true
+              allOf:
+                - $ref: "#/components/schemas/DeviceErrorLog"
+          required: [error_log]
+      required: [success, data]
+    DeviceErrorLog:
+      type: object
+      properties:
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        device_id:
+          type: string
+        source:
+          type: string
+          enum: [ata_extended, ata_summary, nvme]
+          description: Log the count and entries come from. Each log has its own counter.
+        count:
+          type: integer
+          format: int64
+          description: Errors the drive counted over its life. ATA counters are 16-bit and can wrap.
+        observed_at:
+          type: integer
+          format: int64
+          description: Unix time of the upload the log comes from.
+        last_increase_at:
+          type: integer
+          format: int64
+          nullable: true
+          description: Unix time of the upload that showed the latest rise of count, or null when no rise was seen since the count started over.
+        last_increase_by:
+          type: integer
+          format: int64
+          description: Size of the latest rise, or 0.
+        entries:
+          type: array
+          description: Newest entries, newest first. Drives keep fewer entries than they count.
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/DeviceErrorLogEntry"
+      required: [device_id, source, count, observed_at, last_increase_at, last_increase_by, entries]
+    DeviceErrorLogEntry:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Position of the error in the drive's lifetime count.
+        description:
+          type: string
+          description: Error text from smartctl, with the LBA when the drive recorded one.
+        lifetime_hours:
+          type: integer
+          nullable: true
+          description: Raw 16-bit power-on hours counter of an ATA drive. Null on NVMe.
+        effective_lifetime_hours:
+          type: integer
+          format: int64
+          nullable: true
+          description: Absolute power-on age, or null when it is unknown or a counter rollover cannot be ruled out.
+      required: [number, description, lifetime_hours, effective_lifetime_hours]
     PerformanceUploadRequest:
       type: object
       properties:

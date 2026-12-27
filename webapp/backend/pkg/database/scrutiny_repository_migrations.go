@@ -45,6 +45,7 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261027000000"
 	m20261223000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261223000000"
 	m20261225000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261225000000"
+	m20261227000000 "github.com/analogj/scrutiny/webapp/backend/pkg/database/migrations/m20261227000000"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/deviceid"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
@@ -1792,6 +1793,7 @@ func (sr *scrutinyRepository) schemaMigrations(ctx context.Context) []*gormigrat
 		{ID: "m20261223000000", Migrate: m20261223000000.Migrate},                // add devices.replacement_risk_score (#1260)
 		{ID: "m20261225000000", Migrate: m20261225000000.Migrate},                // add acknowledged_errors to zfs_pools and btrfs_filesystems (#1136)
 		{ID: "m20261226000000", Migrate: migrateAutoArchiveSetting},              // seed the auto-archive setting (#973)
+		{ID: "m20261227000000", Migrate: m20261227000000.Migrate},                // add device_error_logs table (#919)
 	}
 }
 

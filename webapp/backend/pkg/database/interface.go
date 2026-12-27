@@ -77,6 +77,8 @@ type DeviceRepo interface {
 	GetSmartAttributeHistory(ctx context.Context, deviceID string, durationKey string, selectEntries int, selectEntriesOffset int, attributes []string) ([]measurements.Smart, error)
 	GetDeviceSelfTests(ctx context.Context, deviceID string) ([]models.DeviceSelfTest, error)
 	GetLatestDeviceSelfTest(ctx context.Context, deviceID string) (*models.DeviceSelfTest, error)
+	// GetDeviceErrorLog returns the error log the drive last reported, or nil when it never reported one.
+	GetDeviceErrorLog(ctx context.Context, deviceID string) (*models.DeviceErrorLog, error)
 	// GetPreviousSmartSubmission returns the previous raw SMART submission (without daily aggregation)
 	// for use in repeat notification detection. Returns the submission before the most recent one.
 	GetPreviousSmartSubmission(ctx context.Context, deviceID string) ([]measurements.Smart, error)

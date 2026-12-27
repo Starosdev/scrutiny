@@ -426,6 +426,21 @@ func (mr *MockDeviceRepoMockRecorder) GetDeviceDetails(ctx, deviceID any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeviceDetails", reflect.TypeOf((*MockDeviceRepo)(nil).GetDeviceDetails), ctx, deviceID)
 }
 
+// GetDeviceErrorLog mocks base method.
+func (m *MockDeviceRepo) GetDeviceErrorLog(ctx context.Context, deviceID string) (*models.DeviceErrorLog, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeviceErrorLog", ctx, deviceID)
+	ret0, _ := ret[0].(*models.DeviceErrorLog)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeviceErrorLog indicates an expected call of GetDeviceErrorLog.
+func (mr *MockDeviceRepoMockRecorder) GetDeviceErrorLog(ctx, deviceID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeviceErrorLog", reflect.TypeOf((*MockDeviceRepo)(nil).GetDeviceErrorLog), ctx, deviceID)
+}
+
 // GetDeviceSelfTests mocks base method.
 func (m *MockDeviceRepo) GetDeviceSelfTests(ctx context.Context, deviceID string) ([]models.DeviceSelfTest, error) {
 	m.ctrl.T.Helper()

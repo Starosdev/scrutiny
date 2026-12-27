@@ -13,6 +13,7 @@ import { AfterViewInit, ChangeDetectorRef, Component, HostListener, LOCALE_ID, O
 import { DatePipe, Location, formatDate, NgClass, NgTemplateOutlet, UpperCasePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { AppConfig } from 'app/core/config/app.config';
+import { DeviceErrorLogModel } from 'app/core/models/device-error-log-model';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
 import { DetailService } from './detail.service';
 import { DetailSettingsComponent } from 'app/layout/common/detail-settings/detail-settings.component';
@@ -182,11 +183,13 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly changes = inject(ChangeDetectorRef);
     riskError = false;
     testsError = false;
+    errorLogError = false;
     benchmarkError = false;
 
     retryReports(): void {
         if (this.riskError) this._loadReplacementRisk(this.device.device_id);
         if (this.testsError) this._loadSelfTests(this.device.device_id);
+        if (this.errorLogError) this._loadErrorLog(this.device.device_id);
         if (this.benchmarkError) this._loadPerformanceData(this.device.device_id, this.perfDurationKey);
     }
     readonly register = inject(RegisterState);
@@ -270,6 +273,9 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     selfTestsLoading = false;
     selfTestsLoaded = false;
 
+    errorLog: DeviceErrorLogModel | null = null;
+    errorLogLoading = false;
+
     // Performance benchmarks
     performanceHistory: PerformanceModel[] = [];
     performanceBaseline: PerformanceBaselineModel | null = null;
@@ -334,6 +340,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
             this.detailsLoaded.next();
             this.changes.markForCheck();
             this.testsError = false;
+            this.errorLogError = false;
             this.reloadFailed = false;
             if (this.device?.device_id !== respWrapper.data.device.device_id) {
                 this.deviceChanged.next();
@@ -341,6 +348,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                 this.section = 'Evidence';
                 this.expandedAttribute = null;
                 this.selfTests = [];
+                this.errorLog = null;
                 this.replacementRisk = null;
                 this.performanceHistory = [];
                 this.performanceEverLoaded = false;
@@ -382,6 +390,8 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                 this.selfTestsLoaded = true;
                 this.selfTestsLoading = false;
             }
+
+            if (this.hasErrorLogSupport()) this._loadErrorLog(this.device.device_id);
         });
     }
 
@@ -445,8 +455,10 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     get secondarySections(): string[] {
-        const sections = ['Temperature', 'Benchmarks', 'Filesystems', 'Identity', 'Risk'];
-        return this.isEmmc() ? sections.slice(1) : sections;
+        const sections = ['Benchmarks', 'Filesystems', 'Identity', 'Risk'];
+        if (!this.isEmmc()) sections.unshift('Temperature');
+        if (this.hasErrorLogSupport()) sections.unshift('Error log');
+        return sections;
     }
     get hasFailureReason(): boolean {
         return this.evidence.some((row) => !!row.attr.status_reason && this.getAttributeStatusName(row.attr.status) === 'failed');
@@ -796,6 +808,17 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     hasSelfTestSupport(): boolean {
         return this.isAta() || this.isScsi();
+    }
+
+    /** SCSI drives keep error counters, which are in the attribute table, but no error log. */
+    hasErrorLogSupport(): boolean {
+        return this.isAta() || this.isNvme();
+    }
+
+    /** True for a week after the count rose, so a rise outlives the next upload. */
+    get errorLogRoseRecently(): boolean {
+        const rise = this.errorLog?.last_increase_at;
+        return !!rise && Date.now() / 1000 - rise < 7 * 24 * 60 * 60;
     }
 
     filesystemUsageClass = filesystemUsageClass;
@@ -1244,7 +1267,7 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
         };
     }
 
-    selfTestAgeTooltip(selfTest: DeviceSelfTestModel): string {
+    selfTestAgeTooltip(selfTest: Pick<DeviceSelfTestModel, 'lifetime_hours' | 'effective_lifetime_hours'>): string {
         const raw = `Controller lifetime: ${selfTest.lifetime_hours} hours.`;
         if (selfTest.effective_lifetime_hours == null) {
             return `${raw} Absolute power-on age is unknown because the lifetime counter may have wrapped or power-on context is unavailable.`;
@@ -1309,6 +1332,27 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
                     this.selfTests = [];
                     this.selfTestsLoading = false;
                     this.selfTestsLoaded = true;
+                },
+            });
+    }
+
+    private _loadErrorLog(deviceId: string): void {
+        this.errorLogError = false;
+        this.errorLogLoading = true;
+        this._detailService
+            .getErrorLog(deviceId)
+            .pipe(takeUntil(this.detailsLoaded), takeUntil(this._unsubscribeAll))
+            .subscribe({
+                next: (resp) => {
+                    this.changes.markForCheck();
+                    this.errorLog = resp?.data?.error_log ?? null;
+                    this.errorLogLoading = false;
+                },
+                error: () => {
+                    this.changes.markForCheck();
+                    this.errorLogError = true;
+                    this.errorLog = null;
+                    this.errorLogLoading = false;
                 },
             });
     }

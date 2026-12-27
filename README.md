@@ -613,6 +613,17 @@ Scrutiny now retains ATA and SCSI/SAS SMART self-test log entries that are alrea
 - This feature records and displays history only; it does not trigger or schedule drive self-tests from the web UI
 - See [PR #848](https://github.com/Starosdev/scrutiny/pull/848) for background on SCSI/SAS self-test history and endurance handling
 
+## SMART Error Log
+
+The drive detail page of ATA and NVMe drives shows the errors the drive recorded itself, such as an unreadable sector with its address and the drive's power-on age at that moment. Scrutiny reads them from normal SMART uploads, so only the server needs this version.
+
+- The page shows the drive's total count and its newest entries: up to 8 on ATA and 16 on NVMe with the default collector command
+- A rise of the count is marked for a week after the upload that first showed it
+- The log is informational. It does not change the drive status or send notifications, because drives also log harmless errors. Many NVMe drives count every command they do not support
+- NVMe drives do not record when an error happened. Some clear the entries when they lose power but keep the total
+- SCSI/SAS drives report error counters in the attribute table instead
+- The API route is `GET /api/device/{id}/error-log`
+
 ## SMART Attribute Overrides
 
 Scrutiny allows you to customize how individual SMART attributes are evaluated. Use this to suppress false positives, ignore noisy attributes, force specific statuses, or set custom warning/failure thresholds.
