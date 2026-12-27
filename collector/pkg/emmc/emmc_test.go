@@ -65,6 +65,19 @@ func TestCardsKeepsChipWithOneMemoryType(t *testing.T) {
 	require.Len(t, fakeHost(t, "mmcblk0", true, map[string]string{"device/life_time": "0x02 0x00\n"}).Cards(), 1)
 }
 
+func TestFirmwareVersion(t *testing.T) {
+	for raw, want := range map[string]string{
+		"0xb35233305502ca1c": "R30U (0xb35233305502ca1c)", // NanoPi Zero2, 64 GB
+		"0x3132333435363738": "12345678 (0x3132333435363738)",
+		"0x1100000000000000": "0x1100000000000000",
+		"0x4142430000000000": "0x4142430000000000", // three characters can be chance
+		"0x6":                "0x6",
+		"":                   "",
+	} {
+		require.Equal(t, want, firmwareVersion(raw), raw)
+	}
+}
+
 func TestParseHealth(t *testing.T) {
 	register := make([]byte, 512)
 	register[192], register[267], register[268], register[269] = 8, 2, 10, 11

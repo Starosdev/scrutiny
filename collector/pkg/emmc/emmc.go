@@ -3,6 +3,7 @@
 package emmc
 
 import (
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -33,6 +34,10 @@ const (
 // diskName matches the whole chip only. Its partitions (mmcblk0p1), boot areas (mmcblk0boot0)
 // and RPMB are not separate chips, and the kernel refuses the health command on them.
 var diskName = regexp.MustCompile(`^mmcblk\d+$`)
+
+// readableText matches text in a firmware version. Four characters or more, because a shorter
+// match is often chance.
+var readableText = regexp.MustCompile(`[0-9A-Za-z.]{4,}`)
 
 var errNoHealth = errors.New("the eMMC chip does not report health values")
 
@@ -103,7 +108,7 @@ func (h Host) Card(name string) (Card, bool) {
 		Model:    h.attribute(name, "device/name"),
 		Serial:   h.attribute(name, "device/serial"),
 		CID:      strings.ToLower(h.attribute(name, "device/cid")),
-		Firmware: h.attribute(name, "device/fwrev"),
+		Firmware: firmwareVersion(h.attribute(name, "device/fwrev")),
 		Capacity: sectors * 512, // sysfs counts 512 byte sectors whatever the block size is
 	}, true
 }
@@ -114,6 +119,19 @@ func (h Host) attribute(name, attribute string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(value))
+}
+
+// firmwareVersion puts the readable part of a firmware version before the raw value. The kernel
+// prints the version as hexadecimal bytes, and some makers store text in them.
+func firmwareVersion(raw string) string {
+	version, err := hex.DecodeString(strings.TrimPrefix(raw, "0x"))
+	if err != nil {
+		return raw // kernels print a version older than eMMC 5.0 as a number, such as 0x6
+	}
+	if text := readableText.Find(version); text != nil {
+		return string(text) + " (" + raw + ")"
+	}
+	return raw
 }
 
 // hasReading reports whether a sysfs value such as "0x01 0x00" has a part that is not zero,
