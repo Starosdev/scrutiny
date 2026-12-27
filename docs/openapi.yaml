@@ -2716,6 +2716,12 @@ components:
               minimum: 0
               maximum: 3650
               description: Archive a drive that has not reported for this many days. 0 turns it off. `web.devices.auto_archive_stale_days` takes precedence when it is above 0.
+            self_test_max_age_days:
+              type: integer
+              minimum: 0
+              maximum: 3650
+              default: 0
+              description: Warn on the drive page when the last completed short or long self-test is older than this many days of power-on time. 0 turns the warning off. It sends no notification.
             heartbeat_enabled:
               type: boolean
             heartbeat_interval_hours:

@@ -2,6 +2,7 @@ import { DashboardDeviceArchiveDialogComponent } from 'app/layout/common/dashboa
 import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
 import { DashboardDeviceDeleteDialogComponent } from 'app/layout/common/dashboard-device-delete-dialog/dashboard-device-delete-dialog.component';
 import { staleReading } from '../dashboard/register/drive-health';
+import { selfTestAgeHours } from './self-test-age';
 import { InterfaceService } from 'app/core/interface.service';
 import { RegisterState } from '../dashboard/register/register-state.service';
 import { Router, RouterLink } from '@angular/router';
@@ -808,6 +809,16 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     hasSelfTestSupport(): boolean {
         return this.isAta() || this.isScsi();
+    }
+
+    /** Power-on hours since the last completed short or long self-test, or null when unknown. */
+    get selfTestAge(): number | null {
+        return selfTestAgeHours(this.selfTests, this.smart_results?.[0]?.power_on_hours, this.isScsi());
+    }
+
+    get selfTestOverdue(): boolean {
+        const limitDays = this.config?.metrics?.self_test_max_age_days ?? 0;
+        return limitDays > 0 && this.selfTestAge !== null && this.selfTestAge > limitDays * 24;
     }
 
     /** SCSI drives keep error counters, which are in the attribute table, but no error log. */
