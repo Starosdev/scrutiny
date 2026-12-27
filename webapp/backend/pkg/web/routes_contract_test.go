@@ -48,6 +48,7 @@ var routeScopes = map[string]string{
 	"POST /api/device/:id/smart":                     models.APITokenScopeCollector,
 	"POST /api/device/:id/selftest":                  models.APITokenScopeCollector,
 	"GET /api/device/:id/selftest":                   models.APITokenScopeRead,
+	"GET /api/device/:id/error-log":                  models.APITokenScopeRead,
 	"GET /api/device/:id/details":                    models.APITokenScopeRead,
 	"POST /api/device/:id/archive":                   models.APITokenScopeAdmin,
 	"POST /api/device/:id/unarchive":                 models.APITokenScopeAdmin,

@@ -28,6 +28,7 @@ import { PerformanceModel } from 'app/core/models/measurements/performance-model
 import { waitFor } from 'app/shared/testing/wait-for';
 import { DeviceModel } from 'app/core/models/device-model';
 import { AppConfig, AttributeOverride } from 'app/core/config/app.config';
+import { DeviceErrorLogModel } from 'app/core/models/device-error-log-model';
 import { DeviceSelfTestModel } from 'app/core/models/device-selftest-model';
 import { SharedModule } from 'app/shared/shared.module';
 import { DetailSettingsModule } from 'app/layout/common/detail-settings/detail-settings.module';
@@ -56,7 +57,7 @@ describe('DetailComponent', () => {
             theme: 'light',
         };
 
-        mockDetailService = jasmine.createSpyObj('DetailService', ['resetStatus', 'getData', 'getSelfTestData', 'getPerformanceData', 'getReplacementRisk'], {
+        mockDetailService = jasmine.createSpyObj('DetailService', ['resetStatus', 'getData', 'getSelfTestData', 'getErrorLog', 'getPerformanceData', 'getReplacementRisk'], {
             data$: dataSubject.asObservable(),
         });
         mockDetailService.getSelfTestData.and.returnValue(
@@ -68,6 +69,7 @@ describe('DetailComponent', () => {
                 },
             })
         );
+        mockDetailService.getErrorLog.and.returnValue(of({ success: true, data: { error_log: null } }));
         mockDetailService.getPerformanceData.and.returnValue(of({ success: true, data: { history: [], baseline: null } }));
         mockDetailService.getReplacementRisk.and.returnValue(of({ success: true, data: null }));
         mockConfigService = jasmine.createSpyObj('ScrutinyConfigService', [], {
@@ -183,6 +185,93 @@ describe('DetailComponent', () => {
         expect(mockDetailService.getSelfTestData).not.toHaveBeenCalled();
         expect(component.selfTests).toEqual([]);
         expect(component.selfTestsLoaded).toBeTrue();
+    });
+
+    describe('error log', () => {
+        const now = Math.floor(Date.now() / 1000);
+        const day = 24 * 60 * 60;
+        const ataLog: DeviceErrorLogModel = {
+            device_id: 'disk',
+            source: 'ata_extended',
+            count: 1342,
+            observed_at: now,
+            last_increase_at: now - day,
+            last_increase_by: 2,
+            entries: [
+                { number: 1342, description: 'Error: UNC at LBA = 0x00008f98 = 36760', lifetime_hours: 48, effective_lifetime_hours: 48 },
+                { number: 1341, description: 'Error: ABRT', lifetime_hours: 40, effective_lifetime_hours: null },
+            ],
+        };
+        const open = (classic: boolean, protocol: string, log: DeviceErrorLogModel | null): string => {
+            mockDetailService.getErrorLog.and.returnValue(of({ success: true, data: { error_log: log } }));
+            Object.assign(TestBed.inject(InterfaceService), { classic });
+            fixture = TestBed.createComponent(DetailComponent);
+            component = fixture.componentInstance;
+            component.ngOnInit();
+            dataSubject.next({ data: { device: { device_id: 'disk', device_protocol: protocol }, smart_results: [] }, metadata: {} });
+            fixture.detectChanges();
+            return fixture.nativeElement.textContent;
+        };
+
+        for (const classic of [true, false]) {
+            it(`lists the logged errors in ${classic ? 'Classic' : 'the new interface'}`, () => {
+                const summary = open(classic, 'ATA', ataLog);
+                if (!classic) {
+                    expect(summary).toMatch(/Logged errors\s*1,342\s*\(\+2 on /);
+                    component.section = 'Error log';
+                    fixture.changeDetectorRef.markForCheck();
+                    fixture.detectChanges();
+                }
+                const text = fixture.nativeElement.textContent;
+                expect(text).toContain('1,342 logged in total');
+                expect(text).toContain('Error: UNC at LBA = 0x00008f98 = 36760');
+                expect(text).toContain('2 days');
+                expect(text).toContain('Unknown (may be wrapped)');
+                expect(text).not.toContain('NVMe drives also count');
+            });
+        }
+
+        it('lists the logged errors on a phone', () => {
+            open(true, 'ATA', ataLog);
+            component.isMobile = true;
+            fixture.changeDetectorRef.markForCheck();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.textContent).toMatch(/Error 1342\s*· Power-on age:\s*2 days/);
+        });
+
+        it('stops marking a rise after a week', () => {
+            expect(open(false, 'ATA', { ...ataLog, last_increase_at: now - 8 * day })).not.toContain('(+2 on');
+            expect(component.errorLogRoseRecently).toBeFalse();
+        });
+
+        it('tells an empty log from a missing one', () => {
+            const empty = { ...ataLog, count: 0, last_increase_at: null, entries: [] };
+            expect(open(true, 'ATA', empty)).toContain('No errors logged.');
+            expect(open(true, 'ATA', null)).toContain('This drive did not report an error log.');
+        });
+
+        it('explains NVMe totals and a log without entries', () => {
+            const text = open(true, 'NVMe', { ...ataLog, source: 'nvme', entries: [] });
+            expect(text).toContain('NVMe drives also count commands they do not support');
+            expect(text).toContain('holds no details about them');
+        });
+
+        it('does not ask for an error log on SCSI and eMMC', () => {
+            for (const protocol of ['SCSI', 'eMMC']) {
+                expect(open(true, protocol, null)).not.toContain('SMART Error Log');
+                expect(component.secondarySections).not.toContain('Error log');
+            }
+            expect(mockDetailService.getErrorLog).not.toHaveBeenCalled();
+        });
+
+        it('reports a failed request', () => {
+            open(true, 'ATA', ataLog);
+            mockDetailService.getErrorLog.and.returnValue(throwError(() => new Error('unavailable')));
+            component.errorLogError = true;
+            component.retryReports();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.textContent).toContain('Error log unavailable.');
+        });
     });
 
     describe('self-test power-on age', () => {
@@ -596,11 +685,13 @@ describe('DetailComponent', () => {
         component.retryReports();
         expect(mockDetailService.getReplacementRisk).not.toHaveBeenCalled();
         component.testsError = true;
+        component.errorLogError = true;
         component.benchmarkError = true;
         component.riskError = true;
         component.retryReports();
         expect(mockDetailService.getReplacementRisk).toHaveBeenCalled();
         expect(mockDetailService.getSelfTestData).toHaveBeenCalled();
+        expect(mockDetailService.getErrorLog).toHaveBeenCalled();
         expect(mockDetailService.getPerformanceData).toHaveBeenCalled();
     });
 

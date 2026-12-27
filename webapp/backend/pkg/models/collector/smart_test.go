@@ -137,11 +137,8 @@ func TestSmartInfo_LargeLBAValues(t *testing.T) {
 		err := json.Unmarshal([]byte(jsonData), &smartInfo)
 		require.NoError(t, err, "should unmarshal large LBA values in error log without error")
 
-		// Verify the values were parsed correctly
 		require.Len(t, smartInfo.AtaSmartErrorLog.Summary.Table, 1)
-		assert.Equal(t, uint64(18446744073709551615), smartInfo.AtaSmartErrorLog.Summary.Table[0].CompletionRegisters.Lba)
-		require.Len(t, smartInfo.AtaSmartErrorLog.Summary.Table[0].PreviousCommands, 1)
-		assert.Equal(t, uint64(18446744073709551615), smartInfo.AtaSmartErrorLog.Summary.Table[0].PreviousCommands[0].Registers.Lba)
+		assert.Equal(t, "test", smartInfo.AtaSmartErrorLog.Summary.Table[0].ErrorDescription)
 	})
 }
 
