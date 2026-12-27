@@ -63,6 +63,8 @@ func UpdateBtrfsFilesystemLabel(c *gin.Context) {
 		return
 	}
 
+	publishMqttBtrfsFilesystem(c, deviceRepo, logger, uuid)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
@@ -83,6 +85,8 @@ func DeleteBtrfsFilesystem(c *gin.Context) {
 		return
 	}
 
+	removeMqttBtrfsFilesystem(c, uuid)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
@@ -99,6 +103,11 @@ func updateBtrfsArchived(c *gin.Context, archived bool) {
 		logger.Errorln("An error occurred while updating Btrfs archive state", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 		return
+	}
+	if archived {
+		removeMqttBtrfsFilesystem(c, uuid)
+	} else {
+		publishMqttBtrfsFilesystem(c, deviceRepo, logger, uuid)
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

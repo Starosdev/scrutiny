@@ -51,6 +51,8 @@ func UploadBtrfsMetrics(c *gin.Context) {
 		maybeNotifyBtrfs(c, deviceRepo, logger, previous, &filesystem, false)
 	}
 
+	publishMqttBtrfsFilesystem(c, deviceRepo, logger, uuid)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 

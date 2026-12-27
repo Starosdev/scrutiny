@@ -98,6 +98,7 @@ type DeviceRepo interface {
 
 	RegisterBtrfsFilesystem(ctx context.Context, filesystem *models.BtrfsFilesystem) error
 	GetBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error)
+	GetAllBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error)
 	GetBtrfsFilesystemDetails(ctx context.Context, uuid string) (models.BtrfsFilesystem, error)
 	UpdateBtrfsFilesystemArchived(ctx context.Context, uuid string, archived bool) error
 	UpdateBtrfsFilesystemMuted(ctx context.Context, uuid string, muted bool) error

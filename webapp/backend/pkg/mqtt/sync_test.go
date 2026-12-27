@@ -14,10 +14,20 @@ import (
 
 type syncRepository struct {
 	database.DeviceRepo
-	calls   atomic.Int32
-	entered chan struct{}
-	release chan struct{}
-	err     error
+	calls       atomic.Int32
+	entered     chan struct{}
+	release     chan struct{}
+	err         error
+	pools       map[string]*models.ZFSPool
+	filesystems []models.BtrfsFilesystem
+}
+
+func (r *syncRepository) GetAllZFSPoolsSummary(context.Context) (map[string]*models.ZFSPool, error) {
+	return r.pools, nil
+}
+
+func (r *syncRepository) GetAllBtrfsFilesystems(context.Context) ([]models.BtrfsFilesystem, error) {
+	return r.filesystems, nil
 }
 
 func (r *syncRepository) GetSummary(context.Context) (map[string]*models.DeviceSummary, error) {

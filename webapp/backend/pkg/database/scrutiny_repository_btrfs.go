@@ -102,6 +102,15 @@ func (sr *scrutinyRepository) GetBtrfsFilesystems(ctx context.Context) ([]models
 	return filesystems, nil
 }
 
+// GetAllBtrfsFilesystems returns active and archived filesystems with their devices.
+func (sr *scrutinyRepository) GetAllBtrfsFilesystems(ctx context.Context) ([]models.BtrfsFilesystem, error) {
+	filesystems := []models.BtrfsFilesystem{}
+	if err := sr.gormClient.WithContext(ctx).Preload("Devices").Find(&filesystems).Error; err != nil {
+		return nil, fmt.Errorf("could not get Btrfs filesystems from DB: %w", err)
+	}
+	return filesystems, nil
+}
+
 func (sr *scrutinyRepository) GetBtrfsFilesystemDetails(ctx context.Context, uuid string) (models.BtrfsFilesystem, error) {
 	var filesystem models.BtrfsFilesystem
 	if err := sr.gormClient.WithContext(ctx).Where(queryUUID, uuid).First(&filesystem).Error; err != nil {

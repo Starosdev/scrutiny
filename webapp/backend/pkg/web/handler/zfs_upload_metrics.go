@@ -67,6 +67,8 @@ func UploadZFSPoolMetrics(c *gin.Context) {
 		}
 	}
 
+	publishMqttZFSPool(c, deviceRepo, logger, guid)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 

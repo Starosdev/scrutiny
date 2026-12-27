@@ -248,3 +248,7 @@ The Btrfs monitoring feature exposes the following API endpoints:
 | POST | `/api/btrfs/filesystem/:uuid/unacknowledge` | Clear the acknowledgment |
 | POST | `/api/btrfs/filesystem/:uuid/label` | Set a custom label for a filesystem |
 | DELETE | `/api/btrfs/filesystem/:uuid` | Delete a filesystem and its data |
+
+## Home Assistant
+
+When the MQTT integration is on, each filesystem appears as its own Home Assistant device. See [Home Assistant Integration](../README.md#entities-per-zfs-pool-and-btrfs-filesystem) for the entities and for how to turn this off.

@@ -31,6 +31,8 @@ func ArchiveZFSPool(c *gin.Context) {
 		return
 	}
 
+	removeMqttZFSPool(c, guid)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
@@ -52,6 +54,8 @@ func UnarchiveZFSPool(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 		return
 	}
+
+	publishMqttZFSPool(c, deviceRepo, logger, guid)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
@@ -158,6 +162,8 @@ func UpdateZFSPoolLabel(c *gin.Context) {
 		return
 	}
 
+	publishMqttZFSPool(c, deviceRepo, logger, guid)
+
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
@@ -179,6 +185,8 @@ func DeleteZFSPool(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 		return
 	}
+
+	removeMqttZFSPool(c, guid)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
