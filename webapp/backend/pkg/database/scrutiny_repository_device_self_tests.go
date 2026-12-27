@@ -48,6 +48,9 @@ func selfTestLifetimeBounds(entries []collector.AtaSmartSelfTestLogEntry, powerO
 		minimum[i] = lower
 	}
 	upper := powerOnHours
+	// Some drives stop the counter at its limit instead of starting over. Every later entry
+	// then has the same value, so it gives no age unless a newer entry shows a rollover.
+	stopped := powerOnHours >= selfTestLifetimePeriod
 	for i, entry := range entries {
 		raw := int64(entry.LifetimeHours)
 		upper -= (upper%selfTestLifetimePeriod - raw + selfTestLifetimePeriod) % selfTestLifetimePeriod
@@ -58,6 +61,10 @@ func selfTestLifetimeBounds(entries []collector.AtaSmartSelfTestLogEntry, powerO
 			return minimum, maximum
 		}
 		maximum[i] = upper
+		stopped = stopped && raw == selfTestLifetimePeriod-1
+		if stopped {
+			maximum[i] = -1
+		}
 	}
 	return minimum, maximum
 }
