@@ -2,6 +2,23 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.3.0](https://github.com/Starosdev/scrutiny/compare/v2.2.0...v2.3.0) (2026-12-27)
+
+### Features
+
+* monitor the health of eMMC chips ([#1318](https://github.com/Starosdev/scrutiny/issues/1318)) ([e0bb87e](https://github.com/Starosdev/scrutiny/commit/e0bb87ef960ff096080d162a564eb7dcdba17545))
+* **mqtt:** publish ZFS pools and Btrfs filesystems to Home Assistant ([#1327](https://github.com/Starosdev/scrutiny/issues/1327)) ([4f6f399](https://github.com/Starosdev/scrutiny/commit/4f6f399a2fc4d2685e1c42aa13ae3cbd71954233))
+* show the SMART error log on the drive page ([#1320](https://github.com/Starosdev/scrutiny/issues/1320)) ([ba0a4f8](https://github.com/Starosdev/scrutiny/commit/ba0a4f8fe3543193f2bbbacce01b5aaec47934eb))
+* **ui:** warn when a drive's self-test is overdue ([#1328](https://github.com/Starosdev/scrutiny/issues/1328)) ([ba3de51](https://github.com/Starosdev/scrutiny/commit/ba3de5157a315c399ee2b3750c4ea1d97d7a8586))
+
+### Bug Fixes
+
+* **backend:** do not show an old age for tests logged by a stopped hour counter ([#1332](https://github.com/Starosdev/scrutiny/issues/1332)) ([06c4b8a](https://github.com/Starosdev/scrutiny/commit/06c4b8a61011736139e508ca9aa98aae48b52de4))
+* **ci:** build the beta images after master is synced into beta ([#1316](https://github.com/Starosdev/scrutiny/issues/1316)) ([4dc0d7a](https://github.com/Starosdev/scrutiny/commit/4dc0d7ad0a728e0c62205929d204a03cc6aad39d))
+* **collector:** show the readable part of an eMMC firmware version ([#1330](https://github.com/Starosdev/scrutiny/issues/1330)) ([84c00f3](https://github.com/Starosdev/scrutiny/commit/84c00f3c842e844590a6099549471b56f2930913))
+* **frontend:** say when a pool or array change cannot be saved ([#1317](https://github.com/Starosdev/scrutiny/issues/1317)) ([5044671](https://github.com/Starosdev/scrutiny/commit/5044671584cb887dee3be74cb71ad224d41a26e5))
+* redact more secrets, lock settings, and correct drive identity and SSD scoring ([#1326](https://github.com/Starosdev/scrutiny/issues/1326)) ([a34b737](https://github.com/Starosdev/scrutiny/commit/a34b737d9726f2eb20a9c17aacf849a967d24abe))
+
 ## [2.2.0](https://github.com/Starosdev/scrutiny/compare/v2.1.0...v2.2.0) (2026-12-27)
 
 ### Features
