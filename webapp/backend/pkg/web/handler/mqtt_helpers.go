@@ -5,7 +5,6 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/mqtt"
 	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus"
 )
 
 // mqttPublisher returns the publisher, or nil when the MQTT integration is off.
@@ -35,19 +34,11 @@ func publishMqttDeviceDiscovery(c *gin.Context, device *models.Device) {
 	}
 }
 
-// publishMqttZFSPool publishes the stored pool to Home Assistant. It reads the pool back because the
-// label and archived state are only in the database, not in an upload.
-func publishMqttZFSPool(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, guid string) {
-	pub := mqttPublisher(c)
-	if pub == nil || !pub.PoolsEnabled() {
-		return
+// publishMqttZFSPool publishes the stored pool to Home Assistant.
+func publishMqttZFSPool(c *gin.Context, deviceRepo database.DeviceRepo, guid string) {
+	if pub := mqttPublisher(c); pub != nil {
+		pub.PublishZFSPool(c, deviceRepo, guid)
 	}
-	pool, err := deviceRepo.GetZFSPoolDetails(c, guid)
-	if err != nil {
-		logger.Warnf("MQTT: could not read ZFS pool %s: %v", guid, err)
-		return
-	}
-	pub.PublishZFSPool(&pool)
 }
 
 // removeMqttZFSPool removes a pool from Home Assistant.
@@ -58,17 +49,10 @@ func removeMqttZFSPool(c *gin.Context, guid string) {
 }
 
 // publishMqttBtrfsFilesystem publishes the stored filesystem to Home Assistant.
-func publishMqttBtrfsFilesystem(c *gin.Context, deviceRepo database.DeviceRepo, logger *logrus.Entry, uuid string) {
-	pub := mqttPublisher(c)
-	if pub == nil || !pub.PoolsEnabled() {
-		return
+func publishMqttBtrfsFilesystem(c *gin.Context, deviceRepo database.DeviceRepo, uuid string) {
+	if pub := mqttPublisher(c); pub != nil {
+		pub.PublishBtrfsFilesystem(c, deviceRepo, uuid)
 	}
-	filesystem, err := deviceRepo.GetBtrfsFilesystemDetails(c, uuid)
-	if err != nil {
-		logger.Warnf("MQTT: could not read Btrfs filesystem %s: %v", uuid, err)
-		return
-	}
-	pub.PublishBtrfsFilesystem(&filesystem)
 }
 
 // removeMqttBtrfsFilesystem removes a filesystem from Home Assistant.

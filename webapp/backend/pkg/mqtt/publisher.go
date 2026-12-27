@@ -24,6 +24,7 @@ type Publisher struct {
 	retain      bool
 	pools       bool
 	syncMu      sync.Mutex
+	poolMu      sync.Mutex
 	mu          sync.RWMutex
 }
 

@@ -198,33 +198,57 @@ func (d *poolDevice) discoveryMessages(topicPrefix string) []DiscoveryMessage {
 	return messages
 }
 
-// PoolsEnabled reports whether ZFS pools and Btrfs filesystems are published to Home Assistant.
-func (p *Publisher) PoolsEnabled() bool {
-	return p.pools
+// PublishZFSPool publishes discovery and state for the stored pool, or removes it from HA when it is archived.
+// The lock covers the read as well: an archive or delete that commits after the read then removes the pool
+// after this publish instead of before it.
+func (p *Publisher) PublishZFSPool(ctx context.Context, deviceRepo database.DeviceRepo, guid string) {
+	if !p.pools {
+		return
+	}
+	p.poolMu.Lock()
+	defer p.poolMu.Unlock()
+
+	pool, err := deviceRepo.GetZFSPoolDetails(ctx, guid)
+	if err != nil {
+		p.logger.Warnf("MQTT: could not read ZFS pool %s: %v", guid, err)
+		return
+	}
+	p.syncPool(zfsPoolDevice(&pool), pool.Archived)
 }
 
-// PublishZFSPool publishes discovery and state for a pool, or removes it from HA when it is archived or pools are turned off.
-func (p *Publisher) PublishZFSPool(pool *models.ZFSPool) {
-	p.syncPool(zfsPoolDevice(pool), pool.Archived)
+// PublishBtrfsFilesystem does for a stored filesystem what PublishZFSPool does for a pool.
+func (p *Publisher) PublishBtrfsFilesystem(ctx context.Context, deviceRepo database.DeviceRepo, uuid string) {
+	if !p.pools {
+		return
+	}
+	p.poolMu.Lock()
+	defer p.poolMu.Unlock()
+
+	filesystem, err := deviceRepo.GetBtrfsFilesystemDetails(ctx, uuid)
+	if err != nil {
+		p.logger.Warnf("MQTT: could not read Btrfs filesystem %s: %v", uuid, err)
+		return
+	}
+	p.syncPool(btrfsFilesystemDevice(&filesystem), filesystem.Archived)
 }
 
-// PublishBtrfsFilesystem publishes discovery and state for a filesystem, or removes it from HA when it is archived or pools are turned off.
-func (p *Publisher) PublishBtrfsFilesystem(filesystem *models.BtrfsFilesystem) {
-	p.syncPool(btrfsFilesystemDevice(filesystem), filesystem.Archived)
-}
-
-// RemoveZFSPool removes a pool from HA by publishing empty retained messages.
+// RemoveZFSPool removes a pool from HA. Call it after the archive or delete is stored.
 func (p *Publisher) RemoveZFSPool(guid string) {
+	p.poolMu.Lock()
+	defer p.poolMu.Unlock()
 	p.removePool(zfsPoolDevice(&models.ZFSPool{GUID: guid}))
 }
 
-// RemoveBtrfsFilesystem removes a filesystem from HA by publishing empty retained messages.
+// RemoveBtrfsFilesystem removes a filesystem from HA. Call it after the archive or delete is stored.
 func (p *Publisher) RemoveBtrfsFilesystem(uuid string) {
+	p.poolMu.Lock()
+	defer p.poolMu.Unlock()
 	p.removePool(btrfsFilesystemDevice(&models.BtrfsFilesystem{UUID: uuid}))
 }
 
+// syncPool publishes or removes one pool. The caller holds poolMu.
 func (p *Publisher) syncPool(device *poolDevice, archived bool) {
-	if archived || !p.pools {
+	if archived {
 		p.removePool(device)
 		return
 	}
@@ -242,6 +266,7 @@ func (p *Publisher) syncPool(device *poolDevice, archived bool) {
 	p.publishPoolMessage(device, device.stateTopic(), string(state), p.retain)
 }
 
+// removePool clears every retained message of one pool. The caller holds poolMu.
 func (p *Publisher) removePool(device *poolDevice) {
 	for _, msg := range device.discoveryMessages(p.topicPrefix) {
 		if !p.publishPoolMessage(device, msg.Topic, "", true) {
@@ -263,14 +288,19 @@ func (p *Publisher) publishPoolMessage(device *poolDevice, topic, payload string
 	return true
 }
 
-// syncPools publishes every active pool and filesystem and removes the archived ones.
+// syncPools publishes every active pool and filesystem and removes the archived ones, or removes all of them
+// when pools are turned off. Each one is read again under the lock, so a change made during the sync is kept.
 func (p *Publisher) syncPools(ctx context.Context, deviceRepo database.DeviceRepo) error {
 	pools, err := deviceRepo.GetAllZFSPoolsSummary(ctx)
 	if err != nil {
 		return fmt.Errorf("MQTT: failed to load ZFS pools: %w", err)
 	}
-	for _, pool := range pools {
-		p.PublishZFSPool(pool)
+	for guid := range pools {
+		if p.pools {
+			p.PublishZFSPool(ctx, deviceRepo, guid)
+		} else {
+			p.RemoveZFSPool(guid)
+		}
 	}
 
 	filesystems, err := deviceRepo.GetAllBtrfsFilesystems(ctx)
@@ -278,7 +308,11 @@ func (p *Publisher) syncPools(ctx context.Context, deviceRepo database.DeviceRep
 		return fmt.Errorf("MQTT: failed to load Btrfs filesystems: %w", err)
 	}
 	for i := range filesystems {
-		p.PublishBtrfsFilesystem(&filesystems[i])
+		if p.pools {
+			p.PublishBtrfsFilesystem(ctx, deviceRepo, filesystems[i].UUID)
+		} else {
+			p.RemoveBtrfsFilesystem(filesystems[i].UUID)
+		}
 	}
 	return nil
 }

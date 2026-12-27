@@ -55,7 +55,7 @@ func UnarchiveZFSPool(c *gin.Context) {
 		return
 	}
 
-	publishMqttZFSPool(c, deviceRepo, logger, guid)
+	publishMqttZFSPool(c, deviceRepo, guid)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
@@ -162,7 +162,7 @@ func UpdateZFSPoolLabel(c *gin.Context) {
 		return
 	}
 
-	publishMqttZFSPool(c, deviceRepo, logger, guid)
+	publishMqttZFSPool(c, deviceRepo, guid)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

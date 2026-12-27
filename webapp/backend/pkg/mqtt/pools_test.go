@@ -52,6 +52,16 @@ func poolPublisher(pools bool) (*Publisher, *retainedClient) {
 	}, transport
 }
 
+func publishZFS(pub *Publisher, pool *models.ZFSPool) {
+	repo := &syncRepository{pools: map[string]*models.ZFSPool{pool.GUID: pool}}
+	pub.PublishZFSPool(context.Background(), repo, pool.GUID)
+}
+
+func publishBtrfs(pub *Publisher, filesystem *models.BtrfsFilesystem) {
+	repo := &syncRepository{filesystems: []models.BtrfsFilesystem{*filesystem}}
+	pub.PublishBtrfsFilesystem(context.Background(), repo, filesystem.UUID)
+}
+
 func decode(t *testing.T, payload string) map[string]interface{} {
 	t.Helper()
 	require.NotEmpty(t, payload)
@@ -77,7 +87,7 @@ func testBtrfsFilesystem() *models.BtrfsFilesystem {
 
 func TestPublishZFSPool(t *testing.T) {
 	pub, broker := poolPublisher(true)
-	pub.PublishZFSPool(testZFSPool())
+	publishZFS(pub, testZFSPool())
 	require.Len(t, broker.topics, 9, "8 entities and one state")
 
 	config := decode(t, broker.topics["homeassistant/sensor/scrutiny/zfs_1234567890_status/config"])
@@ -97,7 +107,7 @@ func TestPublishZFSPool(t *testing.T) {
 
 func TestPublishBtrfsFilesystem(t *testing.T) {
 	pub, broker := poolPublisher(true)
-	pub.PublishBtrfsFilesystem(testBtrfsFilesystem())
+	publishBtrfs(pub, testBtrfsFilesystem())
 	require.Len(t, broker.topics, 10, "9 entities and one state")
 
 	const id = "btrfs_11111111222233334444555555555555"
@@ -167,8 +177,8 @@ func TestPoolNamePrefersLabel(t *testing.T) {
 
 func TestRemovePoolClearsEveryTopic(t *testing.T) {
 	pub, broker := poolPublisher(true)
-	pub.PublishZFSPool(testZFSPool())
-	pub.PublishBtrfsFilesystem(testBtrfsFilesystem())
+	publishZFS(pub, testZFSPool())
+	publishBtrfs(pub, testBtrfsFilesystem())
 
 	pub.RemoveZFSPool(testZFSPool().GUID)
 	require.Len(t, broker.topics, 10, "only the filesystem is left")
@@ -185,8 +195,8 @@ func TestSyncPublishesActivePoolsAndRemovesArchived(t *testing.T) {
 	archivedPool.GUID = "99"
 	archivedFilesystem := testBtrfsFilesystem()
 	archivedFilesystem.UUID = "99999999-2222-3333-4444-555555555555"
-	pub.PublishZFSPool(archivedPool)
-	pub.PublishBtrfsFilesystem(archivedFilesystem)
+	publishZFS(pub, archivedPool)
+	publishBtrfs(pub, archivedFilesystem)
 	archivedPool.Archived, archivedFilesystem.Archived = true, true
 
 	repo := &syncRepository{
@@ -209,12 +219,47 @@ func TestSyncPublishesActivePoolsAndRemovesArchived(t *testing.T) {
 func TestPoolPublishStopsAtFirstFailure(t *testing.T) {
 	pub, broker := poolPublisher(true)
 	broker.err = errors.New("broker stalled")
-	pub.PublishZFSPool(testZFSPool())
+	publishZFS(pub, testZFSPool())
 	require.EqualValues(t, 1, broker.publishes.Load())
 	pub.RemoveZFSPool(testZFSPool().GUID)
 	require.EqualValues(t, 2, broker.publishes.Load())
 
 	broker.open = false
-	pub.PublishZFSPool(testZFSPool())
+	publishZFS(pub, testZFSPool())
 	require.EqualValues(t, 2, broker.publishes.Load())
+}
+
+func TestArchiveDuringUploadStaysRemoved(t *testing.T) {
+	pub, broker := poolPublisher(true)
+	pool := testZFSPool()
+	repo := &syncRepository{
+		pools:          map[string]*models.ZFSPool{pool.GUID: pool},
+		detailsRead:    make(chan struct{}),
+		detailsRelease: make(chan struct{}),
+	}
+	published, removed := make(chan struct{}), make(chan struct{})
+	go func() {
+		pub.PublishZFSPool(context.Background(), repo, pool.GUID)
+		close(published)
+	}()
+	<-repo.detailsRead // the upload has read the pool as active
+
+	go func() {
+		pub.RemoveZFSPool(pool.GUID)
+		close(removed)
+	}()
+	select {
+	case <-removed:
+		t.Error("the removal must wait for the publish that is under way")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(repo.detailsRelease)
+	for _, done := range []chan struct{}{published, removed} {
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("publish and removal did not finish")
+		}
+	}
+	require.Empty(t, broker.topics)
 }

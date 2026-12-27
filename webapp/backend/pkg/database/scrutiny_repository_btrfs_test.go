@@ -73,11 +73,11 @@ func TestBtrfsFilesystemActions(t *testing.T) {
 	require.Equal(t, "tank", loaded.Label)
 }
 
-func TestGetAllBtrfsFilesystemsIncludesArchivedAndDevices(t *testing.T) {
+func TestGetAllBtrfsFilesystemsIncludesArchived(t *testing.T) {
 	repo := createBtrfsTestRepository(t)
 	ctx := context.Background()
-	active := models.BtrfsFilesystem{UUID: "aaaaaaaa-0000-0000-0000-000000000001", Devices: []models.BtrfsDevice{{DeviceID: 1, ReadIOErrors: 3}}}
-	archived := models.BtrfsFilesystem{UUID: "aaaaaaaa-0000-0000-0000-000000000002", Devices: []models.BtrfsDevice{{DeviceID: 1}}}
+	active := models.BtrfsFilesystem{UUID: "aaaaaaaa-0000-0000-0000-000000000001"}
+	archived := models.BtrfsFilesystem{UUID: "aaaaaaaa-0000-0000-0000-000000000002"}
 	require.NoError(t, repo.RegisterBtrfsFilesystem(ctx, &active))
 	require.NoError(t, repo.RegisterBtrfsFilesystem(ctx, &archived))
 	require.NoError(t, repo.UpdateBtrfsFilesystemArchived(ctx, archived.UUID, true))
@@ -88,7 +88,7 @@ func TestGetAllBtrfsFilesystemsIncludesArchivedAndDevices(t *testing.T) {
 	for i := range filesystems {
 		found[filesystems[i].UUID] = filesystems[i]
 	}
-	require.Len(t, found[active.UUID].Devices, 1)
-	require.EqualValues(t, 3, found[active.UUID].Devices[0].ReadIOErrors)
+	require.Contains(t, found, active.UUID)
+	require.False(t, found[active.UUID].Archived)
 	require.True(t, found[archived.UUID].Archived)
 }

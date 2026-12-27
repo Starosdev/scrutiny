@@ -63,7 +63,7 @@ func UpdateBtrfsFilesystemLabel(c *gin.Context) {
 		return
 	}
 
-	publishMqttBtrfsFilesystem(c, deviceRepo, logger, uuid)
+	publishMqttBtrfsFilesystem(c, deviceRepo, uuid)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
@@ -107,7 +107,7 @@ func updateBtrfsArchived(c *gin.Context, archived bool) {
 	if archived {
 		removeMqttBtrfsFilesystem(c, uuid)
 	} else {
-		publishMqttBtrfsFilesystem(c, deviceRepo, logger, uuid)
+		publishMqttBtrfsFilesystem(c, deviceRepo, uuid)
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
