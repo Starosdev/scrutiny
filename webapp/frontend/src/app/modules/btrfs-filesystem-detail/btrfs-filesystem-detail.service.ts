@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { switchMap, tap } from 'rxjs/operators';
+import { tap } from 'rxjs/operators';
 import { getBasePath } from 'app/app.routing';
 import { BtrfsFilesystemDetailsResponseWrapper } from 'app/core/models/btrfs-filesystem-summary-model';
 
@@ -21,9 +21,9 @@ export class BtrfsFilesystemDetailService {
         return this._data.asObservable();
     }
 
-    getData(uuid: string): Observable<BtrfsFilesystemDetailsResponseWrapper> {
+    getData(uuid: string, durationKey = 'week'): Observable<BtrfsFilesystemDetailsResponseWrapper> {
         return this._httpClient
-            .get(getBasePath() + `/api/btrfs/filesystem/${uuid}/details`)
+            .get(getBasePath() + `/api/btrfs/filesystem/${uuid}/details`, { params: { duration_key: durationKey } })
             .pipe(tap((response: BtrfsFilesystemDetailsResponseWrapper) => this._data.next(response)));
     }
 
@@ -31,10 +31,10 @@ export class BtrfsFilesystemDetailService {
         return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${muted ? 'mute' : 'unmute'}`, {});
     }
 
-    /** Acknowledges the current errors, or clears the acknowledgment, then reloads the details. */
+    /** Acknowledges the current errors, or clears the acknowledgment. */
     setAcknowledged(uuid: string, acknowledged: boolean): Observable<any> {
         const action = acknowledged ? 'acknowledge' : 'unacknowledge';
-        return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${action}`, {}).pipe(switchMap(() => this.getData(uuid)));
+        return this._httpClient.post(getBasePath() + `/api/btrfs/filesystem/${uuid}/${action}`, {});
     }
 
     setLabel(uuid: string, label: string): Observable<any> {

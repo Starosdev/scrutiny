@@ -67,6 +67,22 @@ from(bucket: sourceBucket)
 |> set(key: "_measurement", value: "temp")
 |> set(key: "_field", value: "temp")
 |> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "zfs_pool")
+|> filter(fn: (r) => r["_field"] =~ /^(size|allocated|free|capacity_percent|fragmentation)$/)
+|> group(columns: ["pool_guid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
+|> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "btrfs_filesystem")
+|> filter(fn: (r) => r["_field"] =~ /^(device_size|device_allocated|device_unallocated|used|free_estimated|statfs_used|statfs_available)$/)
+|> group(columns: ["filesystem_uuid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
+|> to(bucket: destBucket, org: destOrg)
 		`, influxDbScript)
 }
 
@@ -122,6 +138,22 @@ from(bucket: sourceBucket)
 |> set(key: "_measurement", value: "temp")
 |> set(key: "_field", value: "temp")
 |> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "zfs_pool")
+|> filter(fn: (r) => r["_field"] =~ /^(size|allocated|free|capacity_percent|fragmentation)$/)
+|> group(columns: ["pool_guid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
+|> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "btrfs_filesystem")
+|> filter(fn: (r) => r["_field"] =~ /^(device_size|device_allocated|device_unallocated|used|free_estimated|statfs_used|statfs_available)$/)
+|> group(columns: ["filesystem_uuid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
+|> to(bucket: destBucket, org: destOrg)
 		`, influxDbScript)
 }
 
@@ -176,6 +208,22 @@ from(bucket: sourceBucket)
 |> aggregateWindow(fn: mean, every: aggWindow, createEmpty: false)
 |> set(key: "_measurement", value: "temp")
 |> set(key: "_field", value: "temp")
+|> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "zfs_pool")
+|> filter(fn: (r) => r["_field"] =~ /^(size|allocated|free|capacity_percent|fragmentation)$/)
+|> group(columns: ["pool_guid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
+|> to(bucket: destBucket, org: destOrg)
+
+from(bucket: sourceBucket)
+|> range(start: rangeStart, stop: rangeEnd)
+|> filter(fn: (r) => r["_measurement"] == "btrfs_filesystem")
+|> filter(fn: (r) => r["_field"] =~ /^(device_size|device_allocated|device_unallocated|used|free_estimated|statfs_used|statfs_available)$/)
+|> group(columns: ["filesystem_uuid", "_field"])
+|> aggregateWindow(every: aggWindow, fn: last, createEmpty: false)
 |> to(bucket: destBucket, org: destOrg)
 		`, influxDbScript)
 }
@@ -466,6 +514,8 @@ func TestNormalizeFluxIgnoresFormattingOnly(t *testing.T) {
 	stored := "option task = {name: \"a\", cron: \"0 1 * * 0\"}\n\nfrom(bucket: \"my bucket\")\n    |> filter(fn: (r) => r[\"m\"] == \"smart\")\n"
 
 	require.Equal(t, normalizeFlux(generated), normalizeFlux(stored))
+	// a line too long for InfluxDB's formatter is wrapped with a trailing comma
+	require.Equal(t, normalizeFlux("filter(fn: (r) => r.a =~ /^(b)$/)"), normalizeFlux("filter(\n    fn:\n        (r) => r.a =~ /^(b)$/,\n)"))
 	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "0 1 * * 0", "01 * * 0", 1)))
 	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "my bucket", "mybucket", 1)))
 	require.NotEqual(t, normalizeFlux(generated), normalizeFlux(strings.Replace(stored, "smart", "temp", 1)))

@@ -8,12 +8,6 @@
 
         <h2 class="login-title">Sign in</h2>
 
-        <p class="login-help">
-            Omnibus install: the server generated a token at <code>/opt/scrutiny/config/.auth-token</code>. Read it with
-            <code>docker exec &lt;container&gt; cat /opt/scrutiny/config/.auth-token</code>. Hub/spoke install: use the <code>SCRUTINY_WEB_AUTH_TOKEN</code> you configured on the
-            web container. See <a href="https://github.com/Starosdev/scrutiny/blob/master/docs/AUTH.md" target="_blank" rel="noopener noreferrer">docs/AUTH.md</a>.
-        </p>
-
         <!-- Loading bar -->
         @if (isLoading) {
             <mat-progress-bar mode="indeterminate"></mat-progress-bar>
@@ -42,6 +36,15 @@
 
                     <button mat-flat-button color="primary" type="submit" class="login-button" [disabled]="tokenForm.invalid || isLoading">Sign in with Token</button>
                 </form>
+                <details class="login-help">
+                    <summary>Where do I find the token?</summary>
+                    <p>
+                        Omnibus install: the server generated a token at <code>/opt/scrutiny/config/.auth-token</code>. Read it with
+                        <code>docker exec &lt;container&gt; cat /opt/scrutiny/config/.auth-token</code>.
+                    </p>
+                    <p>Hub/spoke install: use the <code>SCRUTINY_WEB_AUTH_TOKEN</code> you configured on the web container.</p>
+                    <p>See <a href="https://github.com/Starosdev/scrutiny/blob/master/docs/AUTH.md" target="_blank" rel="noopener noreferrer">docs/AUTH.md</a>.</p>
+                </details>
             </mat-tab>
 
             <!-- Password tab (only if enabled) -->

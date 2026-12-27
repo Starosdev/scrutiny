@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
@@ -239,19 +238,7 @@ func (sr *scrutinyRepository) GetBtrfsMetricsHistory(ctx context.Context, uuid s
 		return nil, err
 	}
 
-	bucketName := sr.lookupBucketName(durationKey)
-	duration := sr.lookupDuration(durationKey)
-	queryStr := fmt.Sprintf(`
-		from(bucket: "%s")
-		|> range(start: %s, stop: %s)
-		|> filter(fn: (r) => r["_measurement"] == "btrfs_filesystem")
-		|> filter(fn: (r) => r["filesystem_uuid"] == %s)
-		|> aggregateWindow(every: 1h, fn: last, createEmpty: false)
-		|> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
-		|> sort(columns: ["_time"], desc: false)
-	`, bucketName, duration[0], duration[1], strconv.Quote(uuid))
-
-	result, err := sr.influxQueryApi.Query(ctx, queryStr)
+	result, err := sr.influxQueryApi.Query(ctx, sr.poolHistoryQuery("btrfs_filesystem", "filesystem_uuid", uuid, durationKey))
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Btrfs metrics: %v", err)
 	}

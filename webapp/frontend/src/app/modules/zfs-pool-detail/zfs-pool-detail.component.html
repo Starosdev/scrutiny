@@ -43,6 +43,10 @@
             }
         </div>
 
+        @if (acknowledgeFailed) {
+            <p role="alert" class="mb-4">Could not save the change. Try again.</p>
+        }
+
         <!-- Pool Overview -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <!-- Status Card -->
@@ -163,9 +167,20 @@
         </treo-card>
 
         <!-- Capacity History Chart -->
-        @if (capacityOptions) {
-            <treo-card class="flex-col p-6">
-                <div class="font-semibold text-lg mb-4">Capacity History</div>
+        <treo-card class="flex-col p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="font-semibold text-lg">Capacity History</div>
+                <mat-button-toggle-group [value]="durationKey" (change)="changeDuration($event.value)" aria-label="Capacity History period">
+                    <mat-button-toggle value="day">Day</mat-button-toggle>
+                    <mat-button-toggle value="week">Week</mat-button-toggle>
+                    <mat-button-toggle value="month">Month</mat-button-toggle>
+                    <mat-button-toggle value="year">Year</mat-button-toggle>
+                    <mat-button-toggle value="forever">All</mat-button-toggle>
+                </mat-button-toggle-group>
+            </div>
+            @if (historyFailed) {
+                <p role="alert">History unavailable for this period. <button (click)="changeDuration(durationKey)">Retry</button></p>
+            } @else if (capacityOptions) {
                 <div class="h-64">
                     <apx-chart
                         class="block w-full h-full"
@@ -180,8 +195,10 @@
                     >
                     </apx-chart>
                 </div>
-            </treo-card>
-        }
+            } @else {
+                <p role="status" class="text-hint">No history for this period.</p>
+            }
+        </treo-card>
     </div>
 } @else {
     <div class="flex items-center justify-center h-full">
