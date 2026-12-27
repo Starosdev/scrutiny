@@ -24,16 +24,21 @@ describe('BtrfsFilesystemDetailService', () => {
         });
     });
 
-    it('reloads the details after acknowledging', () => {
-        const response = { success: true, data: { filesystem: { uuid: 'abc' }, metrics_history: [] } } as any;
+    it('requests the chosen history period', () => {
+        const period = () => (httpClientSpy.get.calls.mostRecent().args[1].params as Record<string, string>).duration_key;
+        httpClientSpy.get.and.returnValue(of({}));
+
+        service.getData('abc').subscribe();
+        expect(period()).toBe('week');
+        service.getData('abc', 'year').subscribe();
+        expect(period()).toBe('year');
+    });
+
+    it('acknowledges errors and clears the acknowledgment', () => {
         httpClientSpy.post.and.returnValue(of({ success: true }));
-        httpClientSpy.get.and.returnValue(of(response));
-        let latest: unknown;
-        service.data$.subscribe((value) => (latest = value));
 
         service.setAcknowledged('abc', true).subscribe();
         expect(httpClientSpy.post.calls.mostRecent().args[0]).toMatch(/\/api\/btrfs\/filesystem\/abc\/acknowledge$/);
-        expect(latest).toEqual(response);
 
         service.setAcknowledged('abc', false).subscribe();
         expect(httpClientSpy.post.calls.mostRecent().args[0]).toMatch(/\/abc\/unacknowledge$/);

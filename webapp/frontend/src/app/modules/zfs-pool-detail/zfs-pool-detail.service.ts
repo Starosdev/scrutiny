@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { switchMap, tap } from 'rxjs/operators';
+import { tap } from 'rxjs/operators';
 import { getBasePath } from 'app/app.routing';
 import { ZFSPoolDetailsResponseWrapper } from 'app/core/models/zfs-pool-summary-model';
 
@@ -30,8 +30,8 @@ export class ZFSPoolDetailService {
     // @ Public methods
     // -----------------------------------------------------------------------------------------------------
 
-    getData(guid: string): Observable<ZFSPoolDetailsResponseWrapper> {
-        return this._httpClient.get(getBasePath() + `/api/zfs/pool/${guid}/details`).pipe(
+    getData(guid: string, durationKey = 'week'): Observable<ZFSPoolDetailsResponseWrapper> {
+        return this._httpClient.get(getBasePath() + `/api/zfs/pool/${guid}/details`, { params: { duration_key: durationKey } }).pipe(
             tap((response: ZFSPoolDetailsResponseWrapper) => {
                 this._data.next(response);
             })
@@ -43,10 +43,10 @@ export class ZFSPoolDetailService {
         return this._httpClient.post(getBasePath() + `/api/zfs/pool/${guid}/${action}`, {});
     }
 
-    /** Acknowledges the current errors, or clears the acknowledgment, then reloads the details. */
+    /** Acknowledges the current errors, or clears the acknowledgment. */
     setAcknowledged(guid: string, acknowledged: boolean): Observable<any> {
         const action = acknowledged ? 'acknowledge' : 'unacknowledge';
-        return this._httpClient.post(getBasePath() + `/api/zfs/pool/${guid}/${action}`, {}).pipe(switchMap(() => this.getData(guid)));
+        return this._httpClient.post(getBasePath() + `/api/zfs/pool/${guid}/${action}`, {});
     }
 
     setLabel(guid: string, label: string): Observable<any> {

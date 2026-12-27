@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { ZFSPoolDetailService } from 'app/modules/zfs-pool-detail/zfs-pool-detail.service';
@@ -10,6 +10,7 @@ import { ZFSPoolModel, ZFSPoolStatus, ZFSVdevModel, zfsUsableSize } from 'app/co
 import { ZFSPoolMetricsHistoryModel } from 'app/core/models/zfs-pool-summary-model';
 import { apexShortDateTime } from 'app/shared/time-format.utils';
 import { MatIconButton, MatButton } from '@angular/material/button';
+import { MatButtonToggleGroup, MatButtonToggle } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TreoCardComponent } from '../../../@treo/components/card/card.component';
@@ -23,7 +24,21 @@ import { FileSizePipe } from '../../shared/file-size.pipe';
     styleUrls: ['./zfs-pool-detail.component.scss'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconButton, MatIcon, MatButton, MatTooltip, TreoCardComponent, NgClass, MatDivider, NgTemplateOutlet, ChartComponent, DatePipe, FileSizePipe],
+    imports: [
+        MatIconButton,
+        MatIcon,
+        MatButton,
+        MatButtonToggleGroup,
+        MatButtonToggle,
+        MatTooltip,
+        TreoCardComponent,
+        NgClass,
+        MatDivider,
+        NgTemplateOutlet,
+        ChartComponent,
+        DatePipe,
+        FileSizePipe,
+    ],
 })
 export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
     private readonly _zfsPoolDetailService = inject(ZFSPoolDetailService);
@@ -35,6 +50,10 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
     metricsHistory: ZFSPoolMetricsHistoryModel[];
     capacityOptions: ApexOptions;
     config: AppConfig;
+    durationKey = 'week';
+    historyFailed = false;
+    acknowledgeFailed = false;
+    private _historyRequest: Subscription;
 
     private readonly _unsubscribeAll: Subject<void>;
 
@@ -71,6 +90,7 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
 
     private _prepareChartData(): void {
         if (!this.metricsHistory || this.metricsHistory.length === 0) {
+            this.capacityOptions = null;
             return;
         }
 
@@ -245,6 +265,22 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
         return vdev.read_errors > 0 || vdev.write_errors > 0 || vdev.checksum_errors > 0;
     }
 
+    changeDuration(durationKey: string): void {
+        this.durationKey = durationKey;
+        this.historyFailed = false;
+        // a slow answer for the previous range must not replace this one
+        this._historyRequest?.unsubscribe();
+        this._historyRequest = this._zfsPoolDetailService
+            .getData(this.pool.guid, durationKey)
+            .pipe(takeUntil(this._unsubscribeAll))
+            .subscribe({
+                error: () => {
+                    this.historyFailed = true;
+                    this._changeDetectorRef.markForCheck();
+                },
+            });
+    }
+
     toggleMuted(): void {
         const newMutedState = !this.pool.muted;
         this._zfsPoolDetailService.setMuted(this.pool.guid, newMutedState).subscribe(() => {
@@ -253,7 +289,15 @@ export class ZFSPoolDetailComponent implements OnInit, OnDestroy {
     }
 
     setAcknowledged(acknowledged: boolean): void {
-        this._zfsPoolDetailService.setAcknowledged(this.pool.guid, acknowledged).subscribe();
+        this.acknowledgeFailed = false;
+        // reload through changeDuration, so that a period chosen meanwhile wins
+        this._zfsPoolDetailService.setAcknowledged(this.pool.guid, acknowledged).subscribe({
+            next: () => this.changeDuration(this.durationKey),
+            error: () => {
+                this.acknowledgeFailed = true;
+                this._changeDetectorRef.markForCheck();
+            },
+        });
     }
 
     goBack(): void {

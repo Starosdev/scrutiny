@@ -24,7 +24,9 @@ describe('LoginComponent token guidance', () => {
     });
 
     it('explains where the omnibus and hub/spoke token comes from', () => {
-        const help: string = fixture.nativeElement.querySelector('.login-help').textContent;
+        const details: HTMLDetailsElement = fixture.nativeElement.querySelector('details.login-help');
+        expect(details.open).withContext('closed until asked for').toBeFalse();
+        const help = details.textContent;
         expect(help).toContain('/opt/scrutiny/config/.auth-token');
         expect(help).toContain('docker exec');
         expect(help).toContain('SCRUTINY_WEB_AUTH_TOKEN');

@@ -23,6 +23,19 @@ ensuring historical data is present for comparisons.
 | `metrics_yearly` | forever | - | - | - | |
 
 
+The tasks process these measurements:
+
+| Measurement | Fields | Aggregation |
+| --- | --- | --- |
+| `smart` | all | last value |
+| `temp` | temperature | mean |
+| `zfs_pool` | `size`, `allocated`, `free`, `capacity_percent`, `fragmentation` | last value |
+| `btrfs_filesystem` | `device_size`, `device_allocated`, `device_unallocated`, `used`, `free_estimated`, `statfs_used`, `statfs_available` | last value |
+
+Status, scrub and error fields of ZFS pools and Btrfs filesystems stay in the main bucket only. A pool that was degraded for a day would mostly be missing from weekly points, which would look as if it never happened. In the `metrics_history` of the details endpoints, downsampled points therefore have an empty `status` and `0` for error counts, which means "not recorded".
+
+The history charts of ZFS pools and Btrfs filesystems read all buckets when the period is a month or longer. Versions before this change did not downsample pools and filesystems, so their long-term history starts with the readings that are still in the main bucket at the first weekly run after the update.
+
 ### Missed runs
 
 InfluxDB does not replay a task run that was due while it was stopped. To cover that, each task also reads the window of the run before it. The weekly task reads data that is 7 to 24 days old, the monthly task reads weekly points 1 to 3 months old, and the yearly task reads monthly points 1 to 3 years old. If one run is missed, for example because the container was stopped on Sunday at 01:00, the next run picks up its data. In the normal case the task reads the same whole week, month or year again and writes the same points, so nothing is duplicated or changed.
