@@ -257,8 +257,14 @@ func CreateLogger(appConfig config.Interface) (*logrus.Entry, *os.File, error) {
 var secretSettingPaths = [][]string{
 	{"web", "database", "dsn"},
 	{"web", "auth", "token"},
+	{"web", "auth", "jwt_secret"},
+	{"web", "auth", "admin_password"},
 	{"web", "influxdb", "token"},
 	{"web", "influxdb", "init_password"},
+	{"web", "metrics", "token"},
+	{"web", "mqtt", "password"},
+	{"web", "uptime_kuma", "push_url"},
+	{"notify", "urls"},
 }
 
 // redactSecrets replaces secret values in a settings tree from Viper's AllSettings.
