@@ -340,6 +340,44 @@ Before you change the configuration, read the collector log with `docker logs <c
 The collector reports the `smartctl` exit code when it cannot open a device, which tells
 you whether access is the actual cause.
 
+### eMMC chips
+
+`smartctl` does not support eMMC, so the collector asks the chip itself. Pass the whole chip
+to the container, not a partition, and add `SYS_RAWIO`:
+
+```yaml
+cap_add:
+  - SYS_RAWIO
+devices:
+  - /dev/mmcblk0
+```
+
+Scrutiny shows the three health values the eMMC standard defines:
+
+| Attribute ID | Meaning | Warning | Failed |
+| --- | --- | --- | --- |
+| `life_time_a`, `life_time_b` | Estimated life used, in steps of 10%, for the two memory types a chip can have | `10` (90-100% used) | `11` (past the estimated life) |
+| `pre_eol_info` | State of the reserved blocks that replace worn blocks | `2` (80% used) | `3` (90% used) |
+
+Use these IDs and values with the `eMMC` protocol in attribute overrides.
+
+- eMMC chips do not report temperature, power-on hours or power cycles, and Scrutiny does not
+  calculate a replacement risk for them.
+- SD cards and older eMMC chips (before eMMC 5.0) do not report health, so they are not listed.
+- The performance collector does not benchmark eMMC chips, because its test writes add wear.
+- The `ignore`, `label`, `exclude` and `allow_listed_devices` settings in `collector.yaml` work as
+  they do for other drives. A `type` or `commands` setting has no effect.
+
+Update the Scrutiny server before the collectors. An older server lists the chip without its
+health values, and marks it as passed.
+
+If the chip is not listed, compare the host and the container:
+
+```bash
+cat /sys/block/mmcblk0/device/life_time       # on the host; 0x00 0x00 means not reported
+docker exec scrutiny ls -l /dev/mmcblk0       # must exist in the container
+```
+
 ### ATA
 
 ### USB Devices

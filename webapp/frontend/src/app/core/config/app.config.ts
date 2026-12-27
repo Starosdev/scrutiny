@@ -73,7 +73,7 @@ export enum MetricsStatusThreshold {
 }
 
 // Protocol types for SMART attribute overrides
-export type OverrideProtocol = 'ATA' | 'NVMe' | 'SCSI';
+export type OverrideProtocol = 'ATA' | 'NVMe' | 'SCSI' | 'eMMC';
 
 // Action types for attribute overrides
 export type OverrideAction = 'ignore' | 'force_status' | 'acknowledge' | '';

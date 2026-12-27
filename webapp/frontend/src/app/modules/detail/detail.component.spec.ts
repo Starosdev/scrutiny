@@ -1,3 +1,4 @@
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RegisterState } from '../dashboard/register/register-state.service';
 import { Router, provideRouter } from '@angular/router';
 import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
@@ -78,6 +79,7 @@ describe('DetailComponent', () => {
 
         TestBed.configureTestingModule({
             imports: [
+                NoopAnimationsModule,
                 SharedModule,
                 FormsModule,
                 MatButtonModule,
@@ -343,6 +345,32 @@ describe('DetailComponent', () => {
             expect(host.textContent).not.toContain('Failure-rate baselines from');
         });
     });
+
+    for (const classic of [false, true]) {
+        it(`shows eMMC readings as text and no temperature or hours with classic=${classic}`, () => {
+            fixture.destroy();
+            Object.assign(TestBed.inject(InterfaceService), { classic });
+            fixture = TestBed.createComponent(DetailComponent);
+            component = fixture.componentInstance;
+            component.ngOnInit();
+            const attrs = { life_time_a: { attribute_id: 'life_time_a', value: 10, thresh: 10, status: 2, status_reason: 'Near the end' } };
+            dataSubject.next({
+                data: {
+                    device: { device_id: 'chip', device_name: 'mmcblk0', device_protocol: 'eMMC', device_status: 0 },
+                    smart_results: [{ date: new Date().toISOString(), temp: 0, power_on_hours: 0, power_cycle_count: 0, attrs }],
+                },
+                metadata: { life_time_a: { display_name: 'Life Used, Memory Type A', critical: true } },
+            });
+            fixture.detectChanges();
+
+            const text = fixture.nativeElement.textContent;
+            expect(text).toContain('90-100% used');
+            expect(text).not.toContain('0°');
+            expect(text).not.toContain('Power Cycle Count');
+            expect(text.includes('Not reported')).toBe(!classic);
+            expect(component.secondarySections).not.toContain('Temperature');
+        });
+    }
 
     it('keeps Classic terminology and groups identical reasons with the affected attributes in Evidence', () => {
         expect(component.riskCategoryLabel('healthy')).toBe('Healthy');

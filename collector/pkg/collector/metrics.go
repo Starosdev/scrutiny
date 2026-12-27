@@ -16,8 +16,10 @@ import (
 	"github.com/analogj/scrutiny/collector/pkg/common/shell"
 	"github.com/analogj/scrutiny/collector/pkg/config"
 	"github.com/analogj/scrutiny/collector/pkg/detect"
+	"github.com/analogj/scrutiny/collector/pkg/emmc"
 	collectorerrors "github.com/analogj/scrutiny/collector/pkg/errors"
 	"github.com/analogj/scrutiny/collector/pkg/models"
+	smartmodel "github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/smartctl"
 	"github.com/sirupsen/logrus"
 )
@@ -38,6 +40,9 @@ type MetricsCollector struct {
 	BaseCollector
 	apiEndpoint *url.URL
 	shell       shell.Interface
+
+	emmcHost       emmc.Host
+	readEmmcHealth func(path string) (smartmodel.EmmcHealth, error)
 }
 
 func CreateMetricsCollector(appConfig config.Interface, logger *logrus.Entry, apiEndpoint string) (MetricsCollector, error) {
@@ -53,7 +58,8 @@ func CreateMetricsCollector(appConfig config.Interface, logger *logrus.Entry, ap
 			logger:     logger,
 			httpClient: NewAuthHTTPClient(appConfig.GetAPITimeout(), appConfig.GetAPIToken()),
 		},
-		shell: shell.Create(),
+		shell:          shell.Create(),
+		readEmmcHealth: emmc.ReadHealth,
 	}
 
 	return sc, nil
@@ -71,8 +77,9 @@ func (mc *MetricsCollector) Run() error {
 	deviceRespWrapper := new(models.DeviceWrapper)
 
 	deviceDetector := detect.Detect{
-		Logger: mc.logger,
-		Config: mc.config,
+		Logger:   mc.logger,
+		Config:   mc.config,
+		EmmcHost: mc.emmcHost,
 	}
 	rawDetectedStorageDevices, err := deviceDetector.Start()
 	if err != nil {
@@ -83,6 +90,7 @@ func (mc *MetricsCollector) Run() error {
 	// Devices that could not be identified are not registered, but the failure must still
 	// raise a collector error every cycle.
 	mc.reportSkipped(deviceDetector.Skipped)
+	rawDetectedStorageDevices = append(rawDetectedStorageDevices, deviceDetector.EmmcDevices()...)
 
 	mc.logger.Infoln("Sending detected devices to API, for filtering & validation")
 	detectedStorageDevices := rawDetectedStorageDevices
@@ -222,6 +230,10 @@ func (mc *MetricsCollector) Collect(deviceID string, deviceName string, deviceTy
 	if len(deviceID) == 0 {
 		mc.logger.Errorf("no device identifier detected for %s. Skipping collection for this device (no data association possible).\n", deviceName)
 		mc.ReportScanError("info", fmt.Sprintf("no WWN detected for device %s; smartctl --info may have failed", deviceName), deviceName)
+		return
+	}
+	if deviceType == emmc.DeviceType {
+		mc.collectEmmc(deviceID, deviceName)
 		return
 	}
 	mc.logger.Infof("Collecting smartctl results for %s\n", deviceName)

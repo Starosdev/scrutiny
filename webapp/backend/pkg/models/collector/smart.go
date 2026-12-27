@@ -43,6 +43,13 @@ func (l *AtaSmartSelfTestLog) Entries() []AtaSmartSelfTestLogEntry {
 	return l.Extended.Table
 }
 
+// EmmcHealth holds the health values of an eMMC chip exactly as the chip reports them.
+type EmmcHealth struct {
+	LifeTimeA  int64 `json:"life_time_a"`
+	LifeTimeB  int64 `json:"life_time_b"`
+	PreEOLInfo int64 `json:"pre_eol_info"`
+}
+
 type SmartInfo struct {
 	JSONFormatVersion []int `json:"json_format_version"`
 	Smartctl          struct {
@@ -280,6 +287,9 @@ type SmartInfo struct {
 		FormattedLbaSize int `json:"formatted_lba_size"`
 	} `json:"nvme_namespaces"`
 	NvmeSmartHealthInformationLog NvmeSmartHealthInformationLog `json:"nvme_smart_health_information_log"`
+
+	// EmmcHealth is added by the Scrutiny collector. smartctl does not support eMMC.
+	EmmcHealth *EmmcHealth `json:"emmc_health,omitempty"`
 
 	// SCSI Protocol Specific Fields
 	Vendor              string              `json:"vendor"`

@@ -153,9 +153,9 @@ func writeDeviceHTMLTable(b *strings.Builder, report *ReportData) {
 <td style="padding:5px 6px;border:1px solid #dee2e6;color:%s;">%s</td>
 <td align="center" style="padding:5px 6px;border:1px solid #dee2e6;color:%s;">%s</td>
 <td align="center" style="padding:5px 6px;border:1px solid #dee2e6;">%sC</td>
+<td align="center" style="padding:5px 6px;border:1px solid #dee2e6;">%s</td>
 <td align="center" style="padding:5px 6px;border:1px solid #dee2e6;">%d</td>
-<td align="center" style="padding:5px 6px;border:1px solid #dee2e6;">%d</td>
-</tr>`, rowColor, escapeHTML(name), rowColor, d.StatusString(), formatTemp(d.TempCurrent), d.PowerOnHours, alertCount)
+</tr>`, rowColor, escapeHTML(name), rowColor, d.StatusString(), formatTemp(d.TempCurrent), d.powerOnHoursText(), alertCount)
 	}
 
 	b.WriteString(`</table></td></tr>`)

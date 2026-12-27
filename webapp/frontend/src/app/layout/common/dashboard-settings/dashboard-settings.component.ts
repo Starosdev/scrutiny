@@ -259,7 +259,7 @@ export class DashboardSettingsComponent implements OnInit, OnDestroy {
     overrideDevices: DeviceModel[] = [];
     overrideError: string | null = null;
     displayedColumns: string[] = ['protocol', 'attribute_id', 'device', 'action', 'source', 'actions'];
-    protocols: OverrideProtocol[] = ['ATA', 'NVMe', 'SCSI'];
+    protocols: OverrideProtocol[] = ['ATA', 'NVMe', 'SCSI', 'eMMC'];
     actions: { value: OverrideAction; label: string }[] = [
         { value: 'ignore', label: 'Ignore' },
         { value: 'force_status', label: 'Force Status' },

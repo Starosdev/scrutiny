@@ -238,7 +238,7 @@ func newAttributeForProtocol(protocol, attributeId string) (SmartAttribute, erro
 		default:
 			return &SmartAtaAttribute{}, nil
 		}
-	case pkg.DeviceProtocolNvme:
+	case pkg.DeviceProtocolNvme, pkg.DeviceProtocolEmmc:
 		return &SmartNvmeAttribute{}, nil
 	case pkg.DeviceProtocolScsi:
 		return &SmartScsiAttribute{}, nil
@@ -359,6 +359,8 @@ func (sm *Smart) FromCollectorSmartInfoWithOverrides(cfg config.Interface, wwn s
 		sm.processNvmeSmartInfoWithOverrides(cfg, info.NvmeSmartHealthInformationLog, mergedOverrides)
 	} else if sm.DeviceProtocol == pkg.DeviceProtocolScsi {
 		sm.processScsiSmartInfoWithOverrides(&info, mergedOverrides)
+	} else if sm.DeviceProtocol == pkg.DeviceProtocolEmmc {
+		sm.processEmmcHealthWithOverrides(info.EmmcHealth, mergedOverrides)
 	}
 
 	return nil

@@ -58,6 +58,8 @@ func AttributeAlertDetails(attrID string, attribute SmartAttribute) AlertDetails
 		name, value, threshold, reason = attr.AttributeId, attr.Value, attr.Threshold, attr.StatusReason
 		if metadata, ok := thresholds.NmveMetadata[attr.AttributeId]; ok {
 			name = metadata.DisplayName
+		} else if metadata, ok := thresholds.EmmcMetadata[attr.AttributeId]; ok {
+			name = metadata.DisplayName
 		}
 	case *SmartScsiAttribute:
 		name, value, threshold, reason = attr.AttributeId, attr.Value, attr.Threshold, attr.StatusReason

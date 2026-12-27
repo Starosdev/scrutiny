@@ -827,7 +827,8 @@ paths:
       description: |
         Returns the current replacement-risk score, its per-attribute contributions,
         and ATA-specific metadata indicating whether a bundled consumer-drive profile
-        override was enabled and applied for this score.
+        override was enabled and applied for this score. `data` is null for eMMC chips,
+        which do not get a score.
       parameters:
         - $ref: "#/components/parameters/DeviceId"
         - name: trend_window
@@ -2258,6 +2259,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NvmeNamespace"
+        emmc_health:
+          $ref: "#/components/schemas/EmmcHealth"
         vendor:
           type: string
         product:
@@ -2706,7 +2709,7 @@ components:
           type: integer
         protocol:
           type: string
-          enum: [ATA, NVMe, SCSI]
+          enum: [ATA, NVMe, SCSI, eMMC]
         attribute_id:
           type: string
         wwn:
@@ -3240,6 +3243,21 @@ components:
               format: int64
             string:
               type: string
+    EmmcHealth:
+      type: object
+      description: >-
+        Health of an eMMC chip, added by the Scrutiny collector because smartctl does not
+        support eMMC. The values are the ones the chip reports; 0 means not reported.
+      properties:
+        life_time_a:
+          type: integer
+          description: Life used by memory type A, in steps of 10 percent. 11 means past the rated life.
+        life_time_b:
+          type: integer
+          description: Life used by memory type B, in steps of 10 percent. 11 means past the rated life.
+        pre_eol_info:
+          type: integer
+          description: Use of the reserved blocks. 1 is normal, 2 is warning, 3 is urgent.
     NvmeNamespace:
       type: object
       properties:
@@ -4293,6 +4311,7 @@ components:
           type: boolean
         data:
           type: object
+          nullable: true
           properties:
             computed_at:
               type: string
