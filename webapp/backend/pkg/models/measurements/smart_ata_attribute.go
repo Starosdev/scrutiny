@@ -20,6 +20,8 @@ var ataAttributeNameIgnoredTokens = map[string]struct{}{
 
 const ataSsdVendorSpecificThresholdSkipReason = "Skipped generic ATA observed-threshold scoring for vendor-specific SSD attribute"
 
+const ataAttributeCommandTimeout = 188
+
 const ataFailedInThePastReason = "Attribute has previously failed manufacturer SMART threshold"
 
 type SmartAtaAttribute struct {
@@ -151,6 +153,11 @@ func (sa *SmartAtaAttribute) PopulateAttributeStatus(profile *thresholds.Consume
 func shouldSkipAtaSsdObservedThresholdScoring(isAtaSsd bool, smartMetadata *thresholds.AtaAttributeMetadata, attributeName string) bool {
 	if !isAtaSsd || smartMetadata == nil || len(smartMetadata.ObservedThresholds) == 0 {
 		return false
+	}
+	// The failure rates come from hard drives. SSDs also count harmless link resets here, such as
+	// one per warm reboot, so a healthy SSD passes the failure limit over time.
+	if smartMetadata.ID == ataAttributeCommandTimeout {
+		return true
 	}
 	return !ataAttributeNamesSemanticallyMatch(attributeName, smartMetadata.DisplayName)
 }

@@ -9,6 +9,17 @@ Common causes:
 - failing hardware that reports inconsistent identity data
 - controller or enclosure changes that affect the reported WWN
 - `smartmontools` upgrades that change how device identity is exposed
+- a drive passed to a container under another name, see below
+
+### Renamed drives in a container
+
+Collectors before 2.3.0 could give an NVMe or SCSI drive the WWN of another
+drive when the container used a different device name than the host, for example
+`--device /dev/nvme1n1:/dev/nvme0n1`. Newer collectors report the correct WWN,
+so an affected drive appears once as a new entry with the same model and serial
+number. The history under the old entry belongs to the same drive.
+[Merge the old entry into the new one](#merge-a-duplicate-into-the-correct-device)
+to keep it.
 
 ## Migrating from AnalogJ/scrutiny 0.9.x
 
