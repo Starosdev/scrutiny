@@ -7,7 +7,7 @@
                         <p role="alert">Filesystem data unavailable. <button mat-button (click)="loadFilesystemSummary()">Retry</button></p>
                     }
                     <!-- Header -->
-                    <div class="flex items-center justify-between w-full my-4 px-4 xs:pr-0">
+                    <div class="flex flex-wrap items-center justify-between w-full my-4 px-4 xs:pr-0">
                         <div class="mr-6">
                             <h2 class="m-0">{{ embedded ? 'Drive cards' : 'Dashboard' }}</h2>
                             <div class="text-secondary tracking-tight">Drive health at a glance</div>
@@ -38,7 +38,7 @@
 
                             <!-- Run collectors button (Omnibus only) -->
                             @if (config?.collector_trigger_enabled && !isTriggering) {
-                                <button class="ml-2" mat-flat-button color="primary" (click)="runCollectors()">
+                                <button class="ml-2 whitespace-no-wrap" mat-flat-button color="primary" (click)="runCollectors()">
                                     <mat-icon class="icon-size-20" [svgIcon]="'play_arrow'"> </mat-icon>
                                     <span class="ml-2">Run collectors</span>
                                 </button>
