@@ -103,7 +103,7 @@ migration runs, so a unique index aborts the migration chain (#314, #851,
 Use the summary API and inspect the `device_id` values:
 
 ```bash
-curl http://localhost:8080/api/summary | jq '.data | to_entries[] | {device_id: .key, model: .value.device.model_name, serial: .value.device.serial_number, wwn: .value.device.wwn}'
+curl http://localhost:8080/api/summary | jq '.data.summary | to_entries[] | {device_id: .key, model: .value.device.model_name, serial: .value.device.serial_number, wwn: .value.device.wwn}'
 ```
 
 If your Scrutiny instance uses auth or a custom base path, include the same token or path you use for other API calls.

@@ -10,6 +10,7 @@ import { MatIcon } from '@angular/material/icon';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
 import { DeviceSummaryModel } from 'app/core/models/device-summary-model';
 import { DeviceSummaryPage, DriveHealth } from 'app/core/models/device-summary-response-wrapper';
+import { DriveExportData, DriveExportDialogComponent } from 'app/layout/common/drive-export-dialog/drive-export-dialog.component';
 import { FileSizePipe } from 'app/shared/file-size.pipe';
 import { TemperaturePipe } from 'app/shared/temperature.pipe';
 import { DeviceTitlePipe } from 'app/shared/device-title.pipe';
@@ -184,11 +185,23 @@ export class DriveRegisterComponent {
         this.managed.set(this.pageManaged() ? others : [...others, ...page]);
     }
 
-    runManaged(action: DriveBulkAction): void {
-        const drives = this.managed().map((item) => ({
+    private managedDrives(): DriveExportData['drives'] {
+        return this.managed().map((item) => ({
             id: item.device.device_id,
             title: [this.title(item), item.device.host_id, item.device.device_name].filter(Boolean).join(' / '),
         }));
+    }
+
+    exportManaged(): void {
+        this.dialog.open<DriveExportDialogComponent, DriveExportData>(DriveExportDialogComponent, {
+            width: '520px',
+            maxWidth: '95vw',
+            data: { drives: this.managedDrives() },
+        });
+    }
+
+    runManaged(action: DriveBulkAction): void {
+        const drives = this.managedDrives();
         this.dialog
             .open<DriveBulkDialogComponent, unknown, string[]>(DriveBulkDialogComponent, {
                 width: '520px',

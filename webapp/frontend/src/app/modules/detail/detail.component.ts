@@ -1,6 +1,7 @@
 import { DashboardDeviceArchiveDialogComponent } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.component';
 import { DashboardDeviceArchiveDialogService } from 'app/layout/common/dashboard-device-archive-dialog/dashboard-device-archive-dialog.service';
 import { DashboardDeviceDeleteDialogComponent } from 'app/layout/common/dashboard-device-delete-dialog/dashboard-device-delete-dialog.component';
+import { DriveExportData, DriveExportDialogComponent } from 'app/layout/common/drive-export-dialog/drive-export-dialog.component';
 import { staleReading } from '../dashboard/register/drive-health';
 import { selfTestAgeHours } from './self-test-age';
 import { InterfaceService } from 'app/core/interface.service';
@@ -1370,6 +1371,15 @@ export class DetailComponent implements OnInit, AfterViewInit, OnDestroy {
 
     goBack(): void {
         this._location.back();
+    }
+
+    openExportDialog(): void {
+        const d = this.device;
+        this.dialog.open<DriveExportDialogComponent, DriveExportData>(DriveExportDialogComponent, {
+            width: '520px',
+            maxWidth: '95vw',
+            data: { drives: [{ id: d.device_id, title: [d.label || d.model_name, d.host_id, d.device_name].filter(Boolean).join(' / ') }] },
+        });
     }
 
     openSettingsDialog(): void {

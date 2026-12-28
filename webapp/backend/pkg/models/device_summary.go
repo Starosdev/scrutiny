@@ -2,6 +2,7 @@ package models
 
 import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models/measurements"
 	"time"
 )
@@ -104,8 +105,10 @@ type SmartSummary struct {
 	CollectorDate  time.Time `json:"collector_date,omitempty"`
 	PercentageUsed *int64    `json:"percentage_used,omitempty"`
 	WearoutValue   *int64    `json:"wearout_value,omitempty"`
-	RiskScore      *int      `json:"risk_score,omitempty"`
-	RiskCategory   string    `json:"risk_category,omitempty"`
+	// EmmcHealth is separate from PercentageUsed because the chip reports steps of 10%, not a percentage.
+	EmmcHealth   *collector.EmmcHealth `json:"emmc_health,omitempty"`
+	RiskScore    *int                  `json:"risk_score,omitempty"`
+	RiskCategory string                `json:"risk_category,omitempty"`
 	// Temp is a pointer because a device with no temperature reading and one
 	// reading 0C are different facts, same as PercentageUsed and WearoutValue
 	// above. omitempty on a pointer omits only nil, so a genuine 0 still

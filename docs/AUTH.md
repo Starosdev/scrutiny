@@ -80,7 +80,7 @@ Besides the master token (`web.auth.token`), an admin can create named tokens fo
 
 | Scope | Allows |
 |---|---|
-| `read` | GET endpoints that only read data: summaries, device details and history, settings (`GET /api/settings`), reports history, `/api/metrics` |
+| `read` | GET endpoints that only read data: summaries, device details, history and JSON export, settings (`GET /api/settings`), reports history, `/api/metrics` |
 | `collector` | Collector uploads and registration: `POST /api/devices/register`, `POST /api/device/{id}/smart`, `selftest`, `performance`, `collector-error`, `POST /api/collector/scan-error`, and the ZFS, Btrfs, MDADM, and filesystem register and metrics uploads |
 | `admin` | Everything, including saving settings, archive, mute, label, delete, purge, report generation, collector trigger, and token management |
 

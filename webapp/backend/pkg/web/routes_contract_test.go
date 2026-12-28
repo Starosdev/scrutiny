@@ -32,6 +32,7 @@ var routeScopes = map[string]string{
 	"POST /api/health/uptime-kuma-test":              models.APITokenScopeAdmin,
 	"POST /api/health/mqtt-sync":                     models.APITokenScopeAdmin,
 	"POST /api/devices/register":                     models.APITokenScopeCollector,
+	"GET /api/devices/export":                        models.APITokenScopeRead,
 	"GET /api/summary":                               models.APITokenScopeRead,
 	"GET /api/summary/temp":                          models.APITokenScopeRead,
 	"GET /api/summary/temp/devices":                  models.APITokenScopeRead,

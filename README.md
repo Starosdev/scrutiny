@@ -149,6 +149,7 @@ These S.M.A.R.T hard drive self-tests can help you detect and replace failing ha
 - **Uptime Kuma Push Monitor** - Dedicated push-based health status updates to Uptime Kuma endpoints
 - **Seagate FARM Log Support** - Collect Field Accessible Reliability Metrics from Seagate Exos, IronWolf, and BarraCuda drives
 - **UI-Configurable Notification URLs** - Manage notification endpoints directly in the web UI (add, edit, test, delete)
+- **JSON Export** - Download the details and stored history of one or more drives as a JSON file, from the drive list or a drive page
 - **Collector-Side Error Notifications** - Receive alerts when smartctl fails to read a drive during collection, not just when SMART attribute thresholds are exceeded
 
 ## API Documentation
@@ -158,6 +159,7 @@ The Scrutiny API is now documented from a canonical OpenAPI spec:
 - OpenAPI: [docs/openapi.yaml](./docs/openapi.yaml)
 - Swagger UI: [docs/swagger-ui.html](./docs/swagger-ui.html)
 - Overview: [docs/API.md](./docs/API.md)
+- Use Scrutiny data in another dashboard: [docs/EXTERNAL_DASHBOARDS.md](./docs/EXTERNAL_DASHBOARDS.md)
 - Served Swagger UI: `/docs/api`
 - Served OpenAPI spec: `/api/docs/openapi.yaml`
 - Runtime auth default: docs/spec are auth-gated unless `web.docs.public=true`
