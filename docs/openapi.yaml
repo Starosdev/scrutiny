@@ -3860,6 +3860,10 @@ components:
         wearout_value:
           type: integer
           format: int64
+        emmc_health:
+          description: Omitted when the drive is not an eMMC chip or the chip reported no health values.
+          allOf:
+            - $ref: "#/components/schemas/EmmcHealth"
         risk_score:
           type: integer
           description: >-

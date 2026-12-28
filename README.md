@@ -158,6 +158,7 @@ The Scrutiny API is now documented from a canonical OpenAPI spec:
 - OpenAPI: [docs/openapi.yaml](./docs/openapi.yaml)
 - Swagger UI: [docs/swagger-ui.html](./docs/swagger-ui.html)
 - Overview: [docs/API.md](./docs/API.md)
+- Use Scrutiny data in another dashboard: [docs/EXTERNAL_DASHBOARDS.md](./docs/EXTERNAL_DASHBOARDS.md)
 - Served Swagger UI: `/docs/api`
 - Served OpenAPI spec: `/api/docs/openapi.yaml`
 - Runtime auth default: docs/spec are auth-gated unless `web.docs.public=true`

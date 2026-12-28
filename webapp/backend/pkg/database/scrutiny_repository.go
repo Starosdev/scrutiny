@@ -17,6 +17,7 @@ import (
 
 	"github.com/analogj/scrutiny/webapp/backend/pkg/config"
 	"github.com/analogj/scrutiny/webapp/backend/pkg/models"
+	"github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
 	"github.com/glebarez/sqlite"
 	influxdb2 "github.com/influxdata/influxdb-client-go/v2"
 	"github.com/influxdata/influxdb-client-go/v2/api"
@@ -697,7 +698,10 @@ func summaryFluxQuery(bucketBaseName string) string {
 		r["_field"] == "attr.197.raw_value" or
 		r["_field"] == "attr.198.raw_value" or
 		r["_field"] == "attr.media_errors.value" or
-		r["_field"] == "attr.scsi_grown_defect_list.value"
+		r["_field"] == "attr.scsi_grown_defect_list.value" or
+		r["_field"] == "attr.life_time_a.value" or
+		r["_field"] == "attr.life_time_b.value" or
+		r["_field"] == "attr.pre_eol_info.value"
 
 	dailyData = from(bucket: bucketBaseName)
 	|> range(start: -10y, stop: now())
@@ -782,6 +786,7 @@ func (sr *scrutinyRepository) applySummaryRecord(summaries map[string]*models.De
 	}
 	smartSummary.PercentageUsed = extractPercentageUsed(values)
 	smartSummary.WearoutValue = extractWearoutValue(values)
+	smartSummary.EmmcHealth = extractEmmcHealth(values)
 	smartSummary.Reallocated = asInt64Ptr(values["attr.5.raw_value"])
 	smartSummary.Pending = asInt64Ptr(values["attr.197.raw_value"])
 	smartSummary.Uncorrectable = asInt64Ptr(values["attr.198.raw_value"])
@@ -835,6 +840,19 @@ func extractWearoutValue(values map[string]interface{}) *int64 {
 		}
 	}
 	return nil
+}
+
+// extractEmmcHealth returns the health values of an eMMC chip, or nil when it reported none. A value
+// that is missing on its own stays 0, which means not reported.
+func extractEmmcHealth(values map[string]interface{}) *collector.EmmcHealth {
+	lifeTimeA, _ := values["attr.life_time_a.value"].(int64)
+	lifeTimeB, _ := values["attr.life_time_b.value"].(int64)
+	preEOLInfo, _ := values["attr.pre_eol_info.value"].(int64)
+	health := collector.EmmcHealth{LifeTimeA: lifeTimeA, LifeTimeB: lifeTimeB, PreEOLInfo: preEOLInfo}
+	if health == (collector.EmmcHealth{}) {
+		return nil
+	}
+	return &health
 }
 
 // asInt64Ptr returns a pointer to val when it is an int64, otherwise nil.
