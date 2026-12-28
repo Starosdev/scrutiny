@@ -31,7 +31,7 @@ curl 'http://localhost:8080/api/summary?page=1&page_size=25&view=register&sort=s
 - `data.summary` is an object keyed by device ID, so it has no order. The order is in
   `data.pagination.register.order`.
 - `data.pagination.register` also has the `failed`, `passed` and `unknown` counts for all drives, not
-  only the ones on this page.
+  only the ones on this page. Archived drives are counted only with `archived=true`.
 - Add `health=failed` to get only failed drives.
 
 This prints one line per drive, in order:
@@ -60,7 +60,8 @@ Useful fields for each drive:
 
 ### eMMC chips
 
-An eMMC chip reports no temperature or power-on hours. It reports its life used in steps of 10%:
+An eMMC chip reports no temperature or power-on hours. It reports its life used in steps of 10%. If a
+chip stops reporting a value, the summary keeps the last one it reported:
 
 | Field in `smart.emmc_health` | Values |
 | --- | --- |
@@ -89,6 +90,25 @@ runs less often than that, run it more often or raise `SCRUTINY_WEB_ZFS_POOL_STA
 the web container. See [Pool Presence](./ZFS_POOL_MONITORING.md#pool-presence).
 
 The response includes archived pools. Skip those with `archived` set to `true`.
+
+## Full history of a drive
+
+To use the stored history in another program, export one or more drives as a JSON file. In the web UI,
+open **Manage** on the drive list, select drives and choose **Export**, or use the actions of one drive.
+Through the API:
+
+```bash
+curl -OJ 'http://localhost:8080/api/devices/export?device_id=DEVICE_ID&duration_key=forever'
+```
+
+- Repeat `device_id` for more drives, up to 50 in one file.
+- `duration_key` can be `day`, `week`, `month`, `year` or `forever`.
+- `data.devices` has the details, SMART history and temperature history of each drive.
+- `data.resolution` states how much detail each period has. The last week has one SMART report per day
+  and hourly temperatures. Older data is stored by week, month and year. See
+  [Downsampling](./DOWNSAMPLING.md).
+
+The file contains serial numbers. Remove them before you share it in public.
 
 ## Stability
 

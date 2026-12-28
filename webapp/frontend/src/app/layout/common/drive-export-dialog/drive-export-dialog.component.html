@@ -1,0 +1,31 @@
+@let count = data.drives.length;
+<h2 mat-dialog-title>Export {{ count }} {{ count === 1 ? 'drive' : 'drives' }} as JSON</h2>
+<mat-dialog-content>
+    <p>The file has the drive details and the stored SMART and temperature history.</p>
+    <p><strong>It contains serial numbers.</strong> Remove them before you share the file in public.</p>
+    <ul class="list-disc pl-5 max-h-60 overflow-y-auto" tabindex="0" aria-label="Selected drives">
+        @for (drive of data.drives; track drive.id) {
+            <li>{{ drive.title }}</li>
+        }
+    </ul>
+    <mat-form-field appearance="outline" class="w-full mt-4">
+        <mat-label>Period</mat-label>
+        <select matNativeControl [ngModel]="period()" (ngModelChange)="period.set($event)" [disabled]="state() === 'running'">
+            <option value="week">Last week</option>
+            <option value="month">Last month</option>
+            <option value="year">Last year</option>
+            <option value="forever">All stored history</option>
+        </select>
+    </mat-form-field>
+    <p>Data older than a week is stored in less detail. The file states the detail of each period.</p>
+    @if (count > limit) {
+        <p role="alert">One file can hold up to {{ limit }} drives. Select fewer drives.</p>
+    } @else if (state() === 'failed') {
+        <p role="alert">Could not export the drives. Check your connection and try again.</p>
+    }
+    <p role="status">{{ state() === 'running' ? 'Preparing the file…' : '' }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close>Cancel</button>
+    <button mat-flat-button color="primary" [disabled]="state() === 'running' || count > limit" (click)="run()">Export</button>
+</mat-dialog-actions>

@@ -20,6 +20,7 @@ That includes:
 - settings, SMART overrides, and notification URLs
 - replacement-risk metadata, including consumer ATA profile usage
 - report generation and report history
+- JSON export of device details and history
 - filesystem capacity
 - ZFS pools
 - Btrfs filesystems
