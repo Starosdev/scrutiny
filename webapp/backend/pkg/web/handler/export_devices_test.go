@@ -18,6 +18,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	"gorm.io/gorm"
 )
 
 const (
@@ -42,7 +43,7 @@ func exportRequest(t *testing.T, query string, expect func(repo *mock_database.M
 }
 
 func TestExportDevicesReturnsHistoryAndItsDetail(t *testing.T) {
-	response := exportRequest(t, "duration_key=month&device_id="+exportDriveA+"&device_id="+exportDriveB, func(repo *mock_database.MockDeviceRepoMockRecorder) {
+	response := exportRequest(t, "duration_key=month&device_id="+exportDriveB+"&device_id="+exportDriveA+"&device_id="+exportDriveB, func(repo *mock_database.MockDeviceRepoMockRecorder) {
 		for _, id := range []string{exportDriveA, exportDriveB} {
 			repo.GetDeviceDetails(gomock.Any(), id).Return(models.Device{DeviceID: id, SerialNumber: "serial-" + id[:1]}, nil)
 			repo.GetSmartAttributeHistory(gomock.Any(), id, "month", 0, 0, nil).Return([]measurements.Smart{{DeviceID: id, PowerOnHours: 5}}, nil)
@@ -86,10 +87,15 @@ func TestExportDevicesRejectsBadRequests(t *testing.T) {
 }
 
 func TestExportDevicesNeverReturnsAPartialFile(t *testing.T) {
-	missing := exportRequest(t, "device_id="+exportDriveA, func(repo *mock_database.MockDeviceRepoMockRecorder) {
-		repo.GetDeviceDetails(gomock.Any(), exportDriveA).Return(models.Device{}, errors.New("not found"))
-	})
-	require.Equal(t, http.StatusNotFound, missing.Code)
+	for err, status := range map[error]int{
+		gorm.ErrRecordNotFound:      http.StatusNotFound,
+		errors.New("lookup failed"): http.StatusInternalServerError,
+	} {
+		response := exportRequest(t, "device_id="+exportDriveA, func(repo *mock_database.MockDeviceRepoMockRecorder) {
+			repo.GetDeviceDetails(gomock.Any(), exportDriveA).Return(models.Device{}, err)
+		})
+		require.Equal(t, status, response.Code)
+	}
 
 	failed := exportRequest(t, "device_id="+exportDriveA, func(repo *mock_database.MockDeviceRepoMockRecorder) {
 		repo.GetDeviceDetails(gomock.Any(), exportDriveA).Return(models.Device{DeviceID: exportDriveA}, nil)

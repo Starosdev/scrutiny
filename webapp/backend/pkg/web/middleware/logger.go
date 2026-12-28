@@ -84,12 +84,14 @@ func LoggerMiddleware(logger *logrus.Entry) gin.HandlerFunc {
 }
 
 // shouldLogBodies reports whether debug logging may include the bodies for path. The auth, health and
-// settings routes carry passwords, tokens and notification URLs, also in their error responses.
+// settings routes carry passwords, tokens and notification URLs, also in their error responses. An
+// export is large, and the logging writer would hide the write deadline the handler has to extend.
 func shouldLogBodies(path string) bool {
 	return strings.Contains(path, "/api/") &&
 		!strings.Contains(path, "/api/auth/") &&
 		!strings.Contains(path, "/api/health/") &&
-		!strings.Contains(path, "/api/settings")
+		!strings.Contains(path, "/api/settings") &&
+		!strings.Contains(path, "/api/devices/export")
 }
 
 // logRequestResult logs the request at the level appropriate for its status code, or logs the

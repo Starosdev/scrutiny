@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"github.com/analogj/scrutiny/webapp/backend/pkg/version"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
+	"gorm.io/gorm"
 )
 
 const (
@@ -31,6 +33,8 @@ func ExportDevices(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("between 1 and %d device_id values are required", maxExportDevices)})
 		return
 	}
+	slices.Sort(deviceIDs)
+	deviceIDs = slices.Compact(deviceIDs)
 	durationKey := c.DefaultQuery("duration_key", database.DURATION_KEY_FOREVER)
 	now := time.Now().UTC()
 	resolution := exportResolution(durationKey, now)
@@ -51,9 +55,13 @@ func ExportDevices(c *gin.Context) {
 			return
 		}
 		device, err := deviceRepo.GetDeviceDetails(c, deviceID)
-		if err != nil {
-			logger.Warnf("Device not found for export: %s", deviceID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"success": false, "error": "device not found: " + deviceID})
+			return
+		}
+		if err != nil {
+			logger.Errorln("An error occurred while retrieving device details for the export", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"success": false})
 			return
 		}
 		histories = append(histories, models.DeviceExportHistory{Device: device})
