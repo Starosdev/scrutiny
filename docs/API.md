@@ -20,6 +20,7 @@ That includes:
 - settings, SMART overrides, and notification URLs
 - replacement-risk metadata, including consumer ATA profile usage
 - report generation and report history
+- JSON export of device details and history
 - filesystem capacity
 - ZFS pools
 - Btrfs filesystems
@@ -43,6 +44,8 @@ Named tokens (`POST /api/settings/tokens`) carry one scope: `read` for endpoints
 - Paths documented in the spec are stable within an API major version. Fields are only added, never removed or retyped.
 - A deprecation is announced one minor release before the change ships in the next major.
 - A Go test (`TestRoutesMatchOpenAPI`) compares the routes registered in `server.go` with the paths in the spec and fails on any difference.
+
+To show Scrutiny data on another screen or in another dashboard, see [EXTERNAL_DASHBOARDS.md](./EXTERNAL_DASHBOARDS.md).
 
 ## Notes
 

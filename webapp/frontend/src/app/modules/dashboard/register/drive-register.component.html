@@ -211,6 +211,7 @@
             <div class="rg-controls rg-notice" role="group" aria-label="Manage drives">
                 <span role="status">{{ managed().length }} selected</span>
                 <button class="rg-button" [disabled]="!rows().length" (click)="managePage()">{{ pageManaged() ? 'Deselect page' : 'Select page' }}</button>
+                <button class="rg-button" [disabled]="!managed().length" (click)="exportManaged()">Export…</button>
                 <button class="rg-button" [disabled]="!managed().length" (click)="runManaged(q.archived ? 'unarchive' : 'archive')">
                     {{ q.archived ? 'Unarchive…' : 'Archive…' }}
                 </button>

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { getBasePath } from 'app/app.routing';
@@ -100,6 +100,14 @@ export class DetailService {
 
     getSelfTestData(deviceId: string): Observable<DeviceSelfTestsResponseWrapper> {
         return this._httpClient.get<DeviceSelfTestsResponseWrapper>(getBasePath() + `/api/device/${deviceId}/selftest`);
+    }
+
+    exportDrives(deviceIds: string[], durationKey: string): Observable<Blob> {
+        let params = new HttpParams().set('duration_key', durationKey);
+        for (const id of deviceIds) {
+            params = params.append('device_id', id);
+        }
+        return this._httpClient.get(getBasePath() + '/api/devices/export', { params, responseType: 'blob' });
     }
 
     getErrorLog(deviceId: string): Observable<DeviceErrorLogResponseWrapper> {

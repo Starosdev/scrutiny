@@ -121,6 +121,7 @@ func registerAPIRoutes(api *gin.RouterGroup, metricsEnabled bool, allowZFSPoolMo
 	g.admin.POST("/health/mqtt-sync", handler.MqttSync)                   // re-sync all MQTT discovery entities with HA
 
 	g.collector.POST("/devices/register", handler.RegisterDevices)    // used by Collector to register new devices and retrieve filtered list
+	g.read.GET("/devices/export", handler.ExportDevices)              // used by UI to download drive history as JSON
 	g.read.GET(apiSummaryPath, handler.GetDevicesSummary)             // used by Dashboard
 	g.read.GET("/summary/temp", handler.GetDevicesSummaryTempHistory) // used by Dashboard (Temperature history dropdown)
 	g.read.GET("/summary/temp/devices", handler.GetTemperatureDeviceOptions)

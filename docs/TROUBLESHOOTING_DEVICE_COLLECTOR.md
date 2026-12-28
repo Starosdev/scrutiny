@@ -359,7 +359,8 @@ Scrutiny shows the three health values the eMMC standard defines:
 | `life_time_a`, `life_time_b` | Estimated life used, in steps of 10%, for the two memory types a chip can have | `10` (90-100% used) | `11` (past the estimated life) |
 | `pre_eol_info` | State of the reserved blocks that replace worn blocks | `2` (80% used) | `3` (90% used) |
 
-Use these IDs and values with the `eMMC` protocol in attribute overrides.
+Use these IDs and values with the `eMMC` protocol in attribute overrides. `GET /api/summary`
+returns the same values in `smart.emmc_health`; see [External Dashboards](./EXTERNAL_DASHBOARDS.md).
 
 - eMMC chips do not report temperature, power-on hours or power cycles, and Scrutiny does not
   calculate a replacement risk for them.
