@@ -20,7 +20,13 @@
                                 <span class="ml-2">Archived</span>
                             </button>
 
-                            <button disabled matTooltip="not yet implemented" class="ml-2 xs:hidden" mat-stroked-button>
+                            <button
+                                class="ml-2 xs:hidden"
+                                mat-stroked-button
+                                [disabled]="!shownDrives().length"
+                                (click)="openExportDialog()"
+                                matTooltip="Export the drives on this page"
+                            >
                                 <mat-icon class="icon-size-20" [svgIcon]="'save'"></mat-icon>
                                 <span class="ml-2">Export</span>
                             </button>
@@ -58,7 +64,7 @@
                                         <span class="ml-2">Archived</span>
                                     </button>
 
-                                    <button mat-menu-item matTooltip="not yet implemented">
+                                    <button mat-menu-item [disabled]="!shownDrives().length" (click)="openExportDialog()">
                                         <mat-icon class="icon-size-20" [svgIcon]="'save'"></mat-icon>
                                         <span class="ml-2">Export</span>
                                     </button>
