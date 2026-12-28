@@ -113,13 +113,13 @@ func exportResolution(durationKey string, now time.Time) []models.ExportPeriod {
 	var periods []models.ExportPeriod
 	to := now
 	for _, period := range []struct {
-		key, smart, temperature string
 		from                    time.Time
+		key, smart, temperature string
 	}{
-		{database.DURATION_KEY_WEEK, "daily", "hourly", now.AddDate(0, 0, -7)},
-		{database.DURATION_KEY_MONTH, "weekly", "weekly", now.AddDate(0, -1, 0)},
-		{database.DURATION_KEY_YEAR, "monthly", "monthly", now.AddDate(-1, 0, 0)},
-		{database.DURATION_KEY_FOREVER, "yearly", "yearly", now.AddDate(-10, 0, 0)},
+		{now.AddDate(0, 0, -7), database.DURATION_KEY_WEEK, "daily", "hourly"},
+		{now.AddDate(0, -1, 0), database.DURATION_KEY_MONTH, "weekly", "weekly"},
+		{now.AddDate(-1, 0, 0), database.DURATION_KEY_YEAR, "monthly", "monthly"},
+		{now.AddDate(-10, 0, 0), database.DURATION_KEY_FOREVER, "yearly", "yearly"},
 	} {
 		periods = append(periods, models.ExportPeriod{From: period.from, To: to, Smart: period.smart, Temperature: period.temperature})
 		if period.key == durationKey {

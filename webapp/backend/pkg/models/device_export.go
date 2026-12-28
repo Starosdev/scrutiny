@@ -24,7 +24,7 @@ type ExportPeriod struct {
 }
 
 type DeviceExportHistory struct {
+	Device       Device                          `json:"device"`
 	SmartResults []measurements.Smart            `json:"smart_results"`
 	TempHistory  []measurements.SmartTemperature `json:"temp_history"`
-	Device       Device                          `json:"device"`
 }
