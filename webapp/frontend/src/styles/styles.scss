@@ -78,6 +78,9 @@
 app-dashboard-settings {
     .mat-mdc-form-field-subscript-wrapper {
         min-height: 22px;
+        // Keep the hint text out of the field's own width, or fields that share a row shift.
+        width: 0;
+        min-width: 100%;
 
         &::before {
             display: none;
