@@ -27,3 +27,20 @@ func TestEmmcHasNoTemperature(t *testing.T) {
 	require.NoError(t, repo.SaveSmartTemperature(context.Background(), "wwn-1", "dev-1", &info, false, true))
 	require.Zero(t, writeAPI.points)
 }
+
+// A client that reads only the summary must see how worn an eMMC chip is.
+func TestEmmcHealthInSummary(t *testing.T) {
+	query := summaryFluxQuery("metrics")
+	for _, field := range []string{"attr.life_time_a.value", "attr.life_time_b.value", "attr.pre_eol_info.value"} {
+		require.Contains(t, query, `r["_field"] == "`+field+`"`)
+	}
+
+	summaries, owners := summaryRecordFixture()
+	summaryRecordRepository().applySummaryRecord(summaries, owners, map[string]interface{}{
+		"device_id": "dev-1", "device_wwn": "wwn-1", "_time": time.Now(),
+		"attr.life_time_a.value": int64(3), "attr.pre_eol_info.value": int64(1),
+	})
+	require.Equal(t, &collector.EmmcHealth{LifeTimeA: 3, PreEOLInfo: 1}, summaries["dev-1"].SmartResults.EmmcHealth)
+
+	require.Nil(t, extractEmmcHealth(map[string]interface{}{"attr.percentage_used.value": int64(5)}))
+}

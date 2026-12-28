@@ -189,6 +189,52 @@ paths:
                 $ref: "#/components/schemas/DeviceWrapper"
         "500":
           $ref: "#/components/responses/ErrorResponse"
+  /api/devices/export:
+    get:
+      tags: [Devices]
+      summary: Export the details and stored history of one or more devices
+      description: >-
+        Returns one JSON file with the device details, SMART history and temperature history. The file
+        contains serial numbers. Fails as a whole when one device cannot be read.
+      parameters:
+        - name: device_id
+          in: query
+          required: true
+          description: Device IDs to export. Repeat for each device.
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items:
+              type: string
+          style: form
+          explode: true
+        - name: duration_key
+          in: query
+          description: How far back to export.
+          schema:
+            type: string
+            enum: [day, week, month, year, forever]
+            default: forever
+      responses:
+        "200":
+          description: Device history, sent as a file download
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: "#/components/schemas/DeviceExport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
   /api/summary:
     get:
       tags: [Devices]
@@ -3682,6 +3728,59 @@ components:
           type: string
       required:
         [device_id, host_id, label, device_name, model_name, serial_number]
+    DeviceExport:
+      type: object
+      required: [exported_at, scrutiny_version, duration_key, resolution, devices]
+      properties:
+        exported_at:
+          type: string
+          format: date-time
+        scrutiny_version:
+          type: string
+        duration_key:
+          type: string
+          enum: [day, week, month, year, forever]
+        resolution:
+          type: array
+          description: >-
+            How much detail is stored for each period, newest first. Older data is downsampled, so it has
+            fewer points.
+          items:
+            type: object
+            required: [from, to, smart, temperature]
+            properties:
+              from:
+                type: string
+                format: date-time
+              to:
+                type: string
+                format: date-time
+              smart:
+                type: string
+                enum: [daily, weekly, monthly, yearly]
+                description: The last SMART report of each day, week, month or year.
+              temperature:
+                type: string
+                enum: [all, hourly, weekly, monthly, yearly]
+                description: Every reading, or the average of each hour, week, month or year.
+        devices:
+          type: array
+          items:
+            type: object
+            required: [device, smart_results, temp_history]
+            properties:
+              device:
+                $ref: "#/components/schemas/Device"
+              smart_results:
+                type: array
+                description: SMART history, newest first.
+                items:
+                  $ref: "#/components/schemas/SmartMeasurement"
+              temp_history:
+                type: array
+                description: Temperature history in Celsius, oldest first. Empty when the device reports none.
+                items:
+                  $ref: "#/components/schemas/SmartTemperature"
     SmartTemperature:
       type: object
       properties:
@@ -3860,6 +3959,10 @@ components:
         wearout_value:
           type: integer
           format: int64
+        emmc_health:
+          description: Omitted when the drive is not an eMMC chip or the chip reported no health values.
+          allOf:
+            - $ref: "#/components/schemas/EmmcHealth"
         risk_score:
           type: integer
           description: >-
