@@ -16,7 +16,7 @@ import (
 // CollectorErrorRequest is the JSON payload sent by the collector when smartctl
 // returns an unrecoverable error during --scan, --info, or --xall.
 type CollectorErrorRequest struct {
-	// ErrorType is a short tag identifying which operation failed: "scan", "info", or "xall".
+	// ErrorType is a short tag identifying which operation failed: "scan", "info", "xall", or "selftest".
 	ErrorType string `json:"error_type" binding:"required"`
 	// ErrorMessage is the human-readable description of the failure.
 	ErrorMessage string `json:"error_message" binding:"required"`

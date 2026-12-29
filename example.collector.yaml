@@ -254,16 +254,30 @@ commands:
 
 
 ########################################################################################################################
-# FEATURES COMING SOON
+# Scheduled Self-Tests
 #
-# The following commented out sections are a preview of additional configuration options that will be available soon.
+# The metrics collector can tell your drives to run their own SMART self-tests. This is off until you set
+# an interval here. It is the only setting that makes Scrutiny tell a drive to do something.
+# After each collection, the collector starts the tests that are due. See "Scheduled Self-Tests" in README.md.
+#
+# Environment variable overrides (separate several drives with spaces):
+#   self_test.short_interval_days -> COLLECTOR_SELF_TEST_SHORT_INTERVAL_DAYS
+#   self_test.long_interval_days  -> COLLECTOR_SELF_TEST_LONG_INTERVAL_DAYS
+#   self_test.max_concurrent_long -> COLLECTOR_SELF_TEST_MAX_CONCURRENT_LONG
+#   self_test.window              -> COLLECTOR_SELF_TEST_WINDOW
+#   self_test.exclude             -> COLLECTOR_SELF_TEST_EXCLUDE
+#   self_test.short_only          -> COLLECTOR_SELF_TEST_SHORT_ONLY
 #
 ########################################################################################################################
 
-#collect:
-#  long:
-#    enable: false
-#    command: ''
-#  short:
-#    enable: false
-#    command: ''
+#self_test:
+#  short_interval_days: 7   # Days between short tests, which take a few minutes. 0 (default) is off.
+#  long_interval_days: 30   # Days between long tests, which read the whole drive for hours. 0 (default) is off.
+#                           # At most 18 times short_interval_days, when both are set.
+#  max_concurrent_long: 1   # How many long tests may run at the same time on this host.
+#  window: '22:00-06:00'    # Only start tests between these local times. Empty (default) means at any time.
+#                           # A collection must run inside it. A long test can go on after it ends.
+#  exclude:                 # Drives that get no test, by serial number or device path. Quote serial numbers.
+#    - 'WD-WCC4E0000000'
+#  short_only:              # Drives that never get a long test, for example one that is failing.
+#    - 'ZA00AAAA'

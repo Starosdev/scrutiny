@@ -1,48 +1,337 @@
 package collector
 
 import (
-	"net/url"
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/analogj/scrutiny/collector/pkg/config"
-	"github.com/sirupsen/logrus"
+	"github.com/analogj/scrutiny/collector/pkg/detect"
+	smartmodel "github.com/analogj/scrutiny/webapp/backend/pkg/models/collector"
 )
 
-type SelfTestCollector struct {
-	BaseCollector
+const (
+	configKeySelfTestShortDays = "self_test.short_interval_days"
+	configKeySelfTestLongDays  = "self_test.long_interval_days"
+	configKeySelfTestMaxLong   = "self_test.max_concurrent_long"
+	configKeySelfTestWindow    = "self_test.window"
+	configKeySelfTestExclude   = "self_test.exclude"
+	configKeySelfTestShortOnly = "self_test.short_only"
+)
 
-	apiEndpoint *url.URL
-	logger      *logrus.Entry
+const (
+	selfTestErrorType = "selftest"
+
+	// ATA self-test types, without the captive bit (0x80).
+	ataShortTest = 1
+	ataLongTest  = 2
+
+	// A drive keeps its last 21 tests. If short tests ran much more often than long ones,
+	// they would push the last long test out of the log and a new one would start too early.
+	maxShortTestsPerLong = 18
+
+	ataHourPeriod = 65536
+	// neverTested sorts drives without a completed long test first.
+	neverTested = math.MaxInt64
+)
+
+// selfTestPlan decides which drives get a self-test at the end of one collection run. The
+// drive's own log is the only memory, so a missed run or a recreated container loses nothing.
+type selfTestPlan struct {
+	matched    map[string]bool
+	window     *selfTestWindow
+	exclude    []string
+	shortOnly  []string
+	candidates []selfTestCandidate
+	shortDays  int64
+	longDays   int64
+	maxLong    int
+	running    int
+	mu         sync.Mutex
 }
 
-// CreateSelfTestCollector creates a new SelfTestCollector with auth support.
-func CreateSelfTestCollector(appConfig config.Interface, logger *logrus.Entry, apiEndpoint string) (SelfTestCollector, error) {
-	apiEndpointUrl, err := url.Parse(apiEndpoint)
+type selfTestCandidate struct {
+	deviceID   string
+	deviceName string
+	deviceType string
+	longAge    int64
+	shortDue   bool
+	longDue    bool
+}
+
+// selfTestWindow is a daily period in minutes after local midnight. It may cross midnight.
+type selfTestWindow struct {
+	start, end int
+}
+
+func parseSelfTestWindow(value string) (*selfTestWindow, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	from, to, _ := strings.Cut(value, "-")
+	start, startErr := time.Parse("15:04", strings.TrimSpace(from))
+	end, endErr := time.Parse("15:04", strings.TrimSpace(to))
+	if startErr != nil || endErr != nil || start.Equal(end) {
+		return nil, fmt.Errorf("%s must be two different times such as \"22:00-06:00\", not %q", configKeySelfTestWindow, value)
+	}
+	return &selfTestWindow{start: start.Hour()*60 + start.Minute(), end: end.Hour()*60 + end.Minute()}, nil
+}
+
+func (w *selfTestWindow) contains(now time.Time) bool {
+	if w == nil {
+		return true
+	}
+	minute := now.Hour()*60 + now.Minute()
+	if w.start < w.end {
+		return minute >= w.start && minute < w.end
+	}
+	return minute >= w.start || minute < w.end
+}
+
+// newSelfTestPlan reads the self_test settings. It returns nil when no interval is set,
+// which is the default: Scrutiny then never starts a test.
+func newSelfTestPlan(cfg config.Interface) (*selfTestPlan, error) {
+	plan := &selfTestPlan{
+		matched:   map[string]bool{},
+		exclude:   cfg.GetStringSlice(configKeySelfTestExclude),
+		shortOnly: cfg.GetStringSlice(configKeySelfTestShortOnly),
+		shortDays: int64(cfg.GetInt(configKeySelfTestShortDays)),
+		longDays:  int64(cfg.GetInt(configKeySelfTestLongDays)),
+		maxLong:   cfg.GetInt(configKeySelfTestMaxLong),
+	}
+	if plan.shortDays == 0 && plan.longDays == 0 {
+		return nil, nil
+	}
+	if plan.shortDays < 0 || plan.longDays < 0 {
+		return nil, fmt.Errorf("%s and %s must not be negative", configKeySelfTestShortDays, configKeySelfTestLongDays)
+	}
+	if plan.shortDays > 0 && plan.longDays > maxShortTestsPerLong*plan.shortDays {
+		return nil, fmt.Errorf("%s must be at most %d times %s, because a drive only remembers its last 21 tests",
+			configKeySelfTestLongDays, maxShortTestsPerLong, configKeySelfTestShortDays)
+	}
+	if plan.maxLong < 1 {
+		return nil, fmt.Errorf("%s must be at least 1", configKeySelfTestMaxLong)
+	}
+	window, err := parseSelfTestWindow(cfg.GetString(configKeySelfTestWindow))
 	if err != nil {
-		return SelfTestCollector{}, err
+		return nil, err
 	}
-
-	timeout := 60
-	if appConfig != nil && appConfig.IsSet("api.timeout") {
-		timeout = appConfig.GetAPITimeout()
-	}
-
-	apiToken := ""
-	if appConfig != nil {
-		apiToken = appConfig.GetAPIToken()
-	}
-
-	stc := SelfTestCollector{
-		BaseCollector: BaseCollector{
-			logger:     logger,
-			httpClient: NewAuthHTTPClient(timeout, apiToken),
-		},
-		apiEndpoint: apiEndpointUrl,
-		logger:      logger,
-	}
-
-	return stc, nil
+	plan.window = window
+	return plan, nil
 }
 
-func (sc *SelfTestCollector) Run() error {
-	return nil
+// prepareSelfTests sets up the plan for this run. A mistake in the settings stops the
+// self-tests, never the SMART collection.
+func (mc *MetricsCollector) prepareSelfTests() {
+	plan, err := newSelfTestPlan(mc.config)
+	if err != nil {
+		mc.logger.Errorf("No self-tests are started: %v", err)
+		mc.ReportScanError(selfTestErrorType, fmt.Sprintf("no self-tests are started: %v", err), "")
+	}
+	mc.selfTests = plan
+}
+
+// lists reports whether a drive is named in entries, by serial number or device path.
+func (p *selfTestPlan) lists(entries []string, serial, path string) bool {
+	found := false
+	for _, entry := range entries {
+		name := strings.TrimSpace(entry)
+		if name != "" && (strings.EqualFold(name, strings.TrimSpace(serial)) || name == path) {
+			p.matched[entry] = true
+			found = true
+		}
+	}
+	return found
+}
+
+// observeSelfTests notes from one drive's SMART data whether it is testing and what is due.
+func (mc *MetricsCollector) observeSelfTests(deviceID, deviceName, deviceType, payload string) {
+	if mc.selfTests == nil {
+		return
+	}
+	var info smartmodel.SmartInfo
+	if err := json.Unmarshal([]byte(payload), &info); err != nil {
+		mc.logger.Warnf("No self-test for %s: its SMART data could not be read: %v", deviceName, err)
+		return
+	}
+	candidate := selfTestCandidate{deviceID: deviceID, deviceName: deviceName, deviceType: deviceType}
+	skipped, ageKnown := mc.selfTests.add(&candidate, &info)
+	if skipped != "" {
+		mc.logger.Infof("No self-test for %s: %s", deviceName, skipped)
+	}
+	if !ageKnown {
+		const reason = "the age of its last self-test is unknown, so no self-test is started. Test it another way, and add it to self_test.exclude to stop this message"
+		mc.logger.Warnf("%s: %s", deviceName, reason)
+		mc.ReportDeviceError(deviceID, selfTestErrorType, reason)
+	}
+}
+
+// add records a drive in the plan. skipped says why a drive cannot be tested in this run.
+func (p *selfTestPlan) add(candidate *selfTestCandidate, info *smartmodel.SmartInfo) (skipped string, ageKnown bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	path := detect.DeviceFullPath(candidate.deviceName)
+	excluded := p.lists(p.exclude, info.SerialNumber, path)
+	shortOnly := p.lists(p.shortOnly, info.SerialNumber, path)
+
+	// The status does not say which kind of test is running, so any test counts as a long one.
+	if info.AtaSmartData.SelfTest.Status.Value>>4 == 0xf {
+		p.running++
+		return "it is already running one", true
+	}
+	if excluded {
+		return "it is in self_test.exclude", true
+	}
+	selfTestLog := &info.AtaSmartSelfTestLog
+	if info.Device.Protocol != "ATA" || !info.AtaSmartData.Capabilities.SelfTestsSupported ||
+		(selfTestLog.Standard.Revision == 0 && selfTestLog.Extended.Revision == 0) {
+		return "only ATA drives with a self-test log are supported", true
+	}
+
+	if !p.due(candidate, selfTestLog.Entries(), info.PowerOnTime.Hours) {
+		return "", false
+	}
+	candidate.longDue = candidate.longDue && !shortOnly
+	if candidate.shortDue || candidate.longDue {
+		p.candidates = append(p.candidates, *candidate)
+	}
+	return "", true
+}
+
+// due compares a drive's newest-first log with the intervals. It returns false when the log
+// does not say how old a test is: starting one then could repeat on every run.
+func (p *selfTestPlan) due(candidate *selfTestCandidate, entries []smartmodel.AtaSmartSelfTestLogEntry, powerOnHours int64) bool {
+	// Some drives log every test with the same hour.
+	if len(entries) >= 3 && entries[0].LifetimeHours == entries[1].LifetimeHours && entries[1].LifetimeHours == entries[2].LifetimeHours {
+		return false
+	}
+
+	shortAge, longAge := int64(neverTested), int64(neverTested)
+	shortTried, longTried := shortAge, longAge
+	for i := range entries {
+		kind := entries[i].Type.Value & 0x7f
+		if kind != ataShortTest && kind != ataLongTest {
+			continue
+		}
+		// Older entries do not matter once every scheduled kind has a completed test.
+		if (p.shortDays == 0 || shortAge != neverTested) && (p.longDays == 0 || longAge != neverTested) {
+			break
+		}
+		age, known := selfTestAge(int64(entries[i].LifetimeHours), powerOnHours)
+		if !known {
+			return false
+		}
+		// 1 to 3 are tests that were aborted, interrupted or could not finish.
+		result := entries[i].Status.Value >> 4
+		completed := result == 0 || result > 3
+		if kind == ataLongTest {
+			longTried = min(longTried, age)
+			if completed {
+				longAge = min(longAge, age)
+			}
+		}
+		// A long test covers what a short one does.
+		shortTried = min(shortTried, age)
+		if completed {
+			shortAge = min(shortAge, age)
+		}
+	}
+
+	candidate.longAge = longAge
+	candidate.shortDue = selfTestDue(p.shortDays, shortAge, shortTried)
+	candidate.longDue = selfTestDue(p.longDays, longAge, longTried)
+	return true
+}
+
+// selfTestDue allows one hour of rounding, so a daily run does not slip by a day. A test
+// that did not finish is tried again after a day.
+func selfTestDue(days, completedAge, triedAge int64) bool {
+	return days > 0 && completedAge >= days*24-1 && triedAge >= 23
+}
+
+// selfTestAge returns the power-on hours since a test. The log has 16 bits for the hour: most
+// drives start again at 0 and some stop at 65,535, where the age can no longer be known.
+func selfTestAge(loggedHour, powerOnHours int64) (age int64, known bool) {
+	if powerOnHours <= 0 || (loggedHour == ataHourPeriod-1 && powerOnHours >= ataHourPeriod-1) {
+		return 0, false
+	}
+	age = powerOnHours - loggedHour
+	if age == -1 {
+		return 0, true // the two counters round differently
+	}
+	if age < 0 && powerOnHours < ataHourPeriod {
+		return 0, false
+	}
+	return (age%ataHourPeriod + ataHourPeriod) % ataHourPeriod, true
+}
+
+// startSelfTests starts the tests that are due, after every drive has been read.
+func (mc *MetricsCollector) startSelfTests(now time.Time) {
+	plan := mc.selfTests
+	if plan == nil {
+		return
+	}
+	for _, entry := range slices.Concat(plan.exclude, plan.shortOnly) {
+		if !plan.matched[entry] {
+			mc.logger.Warnf("%q in the self_test settings matches no drive read in this run; use a serial number or device path", entry)
+		}
+	}
+	if !plan.window.contains(now) {
+		mc.logger.Debugf("%d drives are due for a self-test, but it is outside self_test.window", len(plan.candidates))
+		return
+	}
+
+	// The drive that has waited longest gets the next free long test.
+	slices.SortFunc(plan.candidates, func(a, b selfTestCandidate) int {
+		return cmp.Or(cmp.Compare(b.longAge, a.longAge), cmp.Compare(a.deviceName, b.deviceName))
+	})
+	for i := range plan.candidates {
+		candidate := &plan.candidates[i]
+		if candidate.longDue && plan.running < plan.maxLong {
+			if mc.startSelfTest(candidate, "long") {
+				plan.running++
+			}
+			continue
+		}
+		if candidate.longDue {
+			mc.logger.Infof("Long self-test for %s waits: %d of %d are running", candidate.deviceName, plan.running, plan.maxLong)
+		}
+		if candidate.shortDue {
+			mc.startSelfTest(candidate, "short")
+		}
+	}
+}
+
+func (mc *MetricsCollector) startSelfTest(candidate *selfTestCandidate, kind string) bool {
+	fullDeviceName := detect.DeviceFullPath(candidate.deviceName)
+	args := detect.AppendDeviceTypeArgs([]string{"-t", kind}, mc.config.GetDeviceOverrides(), fullDeviceName, candidate.deviceType)
+	args = append(args, fullDeviceName)
+
+	timeout := time.Duration(mc.config.GetInt("commands.metrics_smartctl_timeout")) * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	output, err := mc.shell.CommandContext(ctx, mc.logger, mc.config.GetString(configKeySmartctlBin), args, "", os.Environ())
+	if err == nil {
+		mc.logger.Infof("Started a %s self-test on %s", kind, candidate.deviceName)
+		return true
+	}
+	// smartctl refuses by itself when another program started a test since the drive was read.
+	if strings.Contains(output, "without aborting current test") {
+		mc.logger.Infof("%s is already running a self-test", candidate.deviceName)
+		return true
+	}
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	reason := fmt.Sprintf("the %s self-test did not start: %v: %s", kind, err, strings.TrimSpace(lines[len(lines)-1]))
+	mc.logger.Errorf("%s: %s", candidate.deviceName, reason)
+	mc.ReportDeviceError(candidate.deviceID, selfTestErrorType, reason)
+	return false
 }

@@ -41,6 +41,9 @@ type MetricsCollector struct {
 	apiEndpoint *url.URL
 	shell       shell.Interface
 
+	// selfTests is set for the duration of one run, and nil when no self-tests are scheduled.
+	selfTests *selfTestPlan
+
 	emmcHost       emmc.Host
 	readEmmcHealth func(path string) (smartmodel.EmmcHealth, error)
 }
@@ -132,6 +135,7 @@ func (mc *MetricsCollector) collectAll(devices []models.Device) {
 		parallelism = 1
 	}
 	wait := time.Duration(mc.config.GetInt("commands.metrics_smartctl_wait")) * time.Second
+	mc.prepareSelfTests()
 	slots := make(chan struct{}, parallelism)
 	var wg sync.WaitGroup
 	for ndx := range devices {
@@ -154,6 +158,7 @@ func (mc *MetricsCollector) collectAll(devices []models.Device) {
 		}(deviceIdentifier, device.DeviceName, device.DeviceType)
 	}
 	wg.Wait()
+	mc.startSelfTests(time.Now())
 }
 
 func (mc *MetricsCollector) Validate() error {
@@ -280,6 +285,8 @@ func (mc *MetricsCollector) Collect(deviceID string, deviceName string, deviceTy
 			return
 		}
 	}
+
+	mc.observeSelfTests(deviceID, deviceName, deviceType, result)
 
 	// Attempt FARM log collection if enabled
 	if mc.config.GetBool("commands.metrics_farm_enabled") {
