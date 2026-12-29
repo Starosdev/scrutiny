@@ -70,3 +70,25 @@
 .mat-mdc-dialog-container .mat-mdc-dialog-actions .mat-mdc-button-base {
     min-width: 72px;
 }
+
+// Material reserves one line for a field hint and positions it absolutely, so a
+// hint that wraps is drawn under the next field. Here the hint takes its real
+// height. The minimum keeps the original spacing for fields with a short hint or
+// none, which 'subscriptSizing="dynamic"' would remove.
+app-dashboard-settings {
+    .mat-mdc-form-field-subscript-wrapper {
+        min-height: 22px;
+        // Keep the hint text out of the field's own width, or fields that share a row shift.
+        width: 0;
+        min-width: 100%;
+
+        &::before {
+            display: none;
+        }
+    }
+
+    .mat-mdc-form-field-hint-wrapper,
+    .mat-mdc-form-field-error-wrapper {
+        position: static;
+    }
+}

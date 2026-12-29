@@ -4,6 +4,7 @@ import { exhaustMap, first, takeUntil, timeout } from 'rxjs/operators';
 import { ApexOptions, ChartComponent } from 'ng-apexcharts';
 import { DashboardService } from 'app/modules/dashboard/dashboard.service';
 import { MatDialog as MatDialog } from '@angular/material/dialog';
+import { DriveExportData, DriveExportDialogComponent } from 'app/layout/common/drive-export-dialog/drive-export-dialog.component';
 import { DashboardSettingsComponent } from 'app/layout/common/dashboard-settings/dashboard-settings.component';
 import { AppConfig, DashboardColumns, DashboardDensity, DashboardHostPageSize } from 'app/core/config/app.config';
 import { ScrutinyConfigService } from 'app/core/config/scrutiny-config.service';
@@ -517,6 +518,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
         const dialogRef = this.dialog.open(DashboardSettingsComponent, { width: '800px', maxWidth: '95vw' });
 
         dialogRef.afterClosed().subscribe();
+    }
+
+    shownDrives(): DeviceSummaryModel[] {
+        return Object.values(this.summaryData).filter((summary) => !!summary.device.archived === this.showArchived);
+    }
+
+    openExportDialog(): void {
+        const drives = this.shownDrives()
+            .map((summary) => ({
+                id: summary.device.device_id,
+                title: [this.deviceDashboardTitle(summary), summary.device.host_id].filter(Boolean).join(' / '),
+            }))
+            .sort((left, right) => left.title.localeCompare(right.title));
+        this.dialog.open<DriveExportDialogComponent, DriveExportData>(DriveExportDialogComponent, { width: '520px', maxWidth: '95vw', data: { drives } });
     }
 
     onDeviceDeleted(_deviceId: string): void {

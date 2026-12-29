@@ -19,7 +19,7 @@
     </mat-form-field>
     <p>Data older than a week is stored in less detail. The file states the detail of each period.</p>
     @if (count > limit) {
-        <p role="alert">One file can hold up to {{ limit }} drives. Select fewer drives.</p>
+        <p role="alert">One file can hold up to {{ limit }} drives. Show or select fewer drives.</p>
     } @else if (state() === 'failed') {
         <p role="alert">Could not export the drives. Try again, or check the server log.</p>
     }
