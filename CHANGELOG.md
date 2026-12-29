@@ -2,6 +2,13 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.4.1](https://github.com/Starosdev/scrutiny/compare/v2.4.0...v2.4.1) (2026-12-29)
+
+### Bug Fixes
+
+* **ui:** keep the dashboard header and settings hints readable on phones ([#1339](https://github.com/Starosdev/scrutiny/issues/1339)) ([0399a57](https://github.com/Starosdev/scrutiny/commit/0399a57834ab9629c60db2fe7d17487ec787659d))
+* **ui:** make Export work on the Classic dashboard and in the Cards view ([#1338](https://github.com/Starosdev/scrutiny/issues/1338)) ([37a6990](https://github.com/Starosdev/scrutiny/commit/37a6990b1f69dc5ffb0d3191a634dceb708145fc))
+
 ## [2.4.0](https://github.com/Starosdev/scrutiny/compare/v2.3.0...v2.4.0) (2026-12-28)
 
 ### Features
