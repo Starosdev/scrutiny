@@ -283,5 +283,6 @@ commands:
 #  short_only:              # Drives that never get a long test, for example one that is failing.
 #    - 'ZA00AAAA'
 #  state_file: ''           # Where the collector records the tests it started. Empty (default) means
-#                           # /opt/scrutiny/config/.self-tests.json if that directory exists, as in the Docker
-#                           # images, or else scrutiny/self-tests.json in the user's cache directory.
+#                           # /opt/scrutiny/config/.self-tests.json if that directory exists, or else
+#                           # scrutiny/self-tests.json in the user's cache directory. The plain collector
+#                           # image does not have that directory: mount a volume there or set this path.
