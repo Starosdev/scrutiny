@@ -109,6 +109,7 @@ func (c *configuration) Init() error {
 	c.SetDefault("self_test.window", "")
 	c.SetDefault("self_test.exclude", []string{})
 	c.SetDefault("self_test.short_only", []string{})
+	c.SetDefault("self_test.state_file", "")
 
 	c.SetDefault("cron.schedule", "")
 	c.SetDefault("cron.run_on_startup", false)

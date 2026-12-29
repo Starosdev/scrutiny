@@ -267,6 +267,7 @@ commands:
 #   self_test.window              -> COLLECTOR_SELF_TEST_WINDOW
 #   self_test.exclude             -> COLLECTOR_SELF_TEST_EXCLUDE
 #   self_test.short_only          -> COLLECTOR_SELF_TEST_SHORT_ONLY
+#   self_test.state_file          -> COLLECTOR_SELF_TEST_STATE_FILE
 #
 ########################################################################################################################
 
@@ -274,10 +275,13 @@ commands:
 #  short_interval_days: 7   # Days between short tests, which take a few minutes. 0 (default) is off.
 #  long_interval_days: 30   # Days between long tests, which read the whole drive for hours. 0 (default) is off.
 #                           # At most 18 times short_interval_days, when both are set.
-#  max_concurrent_long: 1   # How many long tests may run at the same time on this host.
+#  max_concurrent_long: 1   # How many long tests may run at the same time for this collector.
 #  window: '22:00-06:00'    # Only start tests between these local times. Empty (default) means at any time.
 #                           # A collection must run inside it. A long test can go on after it ends.
 #  exclude:                 # Drives that get no test, by serial number or device path. Quote serial numbers.
 #    - 'WD-WCC4E0000000'
 #  short_only:              # Drives that never get a long test, for example one that is failing.
 #    - 'ZA00AAAA'
+#  state_file: ''           # Where the collector records the tests it started. Empty (default) means
+#                           # /opt/scrutiny/config/.self-tests.json if that directory exists, as in the Docker
+#                           # images, or else scrutiny/self-tests.json in the user's cache directory.

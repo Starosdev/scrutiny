@@ -662,12 +662,13 @@ self_test:
 | --- | --- | --- | --- |
 | `self_test.short_interval_days` | `COLLECTOR_SELF_TEST_SHORT_INTERVAL_DAYS` | `0` (off) | Days between short tests, which take a few minutes |
 | `self_test.long_interval_days` | `COLLECTOR_SELF_TEST_LONG_INTERVAL_DAYS` | `0` (off) | Days between long tests, which read the whole drive for hours |
-| `self_test.max_concurrent_long` | `COLLECTOR_SELF_TEST_MAX_CONCURRENT_LONG` | `1` | Long tests that may run at the same time on this host |
+| `self_test.max_concurrent_long` | `COLLECTOR_SELF_TEST_MAX_CONCURRENT_LONG` | `1` | Long tests that may run at the same time for this collector |
 | `self_test.window` | `COLLECTOR_SELF_TEST_WINDOW` | any time | Local times between which tests may start, such as `22:00-06:00` |
 | `self_test.exclude` | `COLLECTOR_SELF_TEST_EXCLUDE` | none | Drives that get no test |
 | `self_test.short_only` | `COLLECTOR_SELF_TEST_SHORT_ONLY` | none | Drives that never get a long test |
+| `self_test.state_file` | `COLLECTOR_SELF_TEST_STATE_FILE` | see below | File where the collector records the tests it started |
 
-> **Leave failing drives out of long tests.** A long test reads the whole drive, which can finish off a drive that is already failing. Copy its data first, and add the drive to `short_only` or `exclude`.
+> **Leave failing drives out of long tests.** A long test reads the whole drive, which can finish off a drive that is already failing. Copy its data first, and add the drive to `short_only` or `exclude`. Scrutiny starts no long test on a drive whose own SMART status says that it is failing, but many drives fail without saying so.
 
 - At the end of each SMART collection, the collector starts the tests that are due. There is no separate schedule, so tests can only start when a collection runs. With a `window`, make sure that a collection runs inside it. In a container, set `TZ` for local time
 - The drive runs the test itself and stays usable. Its result arrives with a later SMART collection
@@ -678,7 +679,8 @@ self_test:
 - A test that could not start is logged and sent as a collector error, which notifies you if **Notify on Collector smartctl Errors** is on
 - A drive only remembers its last 21 tests, so `long_interval_days` can be at most 18 times `short_interval_days`
 - Only ATA (SATA) drives are supported. NVMe, SCSI/SAS and eMMC drives are never tested
-- Scrutiny starts no test on a drive when it cannot tell how old the last one is, for example when the drive's hour counter has stopped at 65,535, because it would start a new test every time. It reports this as a collector error. Test such a drive another way and add it to `exclude`
+- The collector also records the tests it started in `state_file`. That is for drives whose log cannot be used: some accept a test and never log it, which is reported as a collector error, and on some the hour counter has stopped at 65,535. When the age of the last test is unknown, the first test starts one full interval after you turn this on
+- By default the file is `/opt/scrutiny/config/.self-tests.json` if that directory exists, as in the Docker images, or else `scrutiny/self-tests.json` in the cache directory of the user that runs the collector. If it cannot be written, for example because the config volume is read-only, no test starts and the collector reports it. Set `state_file` to a writable path on a volume, so that the record outlasts the container
 
 ## SMART Error Log
 

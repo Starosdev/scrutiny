@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +66,7 @@ func runSelfTests(t *testing.T, settings map[string]any, start func(args []strin
 		require.Equal(t, "selftest", sent.ErrorType)
 		run.errors = append(run.errors, sent.ErrorMessage)
 	})
+	mc.config.Set(configKeySelfTestStateFile, filepath.Join(t.TempDir(), "state", "self-tests.json"))
 	for key, value := range settings {
 		mc.config.Set("self_test."+key, value)
 	}
@@ -107,6 +110,7 @@ func TestSelfTests_Due(t *testing.T) {
 		"hour counter wrapped, recent":          {weeklyShort(), selfTestPayload("A", 67301, 0, loggedTest{1, 0, 1735}), nil},
 		"hour counter wrapped, due":             {weeklyShort(), selfTestPayload("A", 67301, 0, loggedTest{1, 0, 1500}), []string{"short sda"}},
 		"log is one hour ahead":                 {weeklyShort(), selfTestPayload("A", 5000, 0, loggedTest{1, 0, 5001}), nil},
+		"no power-on hours":                     {both, selfTestPayload("A", 0, 0), nil},
 		"NVMe is not supported":                 {both, `{"device":{"protocol":"NVMe"},"power_on_time":{"hours":5000}}`, nil},
 		"no self-test log, could never be due":  {both, strings.Replace(selfTestPayload("A", 5000, 0), `"revision":1`, `"revision":0`, 1), nil},
 		"older unknown entry does not block it": {weeklyShort(), selfTestPayload("A", 5000, 0, loggedTest{1, 0, 4000}, loggedTest{1, 0, 9000}), []string{"short sda"}},
@@ -119,21 +123,96 @@ func TestSelfTests_Due(t *testing.T) {
 	}
 }
 
-// Without a known age, a test would be started again on every run.
-func TestSelfTests_UnknownAgeIsReportedAndStartsNothing(t *testing.T) {
-	for name, payload := range map[string]string{
-		"hour counter stopped":     selfTestPayload("A", 73946, 0, loggedTest{1, 0, 65535}),
-		"hour is in the future":    selfTestPayload("A", 5000, 0, loggedTest{1, 0, 9000}),
-		"no power-on hours":        selfTestPayload("A", 0, 0, loggedTest{1, 0, 10}),
-		"every test logged as one": selfTestPayload("A", 5000, 0, loggedTest{1, 0, 0}, loggedTest{1, 0, 0}, loggedTest{1, 0, 0}),
+// Without a known age, a test could start again on every run. The interval counts from the
+// first run instead, using the state file.
+func TestSelfTests_UnknownAgeWaitsOneIntervalFromTheFirstRun(t *testing.T) {
+	stuck := loggedTest{1, 0, 65535}
+	for name, tc := range map[string]struct {
+		hour int
+		log  []loggedTest
+	}{
+		"hour counter stopped":     {73946, []loggedTest{stuck}},
+		"hour is in the future":    {5000, []loggedTest{{1, 0, 9000}}},
+		"every test logged as one": {5000, []loggedTest{{1, 0, 0}, {1, 0, 0}, {1, 0, 0}}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			run := runSelfTests(t, weeklyShort(), nil, payload)
-			require.Empty(t, run.started)
-			require.Len(t, run.errors, 1)
-			require.Contains(t, run.errors[0], "unknown")
+			settings := weeklyShort()
+			settings["state_file"] = filepath.Join(t.TempDir(), "state.json")
+			at := func(hoursLater int) []string {
+				run := runSelfTests(t, settings, nil, selfTestPayload("A", tc.hour+hoursLater, 0, tc.log...))
+				require.Empty(t, run.errors)
+				return run.started
+			}
+			require.Empty(t, at(0))
+			require.Empty(t, at(100))
+			require.Equal(t, []string{"short sda"}, at(168))
+			require.Empty(t, at(169))
+			require.Equal(t, []string{"short sda"}, at(336))
 		})
 	}
+}
+
+// A drive that accepts a test and never logs it must not be tested on every run.
+func TestSelfTests_AcceptedButNeverLogged(t *testing.T) {
+	settings := map[string]any{"short_interval_days": 7, "long_interval_days": 30, "state_file": filepath.Join(t.TempDir(), "state.json")}
+	other := func(hour int) string {
+		return selfTestPayload("B", hour, 0, loggedTest{1, 0, hour - 10}, loggedTest{2, 0, hour - 721})
+	}
+
+	run := runSelfTests(t, settings, nil, selfTestPayload("A", 5000, 0), other(5000))
+	require.Equal(t, []string{"long sda"}, run.started)
+	require.Empty(t, run.errors)
+
+	// The next day it is reported, and the other drive gets the only place.
+	run = runSelfTests(t, settings, nil, selfTestPayload("A", 5024, 0), other(5024))
+	require.Equal(t, []string{"long sdb"}, run.started)
+	require.Len(t, run.errors, 1)
+	require.Contains(t, run.errors[0], "not in the drive's self-test log")
+
+	// It is tested again only when the interval has passed.
+	run = runSelfTests(t, settings, nil, selfTestPayload("A", 5168, 0))
+	require.Equal(t, []string{"short sda"}, run.started)
+	run = runSelfTests(t, settings, nil, selfTestPayload("A", 5720, 0))
+	require.Equal(t, []string{"long sda"}, run.started)
+}
+
+// Once the log holds the test that was started, its real result counts.
+func TestSelfTests_LoggedResultReplacesTheRecordedStart(t *testing.T) {
+	settings := monthlyLong()
+	settings["state_file"] = filepath.Join(t.TempDir(), "state.json")
+	require.Equal(t, []string{"long sda"}, runSelfTests(t, settings, nil, selfTestPayload("A", 5000, 0)).started)
+
+	aborted := loggedTest{2, 0x19, 5002}
+	require.Empty(t, runSelfTests(t, settings, nil, selfTestPayload("A", 5010, 0x19, aborted)))
+	require.Equal(t, []string{"long sda"}, runSelfTests(t, settings, nil, selfTestPayload("A", 5030, 0x19, aborted)).started)
+	require.Empty(t, runSelfTests(t, settings, nil, selfTestPayload("A", 5060, 0, loggedTest{2, 0, 5050}, aborted)))
+}
+
+func TestSelfTests_StateFileProblemsAreReportedAndStartNothing(t *testing.T) {
+	dir := t.TempDir()
+	broken := filepath.Join(dir, "broken.json")
+	require.NoError(t, os.WriteFile(broken, []byte("{"), 0o600))
+	for name, path := range map[string]string{
+		"broken":         broken,
+		"cannot be made": filepath.Join(broken, "state.json"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			settings := weeklyShort()
+			settings["state_file"] = path
+			run := runSelfTests(t, settings, nil, selfTestPayload("A", 5000, 0))
+			require.Empty(t, run.started)
+			require.Len(t, run.errors, 1)
+			require.Contains(t, run.errors[0], path)
+		})
+	}
+}
+
+func TestSelfTests_NoLongTestOnADriveThatReportsFailure(t *testing.T) {
+	failing := strings.Replace(selfTestPayload("A", 5000, 0), `{"device"`, `{"smartctl":{"exit_status":8},"device"`, 1)
+	require.Empty(t, runSelfTests(t, monthlyLong(), nil, failing).started)
+	both := monthlyLong()
+	both["short_interval_days"] = 7
+	require.Equal(t, []string{"short sda"}, runSelfTests(t, both, nil, failing).started)
 }
 
 func TestSelfTests_LimitsLongTestsAndPicksTheOldestFirst(t *testing.T) {
