@@ -2647,7 +2647,7 @@ components:
       properties:
         error_type:
           type: string
-          description: One of `scan`, `info`, or `xall`.
+          description: One of `scan`, `info`, `xall`, or `selftest`.
         error_message:
           type: string
         device_name:

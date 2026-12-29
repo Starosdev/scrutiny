@@ -41,6 +41,7 @@ jobs:
   validate_dispatch:
     name: Validate manual image tag
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Reject stable tag override
         env:

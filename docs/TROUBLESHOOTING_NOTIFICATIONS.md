@@ -226,6 +226,8 @@ Scrutiny notifies you when the collector fails to read SMART data from a drive v
 
 **Scan-level errors** occur when `smartctl --scan` itself fails, or when `smartctl --info` cannot identify a drive. These are reported to `POST /api/collector/scan-error`. The notification includes the device name, when there is one, and the collector's `host.id`, when it is set.
 
+**Self-test errors** occur only when [scheduled self-tests](../README.md#scheduled-self-tests) are turned on, and a test could not start or the settings are not valid.
+
 An unidentified drive is not registered, so it has no page in the web UI and you cannot mute its errors there. To stop them, add the drive's path to the `exclude` list in `collector.yaml` (a model pattern does not match, because the model is unknown), or set **Notify on Collector smartctl Errors** to Disabled in the dashboard settings, which also stops per-device errors.
 
 Common causes:
