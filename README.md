@@ -680,7 +680,7 @@ self_test:
 - A drive only remembers its last 21 tests, so `long_interval_days` can be at most 18 times `short_interval_days`
 - Only ATA (SATA) drives are supported. NVMe, SCSI/SAS and eMMC drives are never tested
 - The collector also records the tests it started in `state_file`. That is for drives whose log cannot be used: some accept a test and never log it, which is reported as a collector error, and on some the hour counter has stopped at 65,535. When the age of the last test is unknown, the first test starts one full interval after you turn this on
-- By default the file is `/opt/scrutiny/config/.self-tests.json` if that directory exists, as in the Docker images, or else `scrutiny/self-tests.json` in the cache directory of the user that runs the collector. If it cannot be written, for example because the config volume is read-only, no test starts and the collector reports it. Set `state_file` to a writable path on a volume, so that the record outlasts the container
+- By default the file is `/opt/scrutiny/config/.self-tests.json` if that directory exists, or else `scrutiny/self-tests.json` in the cache directory of the user that runs the collector. The `omnibus` and `collector-omnibus` images have that directory. The plain `collector` image does not, so mount a volume there or set `state_file`. If it cannot be written, for example because the config volume is read-only, no test starts and the collector reports it. Set `state_file` to a writable path on a volume, so that the record outlasts the container
 
 ## SMART Error Log
 
