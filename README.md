@@ -632,7 +632,7 @@ This value is user-supplied and does not replace the existing SMART wear indicat
 
 Scrutiny now retains ATA and SCSI/SAS SMART self-test log entries that are already present in uploaded `smartctl` payloads. On ATA and SCSI/SAS drive detail pages, the web UI shows a **SMART Self-Tests** card with the recorded test type, pass/attention status, controller detail string, and power-on age.
 
-- Data is read from normal SMART uploads; no separate self-test collector is required
+- Data is read from normal SMART uploads. To let the collector start the tests too, see [Scheduled Self-Tests](#scheduled-self-tests)
 - Both ATA (`AtaSmartSelfTestLog`) and SCSI/SAS (`scsi_self_test_N` log entries) devices show this section
 - Scrutiny keeps the most recent 21 entries per physical device identity using collection time and controller log position, including when ATA lifetime hours wrap
 - Raw controller hours remain available. SCSI/SAS entries report smartctl's absolute, non-wrapping `accumulated_power_on_hours`, so their power-on age is known until the counter reaches its 65,535-hour limit. ATA entries use a 16-bit lifetime-hours counter that can wrap; for those, an absolute power-on age is shown only when the current Power-On Hours and log order identify one rollover epoch, otherwise the UI shows "Unknown (may be wrapped)"
@@ -642,8 +642,45 @@ Scrutiny now retains ATA and SCSI/SAS SMART self-test log entries that are alrea
 - Existing history remains intact during upgrade. ATA ages stay unknown until a new collection provides enough context; already pruned or overwritten records cannot be recovered
 - Rolling back to a web release that uses the old raw-lifetime uniqueness key requires restoring a pre-upgrade database backup
 - The API route `GET /api/device/{id}/selftest` returns the same history used by the device detail page
-- This feature records and displays history only; it does not trigger or schedule drive self-tests from the web UI
+- The web UI shows history only. It cannot start or schedule a self-test
 - See [PR #848](https://github.com/Starosdev/scrutiny/pull/848) for background on SCSI/SAS self-test history and endurance handling
+
+## Scheduled Self-Tests
+
+The SMART collector can tell your drives to run their own self-tests. This is **off by default**, and you turn it on for each collector by setting an interval in `collector.yaml` or with environment variables:
+
+```yaml
+self_test:
+  short_interval_days: 7
+  long_interval_days: 30
+  window: '22:00-06:00'
+  short_only:
+    - 'ZA00AAAA'
+```
+
+| Config Key | Environment Variable | Default | Description |
+| --- | --- | --- | --- |
+| `self_test.short_interval_days` | `COLLECTOR_SELF_TEST_SHORT_INTERVAL_DAYS` | `0` (off) | Days between short tests, which take a few minutes |
+| `self_test.long_interval_days` | `COLLECTOR_SELF_TEST_LONG_INTERVAL_DAYS` | `0` (off) | Days between long tests, which read the whole drive for hours |
+| `self_test.max_concurrent_long` | `COLLECTOR_SELF_TEST_MAX_CONCURRENT_LONG` | `1` | Long tests that may run at the same time for this collector |
+| `self_test.window` | `COLLECTOR_SELF_TEST_WINDOW` | any time | Local times between which tests may start, such as `22:00-06:00` |
+| `self_test.exclude` | `COLLECTOR_SELF_TEST_EXCLUDE` | none | Drives that get no test |
+| `self_test.short_only` | `COLLECTOR_SELF_TEST_SHORT_ONLY` | none | Drives that never get a long test |
+| `self_test.state_file` | `COLLECTOR_SELF_TEST_STATE_FILE` | see below | File where the collector records the tests it started |
+
+> **Leave failing drives out of long tests.** A long test reads the whole drive, which can finish off a drive that is already failing. Copy its data first, and add the drive to `short_only` or `exclude`. Scrutiny starts no long test on a drive whose own SMART status says that it is failing, but many drives fail without saying so.
+
+- At the end of each SMART collection, the collector starts the tests that are due. There is no separate schedule, so tests can only start when a collection runs. With a `window`, make sure that a collection runs inside it. In a container, set `TZ` for local time
+- The drive runs the test itself and stays usable. Its result arrives with a later SMART collection
+- The drive's own log says when it was last tested, so tests started by hand or by another program count too. A day is 24 hours of power-on time. A long test also counts as a short one, and a test that did not finish is tried again after a day
+- The drive that has waited longest for a long test goes first. The others wait for a later collection. With one collection a day and the default limit, at most one long test starts each day, so allow at least as many days as you have drives
+- A drive that is already running a test is left alone, and any running test counts towards the limit
+- Name drives in `exclude` and `short_only` by serial number, or by the device path that Scrutiny uses, such as `/dev/sda`. Paths can change after a restart, so serial numbers are safer. Quote them in YAML, and separate them with spaces in an environment variable. The collector logs a warning for a name that matches no drive
+- A test that could not start is logged and sent as a collector error, which notifies you if **Notify on Collector smartctl Errors** is on
+- A drive only remembers its last 21 tests, so `long_interval_days` can be at most 18 times `short_interval_days`
+- Only ATA (SATA) drives are supported. NVMe, SCSI/SAS and eMMC drives are never tested
+- The collector also records the tests it started in `state_file`. That is for drives whose log cannot be used: some accept a test and never log it, which is reported as a collector error, and on some the hour counter has stopped at 65,535. When the age of the last test is unknown, the first test starts one full interval after you turn this on
+- By default the file is `/opt/scrutiny/config/.self-tests.json` if that directory exists, as in the Docker images, or else `scrutiny/self-tests.json` in the cache directory of the user that runs the collector. If it cannot be written, for example because the config volume is read-only, no test starts and the collector reports it. Set `state_file` to a writable path on a volume, so that the record outlasts the container
 
 ## SMART Error Log
 

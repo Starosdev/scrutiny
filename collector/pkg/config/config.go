@@ -102,6 +102,15 @@ func (c *configuration) Init() error {
 	c.SetDefault("exclude_virtual_disks", true)
 	c.SetDefault("commands.metrics_parallelism", 1)
 
+	// Self-tests are off until an interval is set.
+	c.SetDefault("self_test.short_interval_days", 0)
+	c.SetDefault("self_test.long_interval_days", 0)
+	c.SetDefault("self_test.max_concurrent_long", 1)
+	c.SetDefault("self_test.window", "")
+	c.SetDefault("self_test.exclude", []string{})
+	c.SetDefault("self_test.short_only", []string{})
+	c.SetDefault("self_test.state_file", "")
+
 	c.SetDefault("cron.schedule", "")
 	c.SetDefault("cron.run_on_startup", false)
 	c.SetDefault("cron.startup_sleep_secs", 0)
