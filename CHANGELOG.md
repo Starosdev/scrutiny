@@ -2,6 +2,12 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.4.0](https://github.com/Starosdev/scrutiny/compare/v2.3.0...v2.4.0) (2026-12-28)
+
+### Features
+
+* eMMC health in the summary, JSON export and an external dashboard guide ([#1335](https://github.com/Starosdev/scrutiny/issues/1335)) ([e8b6f49](https://github.com/Starosdev/scrutiny/commit/e8b6f497d69f17ec0f1f501b3608f483bf37b385))
+
 ## [2.3.0](https://github.com/Starosdev/scrutiny/compare/v2.2.0...v2.3.0) (2026-12-27)
 
 ### Features
