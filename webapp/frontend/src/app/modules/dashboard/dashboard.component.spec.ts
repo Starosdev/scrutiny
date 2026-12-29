@@ -218,6 +218,31 @@ describe('DashboardComponent', () => {
         expect(dashboardService.getSummaryPage).toHaveBeenCalledWith(jasmine.objectContaining({ page: 1, hostSearch: 'host-42' }));
     });
 
+    it('exports the drives on the page, without those the archive filter hides', () => {
+        const exportButton = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find((button) => button.textContent.trim().endsWith('Export'));
+        expect(exportButton().disabled).toBeTrue();
+
+        const drive = (id: string, name: string, archived: boolean) => ({ device: { device_id: id, device_name: name, host_id: 'nas', archived } });
+        pageData.next({
+            summary: { b: drive('b', 'sdb', false), a: drive('a', 'sda', false), old: drive('old', 'sdc', true) },
+            pagination: component.pagination,
+        } as unknown as DeviceSummaryPage);
+        // The cards need services this test does not provide.
+        component.hostGroups = {};
+        fixture.detectChanges();
+        exportButton().click();
+
+        const open = TestBed.inject(MatDialog).open as jasmine.Spy;
+        expect(open.calls.mostRecent().args[1].data.drives).toEqual([
+            { id: 'a', title: '/dev/sda / nas' },
+            { id: 'b', title: '/dev/sdb / nas' },
+        ]);
+
+        component.showArchived = true;
+        component.openExportDialog();
+        expect(open.calls.mostRecent().args[1].data.drives).toEqual([{ id: 'old', title: '/dev/sdc / nas' }]);
+    });
+
     it('reloads only after the triggered collector run has finished', fakeAsync(() => {
         const reload = spyOn<any>(component, '_reloadPage');
         dashboardService.runCollectors.and.returnValue(of({ success: true }));

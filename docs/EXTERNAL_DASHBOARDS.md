@@ -95,6 +95,7 @@ The response includes archived pools. Skip those with `archived` set to `true`.
 
 To use the stored history in another program, export one or more drives as a JSON file. In the web UI,
 open **Manage** on the drive list, select drives and choose **Export**, or use the actions of one drive.
+In the Cards view and the Classic view, **Export** at the top exports the drives on the current page.
 Through the API:
 
 ```bash
