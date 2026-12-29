@@ -363,10 +363,9 @@ func (ae *AppEngine) registerRoutes(r *gin.Engine, logger *logrus.Entry) {
 			file = file[1:]
 		}
 
-		// Check if file exists
-		fullPath := filepath.Join(actualFrontendPath, file)
-		if !utils.FileExists(fullPath) {
-			// For SPA routing, serve index.html for non-existent files
+		// For SPA routing, serve index.html for non-existent files. A path that leaves the frontend directory gets
+		// the same answer, so it cannot show which other files exist on the server.
+		if !filepath.IsLocal(file) || !utils.FileExists(filepath.Join(actualFrontendPath, file)) {
 			serveIndex(c)
 			return
 		}
