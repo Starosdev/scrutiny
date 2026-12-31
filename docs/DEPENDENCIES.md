@@ -2,7 +2,7 @@
 
 This document records dependency history, current security checks, and update recommendations. Package manifests and lockfiles remain version source of truth.
 
-Last updated: 2026-09-10
+Last updated: 2026-12-30
 
 ## Table of Contents
 
@@ -29,6 +29,28 @@ Last updated: 2026-09-10
 ---
 
 ## Security Status
+
+### ws, js-yaml, ua-parser-js and minimatch (2026-12-30)
+
+New advisories made the `npm audit` job fail. PR #1348 fixed them with dependency
+updates and no exceptions. All of these packages are build, test or release tooling.
+Published images do not contain them.
+
+| Package | New version | Lockfile | Advisories |
+|---------|-------------|----------|------------|
+| ws | 8.23.4 | frontend | GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 |
+| js-yaml | 4.3.3 | root and frontend | GHSA-2xrw-5p2q-h55j |
+| ua-parser-js | 0.7.42 | frontend | GHSA-xmcr-vgrj-vxj8 |
+| minimatch (typescript-estree copy) | 11.0.31 | frontend | GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g |
+| @isaacs/nonrecursive-glob-match | 1.1.14 | frontend | GHSA-69rp-mmxg-f33g |
+
+- The `ws` override was the exact version 8.23.1, which blocked the fix. It is now
+  `^8.23.4`. Write security overrides as minimum versions.
+- The root audit runs first and hides frontend findings when it fails. Check both
+  lockfiles before you push.
+- Dependabot opens version pull requests against `master`, which accepts changes only
+  from `develop`. Make the same update in a pull request to `develop`, then close the
+  Dependabot pull request.
 
 ### Audit exceptions removed (2026-12-25)
 
