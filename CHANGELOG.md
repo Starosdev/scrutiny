@@ -2,6 +2,17 @@
 
 All notable changes to Scrutiny will be documented in this file.
 
+## [2.5.0](https://github.com/Starosdev/scrutiny/compare/v2.4.1...v2.5.0) (2026-12-29)
+
+### Features
+
+* **collector:** start drive self-tests on a schedule ([#1342](https://github.com/Starosdev/scrutiny/issues/1342)) ([20b3170](https://github.com/Starosdev/scrutiny/commit/20b3170e5f3238fd61623a679883b0cbbe3b837e))
+
+### Bug Fixes
+
+* **docker:** stop logging a false fatal error when a container stops ([#1341](https://github.com/Starosdev/scrutiny/issues/1341)) ([183f440](https://github.com/Starosdev/scrutiny/commit/183f440ae982322e04d1cd93843d31b685751247))
+* **web:** do not reveal whether files outside the web directory exist ([#1344](https://github.com/Starosdev/scrutiny/issues/1344)) ([65fd85d](https://github.com/Starosdev/scrutiny/commit/65fd85d46a0ea77add8b41aa1dabf71820d48fd9))
+
 ## [2.4.1](https://github.com/Starosdev/scrutiny/compare/v2.4.0...v2.4.1) (2026-12-29)
 
 ### Bug Fixes
